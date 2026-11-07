@@ -1952,8 +1952,10 @@ async def watch_alert_mode(
         return
     await db.set_watch_alert_mode(watch_id, int(user["id"]), mode)
     if mode == MODE_NEW_DATE and (watch.get("scope") or "showtime") == "movie_all_dates":
-        # A new-day watch must outlive the last date currently on sale.
+        # A new-day watch must outlive the last date currently on sale, and a
+        # snooze left over from the old alert type would hide the first alert.
         await db.set_watch_expires_at(watch_id, None)
+        await db.clear_watch_snooze(watch_id)
     watch = await db.get_watch(watch_id)
     if watch is not None:
         await _render_watch_detail(callback, watch, settings, metadata)

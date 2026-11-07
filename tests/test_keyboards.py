@@ -62,6 +62,15 @@ def test_watch_detail_keyboard_shows_and_edits_the_seat_count():
     assert "3" in button.text
 
 
+def test_new_day_watch_keyboard_hides_the_seat_editor():
+    keyboard = watch_detail_keyboard(
+        {"id": 7, "alert_mode": "new_date", "scope": "movie_all_dates", "required_seats": 3}
+    )
+    callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
+    assert "w:seats:7" not in callbacks
+    assert "w:mode:7:new_date" in callbacks
+
+
 def test_branches_filter_keyboard_marks_selected_dict():
     branches = [{"id": "a", "name": "فرع أ"}]
     assert _texts(branches_filter_keyboard(branches, ["vox:a"]))[0].startswith("✅")

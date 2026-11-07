@@ -163,6 +163,23 @@ async def test_first_scan_is_silent_then_new_date_alerts_once(db, cache, test_se
     assert len(notifier.events) == 1
 
 
+async def test_conversion_to_new_day_clears_expiry_and_snooze(db):
+    watch_id = await _add_all_dates_watch(db, expires_at="2026-12-31T23:59:00")
+    row = await db.get_watch(watch_id)
+    assert row is not None
+    user_id = int(row["user_id"])
+    assert await db.snooze_watch(watch_id, user_id, "2026-12-31T23:59:00")
+
+    assert await db.convert_to_new_day(watch_id, user_id, 2)
+
+    row = await db.get_watch(watch_id)
+    assert row is not None
+    assert row["alert_mode"] == "new_date"
+    assert row["expires_at"] is None
+    assert row["snoozed_until"] is None
+    assert row["required_seats"] == 2
+
+
 async def test_new_day_watch_is_never_shortened_to_the_last_listed_date(
     db, cache, test_settings, clock
 ):

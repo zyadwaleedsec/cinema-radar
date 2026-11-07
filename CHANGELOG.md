@@ -11,6 +11,17 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-11-07
+
+### Fixed
+
+- A new-day watch no longer shows a seat threshold in the watch list or watch
+  settings, and its settings screen hides the seat-count button. That mode
+  never sends seat alerts, so the control was misleading.
+- Converting an existing watch to **🆕 New day only** (from the add flow or from
+  watch settings) now clears any snooze, so the first new-day alert is not
+  delayed by a snooze set for the previous alert type.
+
 ## [3.6.0] - 2026-11-07
 
 ### Added
@@ -678,7 +689,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...HEAD
+[3.6.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...v3.6.1
 [3.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.3.2...v3.4.0

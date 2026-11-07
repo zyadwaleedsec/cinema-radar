@@ -1184,7 +1184,8 @@ def watch_row(
         ticket,
         f"🔔 {watch_mode_label(mode)}",
     ]
-    if int(required_seats) > 1:
+    # A new-day watch never alerts about seats, so the threshold is noise.
+    if (mode or "all") != "new_date" and int(required_seats) > 1:
         lines[-1] += f" · 🪑 {_needed_seats(required_seats)}"
     if snoozed_until:
         lines.append("التنبيهات متأجلة دلوقتي")
@@ -1214,14 +1215,17 @@ def watch_detail(
         ticket = f"🎟️ كل الحفلات{format_text}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
+    seats_line = (
+        f"\nبننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
+        if (mode or "all") != "new_date"
+        else ""
+    )
     return _blocks(
         f"⚙️ <b>إعدادات المراقبة</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
         f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}\n"
         f"{ticket}",
-        f"التنبيهات: <b>{watch_mode_label(mode)}</b>\n"
-        f"بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>\n"
-        f"{snooze}",
+        f"التنبيهات: <b>{watch_mode_label(mode)}</b>{seats_line}\n{snooze}",
         "اختار نوع التنبيه اللي يناسبك:",
     )
 

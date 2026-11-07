@@ -422,7 +422,8 @@ def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
                 )
             ],
         )
-    rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
+    if mode != "new_date":
+        rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
         rows.append([_btn(strings.BTN_UNSNOOZE, f"w:snz0:{watch_id}")])
     else:

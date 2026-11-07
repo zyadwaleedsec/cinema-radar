@@ -755,7 +755,8 @@ class Database:
             UPDATE watches
             SET scope = 'movie_all_dates', alert_mode = 'new_date',
                 expires_at = NULL, expiry_notified = 0, booking_url = NULL,
-                required_seats = ?, active = 1, deactivated_at = NULL
+                snoozed_until = NULL, required_seats = ?, active = 1,
+                deactivated_at = NULL
             WHERE id = ? AND user_id = ?
             """,
             (required_seats, watch_id, user_id),

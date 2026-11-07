@@ -1175,7 +1175,8 @@ def watch_row(
         ticket,
         f"🔔 {watch_mode_label(mode)}",
     ]
-    if int(required_seats) > 1:
+    # A new-day watch never alerts about seats, so the threshold is noise.
+    if (mode or "all") != "new_date" and int(required_seats) > 1:
         lines[-1] += f" · 🪑 {_needed_seats(required_seats)}"
     if snoozed_until:
         lines.append("⏰ Alerts are snoozed for now")
@@ -1205,14 +1206,17 @@ def watch_detail(
         ticket = f"🎟️ All showtimes{format_text}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
+    seats_line = (
+        f"\nAlert me at: <b>{_needed_seats(required_seats)} or more</b>"
+        if (mode or "all") != "new_date"
+        else ""
+    )
     return _blocks(
         f"⚙️ <b>Watch settings</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
         f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}\n"
         f"{ticket}",
-        f"Alerts: <b>{watch_mode_label(mode)}</b>\n"
-        f"Alert me at: <b>{_needed_seats(required_seats)} or more</b>\n"
-        f"{snooze}",
+        f"Alerts: <b>{watch_mode_label(mode)}</b>{seats_line}\n{snooze}",
         "Pick the alert type that suits you:",
     )
 
