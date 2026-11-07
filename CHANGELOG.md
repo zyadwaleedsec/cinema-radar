@@ -11,6 +11,16 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-11-07
+
+### Changed
+
+- Settings is split into three labelled sections — **Alerts**, **Movie
+  filters** and **General** — each with a one-line explanation, in both
+  languages.
+- The settings keyboard repeats the same section labels so the controls are
+  grouped the same way as the text.
+
 ## [3.7.0] - 2026-11-07
 
 ### Changed

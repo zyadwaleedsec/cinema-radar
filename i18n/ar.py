@@ -258,6 +258,9 @@ BTN_TYPES_FILTER = "📌 الأنواع"
 BTN_HALL_FILTER = "🎭 القاعة"
 BTN_QUIET_WATCHES = "تنبيهات المراقبات بتحترم الهدوء"
 BTN_DELETE_MY_DATA = "🗑️ امسح بياناتي"
+BTN_SECTION_ALERTS = "🔔 التنبيهات"
+BTN_SECTION_FILTERS = "🎯 فلاتر الأفلام"
+BTN_SECTION_GENERAL = "🌐 عام"
 BTN_COPY_PHONE = "📋 نسخ الرقم"
 BTN_MANAGE_WATCH = "⚙️ إدارة المراقبة"
 BTN_SEATS_CUSTOM = "✍️ عدد معين"
@@ -1464,16 +1467,19 @@ def settings_text(
     return _blocks(
         f"⚙️ <b>الإعدادات</b>\n{DIVIDER}",
         "<b>🔔 التنبيهات</b>\n"
+        "<i>إيه اللي يوصلك، وإمتى.</i>\n"
         f"• رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}\n"
         f"• ساعات الهدوء: {format_time(f'{quiet_start}:00')} → {format_time(f'{quiet_end}:00')}\n"
         f"  <i>{watch_quiet}</i>\n"
         f"• الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
         hint,
         "<b>🎯 فلاتر تنبيهات الأفلام</b>\n"
+        "<i>تخص تنبيهات الأفلام والمواعيد بس.</i>\n"
         f"• الفروع: {esc(branches)}\n"
         f"• الأنواع: {esc(types)}\n"
         f"• القاعة: {esc(hall)}",
-        f"<b>🌐 عام</b>\n• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
+        f"<b>🌐 عام</b>\n<i>اللغة والبيانات.</i>\n"
+        f"• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         version_line(),
     )
 

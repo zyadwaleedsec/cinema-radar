@@ -261,6 +261,9 @@ BTN_TYPES_FILTER = "📌 Types"
 BTN_HALL_FILTER = "🎭 Hall"
 BTN_QUIET_WATCHES = "Watch alerts respect quiet hours"
 BTN_DELETE_MY_DATA = "🗑️ Erase my data"
+BTN_SECTION_ALERTS = "🔔 Alerts"
+BTN_SECTION_FILTERS = "🎯 Movie filters"
+BTN_SECTION_GENERAL = "🌐 General"
 BTN_COPY_PHONE = "📋 Copy number"
 BTN_MANAGE_WATCH = "⚙️ Manage watch"
 BTN_SEATS_CUSTOM = "✍️ Custom number"
@@ -1450,16 +1453,19 @@ def settings_text(
     return _blocks(
         f"⚙️ <b>Settings</b>\n{DIVIDER}",
         "<b>🔔 Alerts</b>\n"
+        "<i>What reaches you, and when.</i>\n"
         f"• Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}\n"
         f"• Quiet hours: {format_time(f'{quiet_start}:00')} → {format_time(f'{quiet_end}:00')}\n"
         f"  <i>{watch_quiet}</i>\n"
         f"• New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
         hint,
         "<b>🎯 Movie-alert filters</b>\n"
+        "<i>These apply to movie and showtime alerts only.</i>\n"
         f"• Branches: {esc(branches)}\n"
         f"• Types: {esc(types)}\n"
         f"• Hall: {esc(hall)}",
-        f"<b>🌐 General</b>\n• Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
+        f"<b>🌐 General</b>\n<i>Language and data.</i>\n"
+        f"• Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
         version_line(),
     )
 

@@ -518,6 +518,7 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
     discovery = bool(subscription and subscription.get("active"))
     return _markup(
         [
+            [_btn(strings.BTN_SECTION_ALERTS, disabled=True)],
             [
                 _btn(
                     f"{'✅' if cancellations else '⛔'} {strings.BTN_CANCELLATIONS}",
@@ -531,11 +532,13 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                     "set:disc",
                 )
             ],
+            [_btn(strings.BTN_SECTION_FILTERS, disabled=True)],
             [
                 _btn(strings.BTN_BRANCHES_FILTER, "set:branches"),
                 _btn(strings.BTN_TYPES_FILTER, "set:types"),
             ],
             [_btn(strings.BTN_HALL_FILTER, "set:hall")],
+            [_btn(strings.BTN_SECTION_GENERAL, disabled=True)],
             [
                 _btn(
                     f"{strings.BTN_LANGUAGE}: {i18n.language_name(i18n.get_language())}", "set:lang"
