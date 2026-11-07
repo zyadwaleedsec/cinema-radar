@@ -1318,15 +1318,14 @@ def alert_booking_opened(
 def alert_seats_available(
     movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
 ) -> str:
-    seat_text = f"<b>{_seats(seats)}</b> available now." if seats else "Seats are available now."
+    seat_text = f"<b>{_seats(seats)}</b> available now" if seats else "Seats are available now"
     return _blocks(
         f"🪑 <b>Seats are back</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
         f"{esc(branch)}\n"
         f"{relative_date(date)} · {format_time(time)}\n"
         f"{esc(hall)}",
-        f"{seat_text}",
-        "Go grab them.",
+        f"{seat_text} — grab them before they go.",
     )
 
 
@@ -1551,13 +1550,12 @@ def support_text(
     return _blocks(
         f"💛 <b>Support the project</b>\n{DIVIDER}",
         status,
-        "Want more? You can support the project <b>once or more</b>,\n"
-        f"with a minimum of <b>{min_amount} EGP</b> each time,\n"
-        f"and your limit becomes <b>{_count(limit, 'watch', 'watches')}</b> for good.\n"
-        "Not a monthly subscription, and repeating is optional.",
+        f"Optional support, minimum <b>{min_amount} EGP</b> each time,\n"
+        f"and your watch limit becomes <b>{_count(limit, 'watch', 'watches')}</b> for good.\n"
+        "Not a monthly subscription.",
         "Pay with Vodafone Cash or InstaPay,\n"
         "then send a screenshot of the transfer or the transaction ID.\n"
-        "The admin reviews the proof and approves it.",
+        "The admin reviews and approves it.",
         "How would you like to support?",
     )
 
@@ -1571,8 +1569,8 @@ def support_manual_text(method: str, account: str, min_amount: int = 50, limit: 
         f"Minimum <b>{min_amount} EGP</b> — not a subscription.",
         "After paying, tap <b>I paid ✅</b>,\n"
         "then send the transfer screenshot or transaction ID.\n"
-        "The admin reviews it,\n"
-        f"and once approved your limit becomes <b>{_count(limit, 'watch', 'watches')}</b>.",
+        f"The admin reviews it, and once approved your limit becomes "
+        f"<b>{_count(limit, 'watch', 'watches')}</b>.",
         "⚠️ <i>Transfers are not activated automatically.</i>",
     )
 
@@ -1703,7 +1701,6 @@ def feedback_text(category: str | None = None) -> str:
         f"✍️ <b>Send feedback</b>\n{DIVIDER}",
         f"Type: <b>{esc(label)}</b>",
         "Write your feedback or idea in one message.",
-        "Every message reaches the admin\nand helps us improve the bot.",
     )
 
 

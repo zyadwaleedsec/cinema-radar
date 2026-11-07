@@ -11,6 +11,16 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.2] - 2026-11-07
+
+### Changed
+
+- Seat alerts end with one line instead of two, and every alert keeps the same
+  shape: title, movie, cinema/branch, date and time, then one closing line.
+- The support screen and the manual-payment screen are shorter and repeat only
+  what the user needs to act.
+- The feedback prompt no longer repeats the same closing line on two screens.
+
 ## [3.7.1] - 2026-11-07
 
 ### Changed
