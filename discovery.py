@@ -13,7 +13,7 @@ import logging
 import random
 import time
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import i18n
@@ -24,6 +24,7 @@ from db import Database
 from http_client import CircuitOpenError, HttpClient, UpstreamError
 from models import Branch, BranchOverview, DiscoveryEvent, Movie, Showtime
 from providers.base import ProviderRegistry
+from timeutil import local_date
 
 logger = logging.getLogger(__name__)
 
@@ -54,15 +55,33 @@ class _State:
     pairs: set[str]
     showtimes: set[str]
     flap: dict[str, float]
+    #: Dates whose showtimes have been recorded.  A listed date that is not in
+    #: here is scanned once for a silent baseline instead of alerting for every
+    #: pre-existing pre-sale session.
+    scanned: set[str] = field(default_factory=set)
+    #: Newly appeared dates that still need their first scan.  They must keep
+    #: alerting even if another new date filled this pass's request budget.
+    pending: set[str] = field(default_factory=set)
+    #: Rotation position for rescanning already-known future dates.
+    cursor: int = 0
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> _State:
+        pairs = set(payload.get("pairs", []))
+        scanned = {str(item) for item in payload.get("scanned", [])}
+        if not scanned:
+            # Older payloads only recorded the primary day, so infer it from
+            # the pairs they stored.  Everything else gets a silent baseline.
+            scanned = {_pair_date(pair) for pair in pairs if "|" in pair}
         return cls(
             movies=set(payload.get("movies", [])),
             dates=set(payload.get("dates", [])),
-            pairs=set(payload.get("pairs", [])),
+            pairs=pairs,
             showtimes=set(payload.get("showtimes", [])),
             flap={str(k): float(v) for k, v in payload.get("flap", {}).items()},
+            scanned=scanned,
+            pending={str(item) for item in payload.get("pending", [])},
+            cursor=int(payload.get("cursor", 0) or 0),
         )
 
     def to_payload(self) -> dict[str, Any]:
@@ -72,11 +91,23 @@ class _State:
             "pairs": sorted(self.pairs),
             "showtimes": sorted(self.showtimes),
             "flap": {k: v for k, v in sorted(self.flap.items())},
+            "scanned": sorted(self.scanned),
+            "pending": sorted(self.pending),
+            "cursor": int(self.cursor),
         }
 
 
 def _pair(movie_id: str, date: str) -> str:
     return f"{movie_id}|{date}"
+
+
+def _pair_date(pair: str) -> str:
+    return pair.rsplit("|", 1)[-1]
+
+
+def _showtime_date(key: str) -> str:
+    parts = key.split("|")
+    return parts[1] if len(parts) > 1 else ""
 
 
 @dataclass
@@ -142,6 +173,7 @@ def upcoming_release_events(
         if not shows:
             continue
         first = min(shows, key=lambda s: (s.date, s.time, s.hall_type))
+        sessions = tuple(s for s in shows if s.date == first.date)
         events.append(
             DiscoveryEvent(
                 kind=UPCOMING_MOVIE,
@@ -152,6 +184,7 @@ def upcoming_release_events(
                 booking_url=first.booking_url,
                 event_key=f"{UPCOMING_MOVIE}:{keys[0]}",
                 released=True,
+                sessions=sessions,
             )
         )
     return events
@@ -169,7 +202,15 @@ def build_state(overview: BranchOverview) -> _State:
     for showtime in overview.showtimes:
         pairs.add(_pair(showtime.movie_id, showtime.date))
         showtimes.add(_showtime_key(showtime.movie_id, showtime.date, showtime))
-    return _State(movies=movies, dates=dates, pairs=pairs, showtimes=showtimes, flap={})
+    scanned = {showtime.date for showtime in overview.showtimes}
+    return _State(
+        movies=movies,
+        dates=dates,
+        pairs=pairs,
+        showtimes=showtimes,
+        flap={},
+        scanned=scanned,
+    )
 
 
 def diff_states(
@@ -197,6 +238,7 @@ def diff_states(
         movie = movie_by_id.get(movie_id) or Movie(movie_id, movie_id, movie_id)
         showtimes = showtimes_by_movie.get(movie_id, [])
         first = min(showtimes, key=lambda s: (s.date, s.time), default=None)
+        sessions = tuple(s for s in showtimes if first is not None and s.date == first.date)
         events.append(
             DiscoveryEvent(
                 kind=NEW_MOVIE,
@@ -206,6 +248,7 @@ def diff_states(
                 showtime=first,
                 booking_url=first.booking_url if first else None,
                 event_key=f"{NEW_MOVIE}:{overview.branch.id}:{movie_id}",
+                sessions=sessions,
             )
         )
 
@@ -228,6 +271,7 @@ def diff_states(
                 showtime=first,
                 booking_url=first.booking_url,
                 event_key=f"{NEW_DATE_OPENED}:{overview.branch.id}:{movie_id}:{date}",
+                sessions=tuple(showtimes),
             )
         )
 
@@ -257,6 +301,7 @@ def diff_states(
                     + ",".join(sorted({s.time for s in showtimes}))
                 ),
                 times=tuple(sorted({s.time for s in showtimes})),
+                sessions=tuple(showtimes),
             )
         )
 
@@ -300,6 +345,62 @@ def _forget_event(state: _State, event: DiscoveryEvent, previous: _State) -> Non
             for key in state.showtimes
             if not (key.startswith(prefix) and key not in previous.showtimes)
         }
+
+
+@dataclass(frozen=True)
+class _FutureScan:
+    """Which future dates to read this pass and how to treat their sessions."""
+
+    dates: tuple[str, ...]
+    #: Future dates that were never recorded: store them as a silent baseline
+    #: instead of alerting for the sessions already on sale.
+    baseline_dates: frozenset[str]
+    #: Every newly listed date, including those that did not fit this pass.
+    new_dates: frozenset[str]
+    cursor: int
+
+
+def _movies_for(movies: Iterable[Movie], showtimes: Iterable[Showtime]) -> tuple[Movie, ...]:
+    """Merge the primary-day movies with movies only present on scanned days."""
+
+    by_id = {movie.id: movie for movie in movies}
+    for showtime in showtimes:
+        if showtime.movie_id not in by_id:
+            by_id[showtime.movie_id] = Movie(
+                showtime.movie_id,
+                showtime.movie_name or showtime.movie_id,
+                showtime.movie_id,
+                provider=showtime.provider,
+            )
+    return tuple(by_id.values())
+
+
+def _augment_overview(overview: BranchOverview, extra: Iterable[Showtime]) -> BranchOverview:
+    fresh: list[Showtime] = []
+    seen = {(s.movie_id, s.date, s.time, s.hall_type) for s in overview.showtimes}
+    for showtime in extra:
+        key = (showtime.movie_id, showtime.date, showtime.time, showtime.hall_type)
+        if key not in seen:
+            seen.add(key)
+            fresh.append(showtime)
+    if not fresh:
+        return overview
+    return replace(
+        overview,
+        movies=_movies_for(overview.movies, fresh),
+        showtimes=tuple(overview.showtimes) + tuple(fresh),
+    )
+
+
+def _event_overview(overview: BranchOverview, showtimes: Iterable[Showtime]) -> BranchOverview:
+    """An overview limited to the sessions allowed to produce alerts."""
+
+    shows = tuple(showtimes)
+    return replace(
+        overview,
+        movies=_movies_for(overview.movies, shows),
+        showtimes=shows,
+    )
 
 
 class DiscoveryJob:
@@ -430,9 +531,9 @@ class DiscoveryJob:
             if not key:
                 continue
             payload = state.movies.setdefault(key, _movie_payload(movie))
-            for field, value in _movie_payload(movie).items():
+            for field_name, value in _movie_payload(movie).items():
                 if value not in (None, ""):
-                    payload[field] = value
+                    payload[field_name] = value
         return state
 
     async def _save_upcoming(self, state: _UpcomingState, now: float, provider: Any) -> None:
@@ -455,6 +556,143 @@ class DiscoveryJob:
             enriched.append(replace(event, movie=details[key]))
         return enriched
 
+    def _future_scan_plan(
+        self, overview: BranchOverview, previous: _State, now: float
+    ) -> _FutureScan:
+        """Choose a bounded set of future dates to read on this pass.
+
+        The branch overview only exposes the first day's sessions.  Future
+        dates (VOX pre-sales can be weeks away) are rotated through so a new
+        session on any listed day is eventually discovered without turning one
+        pass into a burst of requests.
+        """
+
+        limit = max(0, int(self.settings.discovery_future_dates))
+        if not limit:
+            return _FutureScan((), frozenset(), frozenset(), previous.cursor)
+        today = local_date(now, self.settings.timezone).isoformat()
+        primary = overview.fetched_date
+        listed = sorted(
+            day for day in overview.dates if day >= today and (primary is None or day != primary)
+        )
+        if not listed:
+            return _FutureScan((), frozenset(), frozenset(), 0)
+
+        pending = set(previous.pending) & set(listed)
+        new_dates = [day for day in listed if day not in previous.dates and day not in pending]
+        unseen = [
+            day
+            for day in listed
+            if day not in previous.scanned and day not in pending and day not in new_dates
+        ]
+        rescan = [day for day in listed if day in previous.scanned and day not in pending]
+
+        ordered = sorted(pending) + new_dates + unseen
+        cursor = previous.cursor % len(rescan) if rescan else 0
+        rotated = rescan[cursor:] + rescan[:cursor]
+        ordered += rotated
+        selected = tuple(dict.fromkeys(ordered))[:limit]
+
+        baseline = frozenset(day for day in selected if day in unseen)
+        used_rescans = sum(1 for day in selected if day in rescan)
+        next_cursor = (cursor + used_rescans) % len(rescan) if rescan else 0
+        return _FutureScan(
+            dates=selected,
+            baseline_dates=baseline,
+            new_dates=frozenset(new_dates),
+            cursor=next_cursor,
+        )
+
+    async def _fetch_future_showtimes(
+        self,
+        provider: Any,
+        branch_id: str,
+        dates: Iterable[str],
+        *,
+        force_refresh: bool,
+        allowed_dates: set[str] | None = None,
+    ) -> tuple[list[Showtime], set[str]]:
+        getter = getattr(provider, "get_day_showtimes", None)
+        if getter is None:
+            return [], set()
+        showtimes: list[Showtime] = []
+        fetched: set[str] = set()
+        for day in dates:
+            if allowed_dates is not None and day not in allowed_dates:
+                continue
+            try:
+                showtimes.extend(await getter(branch_id, day, force_refresh=force_refresh))
+            except Exception:
+                logger.warning("Discovery could not read %s %s", branch_id, day)
+                continue
+            fetched.add(day)
+        return showtimes, fetched
+
+    def _merge_state(
+        self,
+        previous: _State,
+        overview: BranchOverview,
+        augmented_state: _State,
+        diff_state: _State,
+        plan: _FutureScan,
+        fetched: set[str],
+        event_movie_ids: set[str],
+    ) -> _State:
+        dates = set(overview.dates)
+        primary = overview.fetched_date
+        scanned = set(previous.scanned) | set(fetched)
+        if primary:
+            scanned.add(primary)
+        scanned &= dates
+        pending = ((set(previous.pending) | set(plan.new_dates)) & dates) - scanned
+
+        # Dates that were neither read nor reported keep their previous
+        # sessions.  Everything else is rebuilt below so a flap-suppressed
+        # item cannot be committed as known.
+        reported = {showtime.date for showtime in overview.showtimes}
+        untouched = dates - set(fetched) - reported
+        kept_pairs = {pair for pair in previous.pairs if _pair_date(pair) in untouched}
+        kept_showtimes = {key for key in previous.showtimes if _showtime_date(key) in untouched}
+
+        # A silent baseline (first scan of a date that predates the feature)
+        # has no diff, so it is committed straight from the fetched sessions.
+        baseline_pairs = {
+            pair for pair in augmented_state.pairs if _pair_date(pair) in plan.baseline_dates
+        }
+        baseline_showtimes = {
+            key for key in augmented_state.showtimes if _showtime_date(key) in plan.baseline_dates
+        }
+        diff_pairs = {pair for pair in diff_state.pairs if _pair_date(pair) in dates}
+        diff_showtimes = {key for key in diff_state.showtimes if _showtime_date(key) in dates}
+
+        flapped_movies = {
+            key.rsplit(":", 1)[-1]
+            for key in diff_state.flap
+            if key.startswith(f"{NEW_MOVIE}:{overview.branch.id}:")
+        }
+        movie_ids = set(diff_state.movies)
+        movie_ids |= {
+            movie_id
+            for movie_id in augmented_state.movies
+            if movie_id not in event_movie_ids and movie_id not in flapped_movies
+        }
+        movie_ids |= {
+            pair.split("|", 1)[0]
+            for pair in kept_pairs
+            if pair.split("|", 1)[0] not in flapped_movies
+        }
+
+        return _State(
+            movies=movie_ids,
+            dates=dates,
+            pairs=kept_pairs | baseline_pairs | diff_pairs,
+            showtimes=kept_showtimes | baseline_showtimes | diff_showtimes,
+            flap=dict(diff_state.flap),
+            scanned=scanned,
+            pending=pending,
+            cursor=plan.cursor,
+        )
+
     async def _process_branch(
         self,
         branch: Branch,
@@ -463,41 +701,82 @@ class DiscoveryJob:
         upcoming: _UpcomingState | None = None,
     ) -> int:
         overview = await provider.get_branch_overview(branch.id, force_refresh=True)
-        if upcoming is not None and upcoming.baseline:
-            # Anything already on sale while the Coming Soon baseline is being
-            # taken is not a new release; never alert for it later.
-            for movie in overview.movies:
-                for key in (movie.id, movie.slug):
-                    if key in upcoming.movies:
-                        upcoming.released.add(key)
-        current = build_state(overview)
-        upcoming_ids = None
-        if upcoming is not None:
-            upcoming_ids = set(upcoming.movies)
-            # The Coming Soon listing sometimes only exposes a slug while the
-            # day page uses the HO identifier; map both directions.
-            for movie in overview.movies:
-                if movie.id in upcoming.movies or movie.slug in upcoming.movies:
-                    upcoming_ids.add(movie.id)
         row = await self.db.get_known_state(state_key := f"{provider.name}:{branch.id}")
+
         if row is None:
+            # Seed the first baseline with the whole-day data we can read in
+            # one bounded pass.  Nothing is announced for a brand-new branch.
+            today = local_date(now, self.settings.timezone).isoformat()
+            primary = overview.fetched_date
+            seed_dates = tuple(
+                day
+                for day in sorted(overview.dates)
+                if day >= today and (primary is None or day != primary)
+            )[: max(0, int(self.settings.discovery_future_dates))]
+            extra, fetched = await self._fetch_future_showtimes(
+                provider, branch.id, seed_dates, force_refresh=True
+            )
+            augmented = _augment_overview(overview, extra)
+            current = build_state(augmented)
+            current.scanned |= fetched
             current.flap = {}
+            if upcoming is not None and upcoming.baseline:
+                for movie in augmented.movies:
+                    for key in (movie.id, movie.slug):
+                        if key in upcoming.movies:
+                            upcoming.released.add(key)
             await self._save_state(state_key, current, now)
             logger.info("Discovery baseline stored for %s", branch.name)
             return 0
 
         previous = _State.from_payload(json.loads(row["payload"]))
+        plan = self._future_scan_plan(overview, previous, now)
+        extra, fetched = await self._fetch_future_showtimes(
+            provider, branch.id, plan.dates, force_refresh=True
+        )
+        augmented = _augment_overview(overview, extra)
+        event_showtimes = tuple(
+            show for show in augmented.showtimes if show.date not in plan.baseline_dates
+        )
+        event_view = _event_overview(overview, event_showtimes)
+        event_ids = {movie.id for movie in event_view.movies}
+
+        if upcoming is not None and upcoming.baseline:
+            # Anything already on sale is not a later Coming Soon release.
+            for movie in augmented.movies:
+                for key in (movie.id, movie.slug):
+                    if key in upcoming.movies:
+                        upcoming.released.add(key)
+        upcoming_ids = None
+        if upcoming is not None:
+            upcoming_ids = set(upcoming.movies)
+            # The Coming Soon listing sometimes only exposes a slug while the
+            # day page uses the HO identifier; map both directions.
+            for movie in event_view.movies:
+                if movie.id in upcoming.movies or movie.slug in upcoming.movies:
+                    upcoming_ids.add(movie.id)
+
+        current = build_state(event_view)
         current.flap = dict(previous.flap)
-        diff_events, next_state = diff_states(
+        diff_events, next_event_state = diff_states(
             previous,
             current,
-            overview,
+            event_view,
             now,
             self.settings.discovery_flap_window,
             upcoming_ids=upcoming_ids,
         )
-        release_events = upcoming_release_events(overview, upcoming)
+        release_events = upcoming_release_events(event_view, upcoming)
         events = diff_events + release_events
+        next_state = self._merge_state(
+            previous,
+            overview,
+            build_state(augmented),
+            next_event_state,
+            plan,
+            fetched,
+            event_ids,
+        )
         if not events:
             await self._save_state(state_key, next_state, now)
             return 0
@@ -515,22 +794,44 @@ class DiscoveryJob:
                 confirmed_overview = await provider.get_branch_overview(
                     branch.id, force_refresh=False
                 )
+            confirmed_extra, confirmed_fetched = await self._fetch_future_showtimes(
+                provider,
+                branch.id,
+                plan.dates,
+                force_refresh=False,
+                allowed_dates=set(confirmed_overview.dates),
+            )
         except Exception:
             logger.warning("Discovery confirmation failed for %s", branch.id)
             await self._save_state(state_key, next_state, now)
             return 0
 
-        confirmed_state = build_state(confirmed_overview)
-        confirmed_state.flap = dict(next_state.flap)
-        confirmed_diff, final_state = diff_states(
+        confirmed_augmented = _augment_overview(confirmed_overview, confirmed_extra)
+        confirmed_event_showtimes = tuple(
+            show for show in confirmed_augmented.showtimes if show.date not in plan.baseline_dates
+        )
+        confirmed_view = _event_overview(confirmed_overview, confirmed_event_showtimes)
+        confirmed_ids = {movie.id for movie in confirmed_view.movies}
+        confirmed_state = build_state(confirmed_view)
+        confirmed_state.flap = dict(next_event_state.flap)
+        confirmed_diff, final_event_state = diff_states(
             previous,
             confirmed_state,
-            confirmed_overview,
+            confirmed_view,
             now,
             self.settings.discovery_flap_window,
             upcoming_ids=upcoming_ids,
         )
-        confirmed_events = confirmed_diff + upcoming_release_events(confirmed_overview, upcoming)
+        confirmed_events = confirmed_diff + upcoming_release_events(confirmed_view, upcoming)
+        final_state = self._merge_state(
+            previous,
+            confirmed_overview,
+            build_state(confirmed_augmented),
+            final_event_state,
+            plan,
+            confirmed_fetched,
+            confirmed_ids,
+        )
         confirmed_keys = {e.event_key for e in confirmed_events}
         kept = [e for e in events if e.event_key in confirmed_keys]
         dropped = [e for e in events if e.event_key not in confirmed_keys]

@@ -9,6 +9,7 @@ import logging
 import secrets
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import date as date_cls
 from typing import Any
 
@@ -148,6 +149,9 @@ class Broadcaster:
         matching = self._filter_events(sub, events, watches)
         if not matching:
             return 0
+        hall = format_key(sub.get("hall_type")) if sub.get("hall_type") else "*"
+        if hall != "*":
+            matching = [_event_for_hall(event, hall) for event in matching]
         if self._is_quiet(sub, matching, now):
             return 0
         day = self._local_day(now)
@@ -205,11 +209,8 @@ class Broadcaster:
                 continue
             if event_types and event.kind not in event_types:
                 continue
-            if hall != "*":
-                if event.showtime is None:
-                    continue
-                if format_key(event.showtime.hall_type) != hall:
-                    continue
+            if hall != "*" and hall not in _event_halls(event):
+                continue
             if any(_watch_covers(watch, event) for watch in covered):
                 continue
             result.append(event)
@@ -342,6 +343,32 @@ class Broadcaster:
                 logger.exception("Could not post to public channel")
 
 
+def _event_halls(event: DiscoveryEvent) -> set[str]:
+    """Every format this event really covers, not just its display session."""
+
+    sessions = event.sessions or ((event.showtime,) if event.showtime is not None else ())
+    return {format_key(session.hall_type) for session in sessions if session.hall_type}
+
+
+def _event_for_hall(event: DiscoveryEvent, hall: str) -> DiscoveryEvent:
+    """Point an event at the session matching a subscriber's format filter."""
+
+    if hall == "*":
+        return event
+    sessions = event.sessions or ((event.showtime,) if event.showtime is not None else ())
+    matching = [session for session in sessions if format_key(session.hall_type) == hall]
+    if not matching:
+        return event
+    first = min(matching, key=lambda session: (session.date or "", session.time))
+    times = tuple(sorted({session.time for session in matching}))
+    return replace(
+        event,
+        showtime=first,
+        booking_url=first.booking_url or event.booking_url,
+        times=times or event.times,
+    )
+
+
 def _watch_covers(watch: dict[str, Any], event: DiscoveryEvent) -> bool:
     """True when an active watch already alerts about this discovery event.
 
@@ -359,6 +386,9 @@ def _watch_covers(watch: dict[str, Any], event: DiscoveryEvent) -> bool:
     if str(watch.get("branch_id") or "") != event.branch.id:
         return False
     if str(watch.get("movie_id") or "") != event.movie.id:
+        return False
+    watch_hall = format_key(watch.get("hall_type"))
+    if watch_hall != "*" and watch_hall not in _event_halls(event):
         return False
     if str(watch.get("scope") or "showtime") == "movie_all_dates":
         return True

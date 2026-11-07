@@ -130,6 +130,18 @@ class CinemaProvider(ABC):
         ttl: float | None = None,
     ) -> list[Showtime]: ...
 
+    async def get_day_showtimes(
+        self, branch_id: str, date: str, force_refresh: bool = False
+    ) -> list[Showtime]:
+        """Every session at a branch on one day, across all movies.
+
+        Discovery uses this to inspect future dates, which the branch overview
+        does not include.  Providers whose showtimes endpoint is per movie
+        override it with a cached whole-day snapshot.
+        """
+
+        return await self.get_showtimes(branch_id, date, force_refresh=force_refresh)
+
     async def get_coming_soon(self, force_refresh: bool = False) -> list[Movie]:
         """Movies announced for a future release.  Optional providers return []."""
 

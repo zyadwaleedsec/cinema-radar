@@ -11,6 +11,26 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-11-07
+
+### Added
+
+- Discovery now reads future day pages, so a screening that is only listed on a
+  later date (VOX pre-sales such as the 18 December `Avengers: Doomsday`
+  Infinity Vision shows) can trigger `NEW_MOVIE`, `NEW_DATE_OPENED` and
+  `NEW_SHOWTIMES` alerts. It rotates a bounded number of dates per branch
+  (`DISCOVERY_FUTURE_DATES`, default 2), and dates that predate the feature are
+  recorded as a silent baseline so nobody receives a backlog of old pre-sales.
+
+### Fixed
+
+- A format-filtered subscription (`MAX`, `IMAX`, ...) now matches any session
+  in the event, not only the earliest one. A MAX subscriber is no longer
+  skipped when the same event also has an earlier Standard screening, and the
+  alert links to the matching session.
+- A watch in one format no longer hides a discovery alert for a different
+  format.
+
 ## [3.3.2] - 2026-11-07
 
 ### Fixed

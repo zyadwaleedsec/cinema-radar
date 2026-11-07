@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from broadcaster import Broadcaster
+from broadcaster import Broadcaster, _event_for_hall
 from keyboards import hall_keyboard, showtime_keyboard
 from models import (
     AVAILABLE,
@@ -104,6 +104,53 @@ def test_subscription_hall_filter_is_canonical():
 
     sub["hall_type"] = "*"
     assert Broadcaster._filter_events(None, sub, [event]) == [event]
+
+
+def test_subscription_hall_filter_sees_every_session_in_the_event():
+    standard = _showtime("Standard", "10:45")
+    maximum = _showtime("MAX", "12:00")
+    event = DiscoveryEvent(
+        kind="NEW_MOVIE",
+        branch=Branch("almaza", "Almaza"),
+        movie=Movie("HO1", "Avengers", "avengers"),
+        date="2026-12-20",
+        showtime=standard,
+        sessions=(standard, maximum),
+    )
+    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "MAX"}
+
+    assert Broadcaster._filter_events(None, sub, [event]) == [event]
+
+    projected = _event_for_hall(event, "MAX")
+    assert projected.showtime is maximum
+
+    sub["hall_type"] = "IMAX"
+    assert Broadcaster._filter_events(None, sub, [event]) == []
+
+
+def test_a_format_watch_does_not_hide_another_format():
+    standard = _showtime("Standard", "10:45")
+    event = DiscoveryEvent(
+        kind="NEW_SHOWTIMES",
+        branch=Branch("almaza", "Almaza"),
+        movie=Movie("HO1", "Avengers", "avengers"),
+        date="2026-12-20",
+        showtime=standard,
+        sessions=(standard,),
+    )
+    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "*"}
+    watch = {
+        "provider": "vox",
+        "branch_id": "almaza",
+        "movie_id": "HO1",
+        "date": "2026-12-20",
+        "scope": "showtime",
+        "hall_type": "MAX",
+        "alert_mode": "all",
+    }
+
+    # The MAX watch cannot cover a Standard-only discovery event.
+    assert Broadcaster._filter_events(None, sub, [event], [watch]) == [event]
 
 
 def test_available_formats_unions_only_the_selected_cinemas():

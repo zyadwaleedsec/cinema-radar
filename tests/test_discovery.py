@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -53,6 +54,8 @@ class FakeProvider:
         self.current = current
         self.confirm = current
         self.calls = 0
+        self.days: dict[str, list[Showtime]] = {}
+        self.day_calls = 0
 
     async def get_branches(self, force_refresh=False):
         return [self.current.branch]
@@ -62,6 +65,10 @@ class FakeProvider:
             self.calls += 1
             return self.current
         return self.confirm
+
+    async def get_day_showtimes(self, branch_id, date, force_refresh=False):
+        self.day_calls += 1
+        return list(self.days.get(date, []))
 
 
 class FakeProviders:
@@ -142,6 +149,57 @@ async def test_discovery_baseline_new_movie_once_and_no_flap(db, cache, test_set
     clock.advance(test_settings.discovery_flap_window + 1)
     assert await job.run_once(now=clock()) == 1
     assert len(broadcaster.events) == 2
+
+
+@pytest.mark.asyncio
+async def test_flapping_new_showtime_is_not_committed(db, cache, test_settings, clock):
+    a = Movie("HO1", "Movie A", "movie-a")
+    base = make_overview([a])
+    late = Showtime(
+        provider="vox",
+        branch_id="almaza",
+        date="2026-12-16",
+        movie_id=a.id,
+        movie_name=a.name,
+        time="12:00",
+        hall_type="MAX",
+        status=AVAILABLE,
+        booking_url="https://example/late",
+        showtime_id="HO1-late",
+    )
+    flapping = replace(base, showtimes=(*base.showtimes, late))
+    provider = FakeProvider(base)
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+
+    # Seen in the first read, gone on confirmation.
+    clock.advance(101)
+    provider.current = flapping
+    provider.confirm = base
+    assert await job.run_once(now=clock()) == 0
+
+    # It comes back inside the flap window: ignored *and* not committed, so it
+    # must still alert once the window expires.
+    clock.advance(101)
+    provider.current = flapping
+    provider.confirm = flapping
+    assert await job.run_once(now=clock()) == 0
+    assert broadcaster.events == []
+
+    clock.advance(test_settings.discovery_flap_window + 1)
+    assert await job.run_once(now=clock()) == 1
+    assert broadcaster.events[0].kind == "NEW_SHOWTIMES"
+    assert broadcaster.events[0].times == ("12:00",)
 
 
 class FakeUpcomingProvider(FakeProvider):
@@ -326,3 +384,113 @@ async def test_deliberate_subset_is_not_upgraded(db):
     sub = await db.get_subscription(int(user["id"]))
     assert sub is not None
     assert "UPCOMING_MOVIE" not in json.loads(sub["event_types"])
+
+
+def _day_showtime(movie: Movie, date: str, time: str, hall: str) -> Showtime:
+    return Showtime(
+        provider="vox",
+        branch_id="almaza",
+        date=date,
+        movie_id=movie.id,
+        movie_name=movie.name,
+        time=time,
+        hall_type=hall,
+        status=AVAILABLE,
+        booking_url=f"https://example/booking/{movie.id}-{date}-{time}",
+        showtime_id=f"{movie.id}-{date}-{time}",
+    )
+
+
+def _overview_with_dates(
+    movies: list[Movie], dates: tuple[str, ...], primary: str
+) -> BranchOverview:
+    return BranchOverview(
+        branch=Branch("almaza", "Almaza", "vox"),
+        dates=dates,
+        movies=tuple(movies),
+        showtimes=tuple(_day_showtime(movie, primary, "10:45", "MAX") for movie in movies),
+        fetched_date=primary,
+    )
+
+
+@pytest.mark.asyncio
+async def test_future_date_is_baselined_before_its_sessions_alert(db, cache, test_settings, clock):
+    # The pre-fix state listed future dates but only ever recorded the primary
+    # day.  Discovering the pre-sale sessions on a later date must be silent
+    # (they are not new), while a session published afterwards must alert.
+    movie = Movie("HO1", "Avengers: Doomsday", "avengers-doomsday")
+    primary = "2026-12-16"
+    future = "2026-12-18"
+    provider = FakeProvider(_overview_with_dates([movie], (primary,), primary))
+    provider.current = _overview_with_dates([movie], (primary, future), primary)
+    provider.confirm = provider.current
+    provider.days[future] = [_day_showtime(movie, future, "10:45", "Standard")]
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    await db.set_known_state(
+        "vox:almaza",
+        json.dumps(
+            {
+                "movies": [movie.id],
+                "dates": [primary, future],
+                "pairs": [f"{movie.id}|{primary}"],
+                "showtimes": [f"{movie.id}|{primary}|10:45|MAX"],
+                "flap": {},
+            }
+        ),
+        clock(),
+    )
+
+    assert await job.run_once(now=clock()) == 0
+    assert broadcaster.events == []
+
+    provider.days[future].append(_day_showtime(movie, future, "12:00", "MAX"))
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 1
+    event = broadcaster.events[0]
+    assert event.kind == "NEW_SHOWTIMES"
+    assert event.date == future
+    assert [session.hall_type for session in event.sessions] == ["MAX"]
+
+    # The same sessions never alert twice.
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
+
+
+@pytest.mark.asyncio
+async def test_new_future_date_alerts_on_its_first_scan(db, cache, test_settings, clock):
+    movie = Movie("HO1", "Movie A", "movie-a")
+    primary = "2026-12-16"
+    future = "2026-12-20"
+    provider = FakeProvider(_overview_with_dates([movie], (primary,), primary))
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+
+    provider.current = _overview_with_dates([movie], (primary, future), primary)
+    provider.confirm = provider.current
+    provider.days[future] = [_day_showtime(movie, future, "18:15", "Standard")]
+    clock.advance(test_settings.discovery_interval + 1)
+
+    assert await job.run_once(now=clock()) == 1
+    event = broadcaster.events[0]
+    assert event.kind == "NEW_DATE_OPENED"
+    assert event.date == future
+    assert [session.date for session in event.sessions] == [future]

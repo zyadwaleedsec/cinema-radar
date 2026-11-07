@@ -187,6 +187,10 @@ class DiscoveryEvent:
     event_key: str = ""
     times: tuple[str, ...] = ()
     released: bool = False
+    #: Every session this event is about.  ``showtime`` is the earliest one for
+    #: display; a format filter must be able to see the rest (the earliest
+    #: session is often Standard even when a MAX one exists).
+    sessions: tuple[Showtime, ...] = ()
 
 
 def showtime_map(showtimes: Iterable[Showtime]) -> dict[str, Showtime]:

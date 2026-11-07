@@ -308,15 +308,23 @@ If the page format is unexpected, the bot logs it, alerts the admin and keeps
 running on cached data. A small fallback branch list is used if `/cinemas`
 cannot be read.
 
-### Known limitation
+### Future dates
 
-VOX returns one day per showtimes request. Discovery therefore reads the
-default day page once per branch per interval (as required for low volume).
-`NEW_MOVIE` and `NEW_SHOWTIMES` are detected reliably from that page;
-`NEW_DATE_OPENED` is detected when a new movie/date pair becomes visible in the
-day data. Covering every future date in one pass would require one request per
-date, which conflicts with the low-volume rule. This is documented rather than
-silently hammering the site.
+VOX returns one day per showtimes request. Discovery reads the default day
+page once per branch per interval, then rotates through a bounded number of
+future dates (`DISCOVERY_FUTURE_DATES`, default 2). The state remembers which
+dates were already recorded:
+
+- a newly listed date is scanned immediately and alerts on its first scan;
+- a date that was listed before this feature existed is scanned once as a
+  silent baseline, so deploying the feature cannot re-announce months of
+  pre-sales;
+- every later pass rescans a rotating pair of recorded dates, so
+  `NEW_MOVIE`/`NEW_SHOWTIMES` on a future date are still discovered.
+
+The date set comes from the overview request discovery already makes; each
+selected day costs one day-page request, and `DISCOVERY_FUTURE_DATES=0` turns
+the extra scans off.
 
 ---
 
@@ -549,7 +557,10 @@ sending, the broadcaster skips an event for any subscriber who already has an
 active watch for the same provider, branch, movie and date whose alert mode
 would deliver it: this removes the near-duplicate message the watcher and
 discovery used to send together, while a seats-only watch still lets new-movie
-news through. All subscriber watches are loaded in one bulk query per cycle.
+news through. A format filter is matched against **every** session in the
+event, not only the earliest one used for display, and a watch in another
+format no longer suppresses the alert. All subscriber watches are loaded in one
+bulk query per cycle.
 Every alert also carries a public link button: a single-movie alert points at
 that movie's page on the cinema site, while a digest points at the branch page
 (Premiere falls back to its now-showing listing). Renaissance URLs are
@@ -634,6 +645,7 @@ from `.env`. Secrets are only read from the environment.
 | `DISCOVERY_INTERVAL` | `480` | Per-branch discovery interval |
 | `DISCOVERY_DAILY_CAP` | `10` | Max discovery messages per user/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
+| `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |
 | `COMING_SOON_INTERVAL` | `3600` | How often `/movies/comingsoon` is refreshed |
 | `CACHE_COMING_SOON_TTL` | `3600` | Coming Soon listing cache TTL |
 | `CACHE_MOVIE_DETAILS_TTL` | `604800` | Duration/rating/language/synopsis/trailer cache (7 days) |

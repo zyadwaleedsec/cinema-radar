@@ -412,6 +412,18 @@ class PremiereProvider(CinemaProvider):
             showtimes = [item for item in showtimes if item.branch_id == branch_id]
         return showtimes
 
+    async def get_day_showtimes(
+        self, branch_id: str, date: str, force_refresh: bool = False
+    ) -> list[Showtime]:
+        """A whole-day snapshot shared by every branch (one cached batch).
+
+        ``force_refresh`` only matters when the cached snapshot has expired;
+        discovery must not fan out one request per movie on every pass.
+        """
+
+        snapshot = await self._day_snapshot(date)
+        return [item for item in snapshot if item.branch_id == branch_id]
+
     async def get_branch_overview(
         self, branch_id: str, force_refresh: bool = False
     ) -> BranchOverview:
