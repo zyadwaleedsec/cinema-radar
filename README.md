@@ -30,6 +30,9 @@ page.
 - 🏢 **Three cinemas** — VOX, Renaissance and Premiere run together; pick one
   in-app, or limit to a single cinema with `PROVIDERS` in `.env`.
 - 🔔 **Instant alerts** when booking opens, seats come back, or new showtimes appear.
+- ⚡ **Fast scans** — today and tomorrow are checked every 30 seconds. The card
+  you get when a watch is created shows the seats available right then, and
+  confirms that monitoring keeps running for new seats and bookings.
 - 🌍 **All-cinemas watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across VOX, Renaissance and Premiere at once.
 - 🆕 **Optional release alerts** for new movies, new dates and Coming Soon titles.
