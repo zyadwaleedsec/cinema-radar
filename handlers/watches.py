@@ -1612,6 +1612,36 @@ async def seats_expired(callback: CallbackQuery) -> None:
     await answer(callback, strings.error_expired(), alert=True)
 
 
+async def _convert_existing_to_new_day(
+    db: Database,
+    user_id: int,
+    provider_name: str,
+    branch: dict[str, Any],
+    movie: dict[str, Any],
+    required_seats: int,
+) -> dict[str, Any] | None:
+    """Turn the matching every-date watch into a new-day watch, if it exists."""
+
+    existing = await db.find_watch_by_key(
+        user_id=user_id,
+        provider=provider_name,
+        branch_id=branch.get("id", ""),
+        date="*",
+        movie_id=movie.get("id", ""),
+        showtime="*",
+        hall_type="*",
+    )
+    if existing is None:
+        return None
+    converted = await db.convert_to_new_day(
+        int(existing["id"]),
+        user_id,
+        required_seats,
+        reset_baseline=not bool(existing.get("active")),
+    )
+    return existing if converted else None
+
+
 @router.callback_query(AddWatch.showtime, F.data == "add:confirm")
 async def confirm_add(
     callback: CallbackQuery,
@@ -1641,6 +1671,20 @@ async def confirm_add(
     required_seats = _required_seats(data.get("required_seats")) or 1
     selected_format = data.get("format")
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
+    if new_day:
+        # Conversion must run before add_watch: its limit check would otherwise
+        # reject a user who already owns this every-date watch.
+        converted = await _convert_existing_to_new_day(
+            db, int(user["id"]), provider_name, branch, movie, required_seats
+        )
+        if converted is not None:
+            await state.clear()
+            await edit(
+                callback,
+                strings.watch_converted_new_day(branch.get("name", ""), movie.get("name", "")),
+                watch_created_keyboard(int(converted["id"])),
+            )
+            return
     details = movie
     if hasattr(selected, "get_movie_details"):
         try:
@@ -1690,32 +1734,17 @@ async def confirm_add(
         return
     except DuplicateWatch:
         if new_day:
-            existing = await db.find_watch_by_key(
-                user_id=int(user["id"]),
-                provider=provider_name,
-                branch_id=branch.get("id", ""),
-                date="*",
-                movie_id=movie.get("id", ""),
-                showtime="*",
-                hall_type="*",
+            converted = await _convert_existing_to_new_day(
+                db, int(user["id"]), provider_name, branch, movie, required_seats
             )
-            if existing is not None:
-                converted = await db.convert_to_new_day(
-                    int(existing["id"]),
-                    int(user["id"]),
-                    required_seats,
-                    reset_baseline=not bool(existing.get("active")),
+            if converted is not None:
+                await state.clear()
+                await edit(
+                    callback,
+                    strings.watch_converted_new_day(branch.get("name", ""), movie.get("name", "")),
+                    watch_created_keyboard(int(converted["id"])),
                 )
-                if converted:
-                    await state.clear()
-                    await edit(
-                        callback,
-                        strings.watch_converted_new_day(
-                            branch.get("name", ""), movie.get("name", "")
-                        ),
-                        watch_created_keyboard(int(existing["id"])),
-                    )
-                    return
+                return
         await edit(callback, strings.duplicate_watch())
         await state.clear()
         return
@@ -1950,8 +1979,14 @@ async def watch_alert_mode(
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
+    scope = watch.get("scope") or "showtime"
+    if mode == MODE_NEW_DATE and scope != "movie_all_dates":
+        # A showtime or single-day watch can never produce a new-date event, so
+        # this mode would silently switch all its alerts off.
+        await answer(callback, strings.error_generic(), alert=True)
+        return
     await db.set_watch_alert_mode(watch_id, int(user["id"]), mode)
-    if mode == MODE_NEW_DATE and (watch.get("scope") or "showtime") == "movie_all_dates":
+    if mode == MODE_NEW_DATE:
         # A new-day watch must outlive the last date currently on sale, and a
         # snooze left over from the old alert type would hide the first alert.
         await db.set_watch_expires_at(watch_id, None)

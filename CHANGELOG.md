@@ -11,6 +11,17 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.6.2] - 2026-11-07
+
+### Fixed
+
+- Creating a **🆕 New day only** watch now converts an existing every-date
+  watch before the watch-limit check. A user who is already at their limit no
+  longer gets a false "limit reached" error when the watch to convert is
+  already theirs.
+- Watch settings rejects the **🆕 New day only** mode for showtime or single-day
+  watches instead of silently switching all of their alerts off.
+
 ## [3.6.1] - 2026-11-07
 
 ### Fixed
@@ -689,7 +700,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.2...HEAD
+[3.6.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...v3.6.1
 [3.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.4.0...v3.5.0

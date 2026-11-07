@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 import i18n
+import strings
 from db import DuplicateWatch
 from handlers import watches as watch_flow
 from handlers.watches import AddWatch, confirm_add, movie_chosen, new_day_start
@@ -73,6 +74,9 @@ class FakeDB:
         self.saved = fields
         return 77
 
+    async def find_watch_by_key(self, **fields) -> None:
+        return None
+
 
 class DuplicateFakeDB(FakeDB):
     def __init__(self, active: int = 1) -> None:
@@ -91,6 +95,43 @@ class DuplicateFakeDB(FakeDB):
     ) -> bool:
         self.converted = (watch_id, user_id, required_seats, reset_baseline)
         return True
+
+
+class LimitFakeDB(FakeDB):
+    """A user at the watch limit who already owns the every-date watch."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.converted: tuple | None = None
+
+    async def add_watch(self, **fields) -> int:
+        raise AssertionError("add_watch must not run when a conversion is possible")
+
+    async def find_watch_by_key(self, **fields) -> dict:
+        return {"id": 55, "active": 1}
+
+    async def convert_to_new_day(
+        self, watch_id: int, user_id: int, required_seats: int, reset_baseline: bool = False
+    ) -> bool:
+        self.converted = (watch_id, user_id, required_seats, reset_baseline)
+        return True
+
+
+class ModeFakeDB:
+    """Just enough of the database for the watch-settings handler."""
+
+    def __init__(self, watch: dict) -> None:
+        self.watch = watch
+        self.mode_set: str | None = None
+
+    async def get_or_create_user(self, telegram_id: int, watch_limit: int | None = None) -> dict:
+        return {"id": 1}
+
+    async def get_watch(self, watch_id: int) -> dict:
+        return self.watch
+
+    async def set_watch_alert_mode(self, watch_id: int, user_id: int, mode: str) -> None:
+        self.mode_set = mode
 
 
 class FakeUser:
@@ -433,3 +474,67 @@ async def test_new_day_duplicate_converts_the_existing_watch(
     assert db.converted == (55, 1, 2, reset)
     assert state.cleared is True
     assert "Converted to a new-day watch" in captured["text"]
+
+
+@pytest.mark.asyncio
+async def test_new_day_conversion_runs_before_the_watch_limit(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    db = LimitFakeDB()
+    state = FakeState(_new_day_state())
+
+    i18n.set_language("en")
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=db,
+            settings=test_settings,
+            scheduler=FakeScheduler(),
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox")]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.converted == (55, 1, 2, False)
+    assert state.cleared is True
+    assert "Converted to a new-day watch" in captured["text"]
+
+
+@pytest.mark.asyncio
+async def test_new_day_mode_is_rejected_on_a_showtime_watch(monkeypatch, test_settings):
+    answers: list[str] = []
+
+    async def capture_answer(callback, text="", alert=False) -> None:
+        answers.append(text)
+
+    async def fail_edit(*args, **kwargs) -> None:
+        raise AssertionError("the screen must not change")
+
+    monkeypatch.setattr(watch_flow, "answer", capture_answer)
+    monkeypatch.setattr(watch_flow, "edit", fail_edit)
+
+    db = ModeFakeDB({"id": 5, "user_id": 1, "active": 1, "scope": "showtime", "alert_mode": "all"})
+    i18n.set_language("en")
+    expected = strings.error_generic()
+    try:
+        await watch_flow.watch_alert_mode(
+            callback=FakeCallback("w:mode:5:new_date"),
+            db=db,
+            settings=test_settings,
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.mode_set is None
+    assert answers == [expected]
