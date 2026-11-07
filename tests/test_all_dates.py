@@ -62,7 +62,9 @@ def _showtime(date: str, status: str = AVAILABLE, hall: str = "MAX") -> Showtime
     )
 
 
-async def _add_all_dates_watch(db, hall: str = "*") -> int:
+async def _add_all_dates_watch(
+    db, hall: str = "*", alert_mode: str = "all", expires_at: str | None = None
+) -> int:
     user = await db.get_or_create_user(950, watch_limit=10)
     return await db.add_watch(
         user_id=int(user["id"]),
@@ -75,7 +77,9 @@ async def _add_all_dates_watch(db, hall: str = "*") -> int:
         showtime="*",
         hall_type=hall,
         watch_limit=10,
+        alert_mode=alert_mode,
         scope="movie_all_dates",
+        expires_at=expires_at,
     )
 
 
@@ -157,6 +161,47 @@ async def test_first_scan_is_silent_then_new_date_alerts_once(db, cache, test_se
     clock.advance(2000)
     assert await watcher.run_once(now=clock()) == 0
     assert len(notifier.events) == 1
+
+
+async def test_new_day_watch_is_never_shortened_to_the_last_listed_date(
+    db, cache, test_settings, clock
+):
+    d1, d2 = "2026-12-20", "2026-12-21"
+    provider = FakeProvider([d1, d2], {d1: [_showtime(d1)], d2: [_showtime(d2)]})
+    watcher = _watcher(test_settings, db, cache, clock, provider, FakeNotifier())
+    watch_id = await _add_all_dates_watch(db, alert_mode="new_date")
+
+    # The first sync expands the dates but must leave the watch open-ended.
+    assert await watcher.run_once(now=clock()) == 0
+    row = await db.get_watch(watch_id)
+    assert row is not None and row["expires_at"] is None
+
+    # Completing the baseline must not bring the expiry back either.
+    clock.advance(100)
+    await watcher.sync_targets()
+    row = await db.get_watch(watch_id)
+    assert row is not None
+    assert row["baseline_done"] == 1
+    assert row["expires_at"] is None
+
+
+async def test_new_day_watch_alerts_when_a_new_date_appears(db, cache, test_settings, clock):
+    d1, d2, d3 = "2026-12-20", "2026-12-21", "2026-12-22"
+    provider = FakeProvider([d1, d2], {d1: [_showtime(d1)], d2: [_showtime(d2)]})
+    notifier = FakeNotifier()
+    watcher = _watcher(test_settings, db, cache, clock, provider, notifier)
+    await _add_all_dates_watch(db, alert_mode="new_date")
+
+    assert await watcher.run_once(now=clock()) == 0
+    clock.advance(100)
+    await watcher.sync_targets()
+
+    provider.dates = [d1, d2, d3]
+    provider.showtimes[d3] = [_showtime(d3)]
+    clock.advance(2000)
+    assert await watcher.run_once(now=clock()) == 1
+    assert [event.kind for event in notifier.events] == [NEW_DATE_OPENED]
+    assert notifier.events[0].showtime.date == d3
 
 
 async def test_all_dates_alert_respects_selected_format(db, cache, test_settings, clock):

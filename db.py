@@ -722,6 +722,49 @@ class Database:
     async def get_watch(self, watch_id: int) -> dict[str, Any] | None:
         return await self.fetchone("SELECT * FROM watches WHERE id = ?", (watch_id,))
 
+    async def find_watch_by_key(
+        self,
+        user_id: int,
+        provider: str,
+        branch_id: str,
+        date: str,
+        movie_id: str,
+        showtime: str,
+        hall_type: str,
+    ) -> dict[str, Any] | None:
+        """Find the row that occupies a UNIQUE watch slot, active or not."""
+
+        return await self.fetchone(
+            """
+            SELECT * FROM watches
+            WHERE user_id = ? AND provider = ? AND branch_id = ? AND date = ?
+              AND movie_id = ? AND showtime = ? AND hall_type = ?
+            ORDER BY active DESC, id DESC
+            LIMIT 1
+            """,
+            (user_id, provider, branch_id, date, movie_id, showtime, hall_type),
+        )
+
+    async def convert_to_new_day(
+        self, watch_id: int, user_id: int, required_seats: int, reset_baseline: bool = False
+    ) -> bool:
+        """Turn an existing every-date watch into a "new day only" watch."""
+
+        cur = await self.execute(
+            """
+            UPDATE watches
+            SET scope = 'movie_all_dates', alert_mode = 'new_date',
+                expires_at = NULL, expiry_notified = 0, booking_url = NULL,
+                required_seats = ?, active = 1, deactivated_at = NULL
+            WHERE id = ? AND user_id = ?
+            """,
+            (required_seats, watch_id, user_id),
+        )
+        if cur.rowcount and reset_baseline:
+            await self.execute("DELETE FROM watch_baselines WHERE watch_id = ?", (watch_id,))
+            await self.execute("UPDATE watches SET baseline_done = 0 WHERE id = ?", (watch_id,))
+        return bool(cur.rowcount)
+
     async def deactivate_watch(self, watch_id: int, user_id: int | None = None) -> bool:
         now = utc_now_iso()
         if user_id is None:
@@ -756,7 +799,7 @@ class Database:
         )
         return cur.rowcount
 
-    async def set_watch_expires_at(self, watch_id: int, expires_at: str) -> None:
+    async def set_watch_expires_at(self, watch_id: int, expires_at: str | None) -> None:
         await self.execute(
             "UPDATE watches SET expires_at = ? WHERE id = ? AND active = 1",
             (expires_at, watch_id),

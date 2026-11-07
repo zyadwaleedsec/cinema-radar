@@ -42,12 +42,15 @@ NEW_DATE_OPENED = "NEW_DATE_OPENED"
 MODE_ALL = "all"
 MODE_SEATS = "seats"
 MODE_OPENING = "opening"
-VALID_MODES = frozenset({MODE_ALL, MODE_SEATS, MODE_OPENING})
+MODE_NEW_DATE = "new_date"
+VALID_MODES = frozenset({MODE_ALL, MODE_SEATS, MODE_OPENING, MODE_NEW_DATE})
 
 
 def alert_allowed(mode: str | None, kind: str) -> bool:
     """Return True when *kind* should be sent for this watch's alert mode."""
 
+    if mode == MODE_NEW_DATE:
+        return kind == NEW_DATE_OPENED
     if mode == MODE_OPENING:
         return kind in {BOOKING_OPENED, NEW_DATE_OPENED}
     if mode == MODE_SEATS:
@@ -450,14 +453,18 @@ class Watcher:
             expires = day_end_iso(dates[-1], self.settings.timezone) if dates else None
             for watch in group:
                 watch_id = int(watch["id"])
-                if expires and watch.get("expires_at") != expires:
-                    await self.db.set_watch_expires_at(watch_id, expires)
-                elif not dates and int(watch.get("baseline_done") or 0):
-                    # The branch has no future bookable day left.  A watch
-                    # that already completed its baseline can close tonight.
-                    fallback = day_end_iso(today, self.settings.timezone)
-                    if fallback and watch.get("expires_at") != fallback:
-                        await self.db.set_watch_expires_at(watch_id, fallback)
+                # "New day only" watches must outlive the last date currently
+                # on sale; otherwise they would close before the next day opens.
+                open_ended = (watch.get("alert_mode") or MODE_ALL) == MODE_NEW_DATE
+                if not open_ended:
+                    if expires and watch.get("expires_at") != expires:
+                        await self.db.set_watch_expires_at(watch_id, expires)
+                    elif not dates and int(watch.get("baseline_done") or 0):
+                        # The branch has no future bookable day left.  A watch
+                        # that already completed its baseline can close tonight.
+                        fallback = day_end_iso(today, self.settings.timezone)
+                        if fallback and watch.get("expires_at") != fallback:
+                            await self.db.set_watch_expires_at(watch_id, fallback)
                 if not int(watch.get("baseline_done") or 0):
                     baselined = await self.db.count_watch_baselines(watch_id)
                     # Only finish the silent baseline once every expanded day

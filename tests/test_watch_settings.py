@@ -10,6 +10,7 @@ from models import AVAILABLE, Showtime, WatchEvent
 from watcher import (
     BOOKING_OPENED,
     MODE_ALL,
+    MODE_NEW_DATE,
     MODE_OPENING,
     MODE_SEATS,
     NEW_DATE_OPENED,
@@ -56,6 +57,11 @@ def test_alert_mode_filters_event_kinds():
     assert alert_allowed(MODE_OPENING, NEW_DATE_OPENED)
     assert not alert_allowed(MODE_OPENING, SEATS_AVAILABLE)
     assert not alert_allowed(MODE_OPENING, NEW_SHOWTIMES)
+
+    assert alert_allowed(MODE_NEW_DATE, NEW_DATE_OPENED)
+    assert not alert_allowed(MODE_NEW_DATE, BOOKING_OPENED)
+    assert not alert_allowed(MODE_NEW_DATE, SEATS_AVAILABLE)
+    assert not alert_allowed(MODE_NEW_DATE, NEW_SHOWTIMES)
 
 
 def test_quiet_hours_apply_to_watches_by_default():

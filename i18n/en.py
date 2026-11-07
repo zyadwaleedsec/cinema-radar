@@ -234,9 +234,11 @@ BTN_UNSNOOZE = "🔔 Turn alerts back on"
 BTN_MODE_ALL = "🔔 Everything"
 BTN_MODE_SEATS = "🪑 Seats came back"
 BTN_MODE_OPENING = "🎟️ Booking opens only"
+BTN_MODE_NEW_DATE = "🆕 New day only"
 BTN_WATCH_SETTINGS = "⚙️ Watch settings"
 BTN_WATCH_ALL_SHOWTIMES = "🔔 Watch every showtime that day"
 BTN_WATCH_ALL_DATES = "📅 Watch every available date"
+BTN_WATCH_NEW_DAY = "🆕 Watch a new day open"
 BTN_I_PAID = "I paid ✅"
 BTN_YES_DELETE = "Yes, delete my data"
 BTN_NO = "No, take me back"
@@ -644,6 +646,16 @@ def choose_date(branch: str) -> str:
         step_header(2, 5, branch),
         "📅 <b>Pick a date</b>",
         "Choose the day that works for you.",
+        "If the day you want isn't listed yet, tap <b>🆕 Watch a new day open</b>.",
+    )
+
+
+def choose_movie_new_day(branch: str) -> str:
+    return _blocks(
+        step_header(3, 5, "New day"),
+        "🆕 <b>Pick a movie</b>",
+        f"I'll watch for the first new bookable day for this movie at <b>{esc(branch)}</b>.",
+        "Can't find it? Tap <b>🔎 Search by name</b>.",
     )
 
 
@@ -958,6 +970,35 @@ def watch_created_all_dates(branch: str, movie: str, count: int, hall: str | Non
     )
 
 
+def confirm_new_day(branch: str, movie: str, required_seats: int = 1) -> str:
+    return _blocks(
+        step_header(6, 6, "Confirm"),
+        "🆕 <b>Review your new-day watch</b>",
+        f"{esc(branch)}\n{esc(movie)}\n{required_seats_line(required_seats)}",
+        "I'll watch for the first new bookable day for this movie at this branch.\n"
+        "You won't get seat or other update alerts.",
+        "Looks good? Confirm below ✅",
+    )
+
+
+def watch_created_new_day(branch: str, movie: str) -> str:
+    return _blocks(
+        f"✅ <b>New-day watch active</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}",
+        "As soon as a new day opens for booking,\nyou'll get a message.",
+        "This watch doesn't expire automatically.\nIt stays active until you stop it.",
+    )
+
+
+def watch_converted_new_day(branch: str, movie: str) -> str:
+    return _blocks(
+        f"✅ <b>Converted to a new-day watch</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}",
+        "As soon as a new day opens for booking,\nyou'll get a message.",
+        "This watch doesn't expire automatically.\nIt stays active until you stop it.",
+    )
+
+
 def availability_now(
     sessions: list[tuple[str, str, str, int | None]],
     status: str = "",
@@ -1097,6 +1138,7 @@ def watch_mode_label(mode: str | None) -> str:
     return {
         "seats": "Seats came back",
         "opening": "Booking opens only",
+        "new_date": "New day only",
     }.get(mode or "all", "Everything")
 
 
@@ -1119,7 +1161,9 @@ def watch_row(
         state = f"{state} · {_seats(int(seats))}"
     scope = scope or "showtime"
     format_text = f" · {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 New day watch"
+    elif scope == "movie_all_dates":
         ticket = f"📅 Every available date · all showtimes{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ All showtimes{format_text} · {esc(state)}"
@@ -1153,7 +1197,9 @@ def watch_detail(
     snooze = f"Snoozed until {esc(snoozed_until_text)}" if snoozed_until_text else "Not snoozed"
     scope = scope or "showtime"
     format_text = f" · {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 New day watch"
+    elif scope == "movie_all_dates":
         ticket = f"📅 Every available date · all showtimes{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ All showtimes{format_text}"
@@ -1180,13 +1226,16 @@ def watch_reminder(
     status: str,
     seats: int | None,
     scope: str | None = "showtime",
+    mode: str | None = None,
 ) -> str:
     state = STATUS_LABELS_EN.get(str(status or "").upper(), "Unknown")
     if seats not in (None, ""):
         state = f"{state} · {_seats(int(seats))}"
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 New day watch"
+    elif scope == "movie_all_dates":
         ticket = f"🎟️ Every available date — all showtimes{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ All showtimes{format_text}"

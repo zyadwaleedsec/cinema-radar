@@ -539,6 +539,20 @@ adaptive intervals and stale-cache fallback as day watches. The branch date
 list itself is refreshed at most once per `ALL_DATES_REFRESH` (30 minutes by
 default), which keeps the added request volume negligible.
 
+A **new-day watch** is an all-days watch with `alert_mode="new_date"`. It is
+created from the button at the end of the date list, which asks for the movie
+and seat count but skips showtime selection and the live availability block, so
+it never fetches a screening page. It is stored as
+`scope="movie_all_dates"`, `date="*"`, `showtime="*"`, `hall_type="*"`,
+`expires_at=NULL`. `alert_allowed` lets only `NEW_DATE_OPENED` through for this
+mode, and the all-days expansion deliberately leaves the expiry untouched, so
+the watch stays alive after the last listed date closes. If an every-date watch
+already occupies the same `(user, provider, branch, movie)` slot, the flow
+converts that row in place (`convert_to_new_day`); an expired row is reactivated
+with a fresh silent baseline. Switching an existing all-days watch to the
+**New day only** mode from watch settings also clears its expiry. The option is
+hidden in the all-cinemas flow, which has no single branch date list to watch.
+
 When a watch is created, the handler re-reads that movie's showtimes with
 `force_refresh=True` (falling back to the snapshot collected during the flow if
 the cinema is unreachable) and appends the current seat status to the

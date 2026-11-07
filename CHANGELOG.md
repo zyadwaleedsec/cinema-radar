@@ -11,6 +11,29 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-11-07
+
+### Added
+
+- A **🆕 Watch a new day open** button at the end of the date list in the
+  add-watch flow. Pick the movie once and Cinema Radar alerts you the moment the
+  cinema puts a new day on sale — even when every date currently listed is full.
+  This covers cases such as a Thursday opening after the listed days through
+  Wednesday are sold out.
+- The watch is stored as an open-ended every-date watch with
+  `alert_mode="new_date"` and only sends the new-date alert; it never expires
+  until you stop it.
+- If an every-date watch for the same movie and branch already exists, adding a
+  new-day watch converts it instead of rejecting it. Expired rows are
+  reactivated and their silent baseline is rebuilt.
+
+### Changed
+
+- Watch settings shows the **🆕 New day only** mode button for every-date
+  watches; switching to it clears the automatic expiry.
+- The new-day option is hidden in the all-cinemas flow, which keeps its
+  existing "watch every available date" button on the showtime screen.
+
 ## [3.5.0] - 2026-11-07
 
 ### Added
@@ -655,7 +678,10 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.3.2...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.5.0...v3.6.0
+[3.5.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.4.0...v3.5.0
+[3.4.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.3.2...v3.4.0
 [3.3.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.2.2...v3.3.0

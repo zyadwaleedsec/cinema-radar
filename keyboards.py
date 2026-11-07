@@ -242,8 +242,16 @@ def branch_keyboard(branches: Iterable[Any], page: int = 0, back_cb: str | None 
     return _markup(rows)
 
 
-def date_keyboard(dates: list[str], page: int = 0, back_cb: str = "ab:branch") -> Any:
+def date_keyboard(
+    dates: list[str], page: int = 0, back_cb: str = "ab:branch", show_new_day: bool = True
+) -> Any:
     rows, _ = paginate(dates, page, "dt", lambda d: strings.relative_date(d))
+    # ``paginate`` appends a trailing Home row; drop it so the new-day option
+    # sits at the end of the dates, right before Back/Home.
+    if rows and rows[-1] and getattr(rows[-1][0], "callback_data", None) == "menu:home":
+        rows = rows[:-1]
+    if show_new_day:
+        rows.append([_btn(strings.BTN_WATCH_NEW_DAY, "nd:start")])
     return _markup(_with_back(rows, back_cb))
 
 
@@ -403,8 +411,18 @@ def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
             _btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening"),
         ],
         [_btn(marked("all") + strings.BTN_MODE_ALL, f"w:mode:{watch_id}:all")],
-        [_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")],
     ]
+    if (watch.get("scope") or "showtime") == "movie_all_dates":
+        rows.insert(
+            0,
+            [
+                _btn(
+                    marked("new_date") + strings.BTN_MODE_NEW_DATE,
+                    f"w:mode:{watch_id}:new_date",
+                )
+            ],
+        )
+    rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
         rows.append([_btn(strings.BTN_UNSNOOZE, f"w:snz0:{watch_id}")])
     else:

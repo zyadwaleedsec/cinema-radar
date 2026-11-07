@@ -7,11 +7,14 @@ watcher then asked VOX about foreign branch ids and got HTTP 404s.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 import i18n
+from db import DuplicateWatch
 from handlers import watches as watch_flow
-from handlers.watches import confirm_add
+from handlers.watches import AddWatch, confirm_add, movie_chosen, new_day_start
 from models import AVAILABLE, Showtime
 
 
@@ -35,9 +38,16 @@ class FakeState:
     def __init__(self, data: dict) -> None:
         self.data = dict(data)
         self.cleared = False
+        self.state = None
 
     async def get_data(self) -> dict:
         return dict(self.data)
+
+    async def update_data(self, **kwargs) -> None:
+        self.data.update(kwargs)
+
+    async def set_state(self, state) -> None:
+        self.state = state
 
     async def clear(self) -> None:
         self.cleared = True
@@ -64,13 +74,33 @@ class FakeDB:
         return 77
 
 
+class DuplicateFakeDB(FakeDB):
+    def __init__(self, active: int = 1) -> None:
+        super().__init__()
+        self.active = active
+        self.converted: tuple | None = None
+
+    async def add_watch(self, **fields) -> int:
+        raise DuplicateWatch
+
+    async def find_watch_by_key(self, **fields) -> dict:
+        return {"id": 55, "active": self.active}
+
+    async def convert_to_new_day(
+        self, watch_id: int, user_id: int, required_seats: int, reset_baseline: bool = False
+    ) -> bool:
+        self.converted = (watch_id, user_id, required_seats, reset_baseline)
+        return True
+
+
 class FakeUser:
     id = 12345
 
 
 class FakeCallback:
-    def __init__(self) -> None:
+    def __init__(self, data: str = "") -> None:
         self.from_user = FakeUser()
+        self.data = data
 
 
 def _state_data(provider_name: str, branch_id: str, branch_name: str) -> dict:
@@ -146,6 +176,20 @@ class FakeShowtimeProvider(FakeProvider):
         return list(self.showtimes)
 
 
+class FakeMovieProvider(FakeProvider):
+    def __init__(self, name: str, movies: list) -> None:
+        super().__init__(name)
+        self.movies = movies
+        self.showtime_calls = 0
+
+    async def get_movies(self, branch_id, date) -> list:
+        return list(self.movies)
+
+    async def get_showtimes(self, *args, **kwargs) -> list:
+        self.showtime_calls += 1
+        raise AssertionError("showtimes must not be fetched in the new-day flow")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("lang", "header", "seats", "promise"),
@@ -200,3 +244,192 @@ async def test_watch_created_shows_current_availability(
     assert header in text
     assert seats in text
     assert promise in text
+
+
+def _new_day_state() -> dict:
+    return {
+        "provider_name": "vox",
+        "branch": {"id": "1", "name": "Almaza"},
+        "movie": {"id": "m1", "name": "Dune", "poster_url": None},
+        "date": "2026-12-17",
+        "showtime": {},
+        "scope": "movie_all_dates",
+        "new_day": True,
+        "required_seats": 2,
+        "showtimes": [],
+        "date_count": 2,
+    }
+
+
+@pytest.mark.asyncio
+async def test_new_day_button_starts_movie_picker(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    provider = FakeMovieProvider("vox", [SimpleNamespace(id="m1", name="Dune")])
+    state = FakeState(
+        {
+            "provider_name": "vox",
+            "branch": {"id": "1", "name": "Almaza"},
+            "dates": ["2026-12-17", "2026-12-18"],
+        }
+    )
+
+    i18n.set_language("en")
+    try:
+        await new_day_start(
+            callback=FakeCallback("nd:start"),
+            state=state,
+            cache=None,
+            settings=test_settings,
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox"), provider]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert state.data["new_day"] is True
+    assert state.data["date"] == "2026-12-17"
+    assert state.data["movies"][0]["name"] == "Dune"
+    assert state.state is AddWatch.movie
+    assert "Pick a movie" in captured["text"]
+    assert provider.showtime_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_new_day_movie_choice_skips_showtimes(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    provider = FakeMovieProvider("vox", [])
+    state = FakeState(
+        {
+            "new_day": True,
+            "provider_name": "vox",
+            "branch": {"id": "1", "name": "Almaza"},
+            "date": "2026-12-17",
+            "dates": ["2026-12-17", "2026-12-18"],
+            "movies": [{"id": "m1", "name": "Dune"}],
+            "movie_view": None,
+        }
+    )
+
+    i18n.set_language("en")
+    try:
+        await movie_chosen(
+            callback=FakeCallback("mv:0"),
+            state=state,
+            cache=None,
+            settings=test_settings,
+            provider=FakeProvider("vox"),
+            db=FakeDB(),
+            imax=None,
+            providers=FakeProviders([FakeProvider("vox"), provider]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert state.state is AddWatch.seats
+    assert state.data["scope"] == "movie_all_dates"
+    assert state.data["showtime"] == {}
+    assert provider.showtime_calls == 0
+    assert "seats" in captured["text"].lower()
+
+
+@pytest.mark.asyncio
+async def test_new_day_watch_is_open_ended_and_skips_availability(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    db = FakeDB()
+    scheduler = FakeScheduler()
+    state = FakeState(_new_day_state())
+
+    i18n.set_language("en")
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=db,
+            settings=test_settings,
+            scheduler=scheduler,
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox")]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.saved is not None
+    assert db.saved["scope"] == "movie_all_dates"
+    assert db.saved["date"] == "*"
+    assert db.saved["showtime"] == "*"
+    assert db.saved["hall_type"] == "*"
+    assert db.saved["alert_mode"] == "new_date"
+    assert db.saved["expires_at"] is None
+    assert db.saved["required_seats"] == 2
+    assert scheduler.added == []
+    assert state.cleared is True
+    assert "New-day watch active" in captured["text"]
+    assert "Available right now" not in captured["text"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("active", "reset"), [(1, False), (0, True)])
+async def test_new_day_duplicate_converts_the_existing_watch(
+    monkeypatch, test_settings, active, reset
+):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    db = DuplicateFakeDB(active=active)
+    state = FakeState(_new_day_state())
+
+    i18n.set_language("en")
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=db,
+            settings=test_settings,
+            scheduler=FakeScheduler(),
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox")]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.converted == (55, 1, 2, reset)
+    assert state.cleared is True
+    assert "Converted to a new-day watch" in captured["text"]

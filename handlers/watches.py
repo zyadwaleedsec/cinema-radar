@@ -50,7 +50,7 @@ from models import Movie, Showtime, TargetKey, format_key
 from scheduler import Scheduler, expected_opening_for
 from timeutil import day_end_iso, expiry_iso, resolve_timezone, today_iso
 from ui.theme import DIVIDER
-from watcher import VALID_MODES
+from watcher import MODE_NEW_DATE, VALID_MODES
 
 router = Router(name="watches")
 
@@ -295,6 +295,9 @@ def _watch_expiry(
 
     date = data.get("date", "")
     if scope == "movie_all_dates":
+        if data.get("new_day"):
+            # The whole point is to outlive the last date currently on sale.
+            return None
         dates = sorted(
             value for value in data.get("dates", []) if value >= today_iso(settings.timezone)
         )[: settings.all_dates_max]
@@ -506,7 +509,9 @@ async def _all_cinemas_show_date(
     await state.update_data(dates=dates)
     await state.set_state(AddWatch.date)
     await edit(
-        callback, strings.choose_date_all_cinemas(), date_keyboard(dates, back_cb="ab:cinema")
+        callback,
+        strings.choose_date_all_cinemas(),
+        date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
     )
 
 
@@ -527,7 +532,9 @@ async def window_movie_query(
     await state.update_data(dates=dates)
     await state.set_state(AddWatch.date)
     await send(
-        message, strings.choose_date_all_cinemas(), date_keyboard(dates, back_cb="ab:cinema")
+        message,
+        strings.choose_date_all_cinemas(),
+        date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
     )
 
 
@@ -660,7 +667,7 @@ async def branch_chosen(
     if not dates:
         await edit(callback, strings.no_dates(), retry_keyboard(f"br:{index}"))
         return
-    await state.update_data(branch=branch, dates=dates)
+    await state.update_data(branch=branch, dates=dates, new_day=False)
     await state.set_state(AddWatch.date)
     await edit(callback, strings.choose_date(branch["name"]), date_keyboard(dates))
 
@@ -675,7 +682,7 @@ async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
         await edit(
             callback,
             strings.choose_date_all_cinemas(),
-            date_keyboard(dates, page, back_cb="ab:cinema"),
+            date_keyboard(dates, page, back_cb="ab:cinema", show_new_day=False),
         )
     else:
         await edit(
@@ -684,6 +691,62 @@ async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
             date_keyboard(dates, page),
         )
     await answer(callback)
+
+
+@router.callback_query(AddWatch.date, F.data == "nd:start")
+async def new_day_start(
+    callback: CallbackQuery,
+    state: FSMContext,
+    cache: Any,
+    settings: Settings,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    """Start a watch that only alerts when a new day becomes bookable."""
+
+    await _ack(callback)
+    data = await state.get_data()
+    if data.get("all_cinemas"):
+        await answer(callback, strings.error_expired(), alert=True)
+        return
+    provider = _selected_provider(providers, provider, data)
+    branch = data.get("branch", {})
+    dates = [value for value in data.get("dates", []) if value >= today_iso(settings.timezone)]
+    if not dates:
+        await edit(callback, strings.all_dates_unavailable(), back_home_keyboard())
+        return
+    first_date = min(dates)
+    provider_name = getattr(provider, "name", None) or settings.provider
+    branch_id = branch.get("id", "")
+    movies = [m.__dict__ for m in await provider.get_movies(branch_id, first_date)]
+    if not movies:
+        movies = await _cached(
+            cache,
+            movies_key(provider_name, branch_id, first_date),
+            settings.cache_listings_ttl,
+        )
+    if not movies:
+        await edit(
+            callback,
+            strings.no_movies(),
+            retry_keyboard("nd:start", "ab:date"),
+        )
+        return
+    await state.update_data(
+        new_day=True,
+        date=first_date,
+        movies=movies,
+        movie_view=None,
+        search_query="",
+        movies_total=len(movies),
+        date_count=len(dates),
+    )
+    await state.set_state(AddWatch.movie)
+    await edit(
+        callback,
+        strings.choose_movie_new_day(branch.get("name", "")),
+        movie_keyboard(movies),
+    )
 
 
 async def _all_cinemas_date_chosen(
@@ -723,7 +786,9 @@ async def _all_cinemas_date_chosen(
         for s in br["showtimes"]
         if _window_match(s, "evening", settings.morning_end_hour)
     )
-    await state.update_data(date=chosen, movie_name=movie_name, window_branches=grouped)
+    await state.update_data(
+        date=chosen, movie_name=movie_name, window_branches=grouped, new_day=False
+    )
     await state.set_state(AddWatch.window)
     await edit(
         callback,
@@ -775,6 +840,7 @@ async def date_chosen(
         movie_view=None,
         search_query="",
         movies_total=len(movies),
+        new_day=False,
     )
     if data.get("search_first"):
         await state.set_state(AddWatch.search)
@@ -895,7 +961,7 @@ async def add_back(
             await edit(
                 callback,
                 strings.choose_date_all_cinemas(),
-                date_keyboard(dates, back_cb="ab:cinema"),
+                date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
             )
         else:
             await edit(
@@ -1079,6 +1145,20 @@ async def movie_chosen(
         return
     movie = movies[index]
     provider_name = getattr(provider, "name", None) or settings.provider
+    if data.get("new_day"):
+        # The new-day flow deliberately skips showtimes: the watch is about
+        # the next date that appears, not the screenings already on sale.
+        await state.update_data(
+            movie=dict(movie),
+            showtimes=[],
+            showtime={},
+            format=None,
+            scope="movie_all_dates",
+            date_count=len(data.get("dates", [])),
+        )
+        data = await state.get_data()
+        await _show_seat_picker(callback, state, data)
+        return
     showtimes = list(await provider.get_showtimes(branch["id"], date, movie_id=movie["id"]))
     if not showtimes:
         raw = await _cached(
@@ -1185,6 +1265,15 @@ def _confirm_payload(
             required_seats,
         )
         return text, confirm_window_keyboard()
+    if data.get("new_day"):
+        return (
+            strings.confirm_new_day(
+                branch.get("name", ""),
+                movie.get("name", ""),
+                required_seats,
+            ),
+            confirm_keyboard(),
+        )
     format_label = strings.format_label(selected_format) if selected_format else None
     if scope == "movie_all_dates":
         text = strings.confirm_all_dates(
@@ -1548,6 +1637,7 @@ async def confirm_add(
     scope = data.get("scope", "showtime")
     movie_scope = scope in {"movie", "movie_all_dates"}
     all_dates = scope == "movie_all_dates"
+    new_day = bool(data.get("new_day"))
     required_seats = _required_seats(data.get("required_seats")) or 1
     selected_format = data.get("format")
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
@@ -1573,6 +1663,7 @@ async def confirm_add(
             hall_type=(selected_format or "*") if movie_scope else showtime.get("hall_type", ""),
             watch_limit=int(user["watch_limit"]),
             booking_url=None if all_dates else showtime.get("booking_url"),
+            alert_mode="new_date" if new_day else "all",
             scope=scope,
             poster_url=details.get("poster_url"),
             duration_minutes=details.get("duration_minutes"),
@@ -1598,6 +1689,33 @@ async def confirm_add(
         await state.clear()
         return
     except DuplicateWatch:
+        if new_day:
+            existing = await db.find_watch_by_key(
+                user_id=int(user["id"]),
+                provider=provider_name,
+                branch_id=branch.get("id", ""),
+                date="*",
+                movie_id=movie.get("id", ""),
+                showtime="*",
+                hall_type="*",
+            )
+            if existing is not None:
+                converted = await db.convert_to_new_day(
+                    int(existing["id"]),
+                    int(user["id"]),
+                    required_seats,
+                    reset_baseline=not bool(existing.get("active")),
+                )
+                if converted:
+                    await state.clear()
+                    await edit(
+                        callback,
+                        strings.watch_converted_new_day(
+                            branch.get("name", ""), movie.get("name", "")
+                        ),
+                        watch_created_keyboard(int(existing["id"])),
+                    )
+                    return
         await edit(callback, strings.duplicate_watch())
         await state.clear()
         return
@@ -1613,7 +1731,12 @@ async def confirm_add(
             target, status=showtime.get("status"), expected_open_at=expected_opening_for(date)
         )
     await state.clear()
-    if all_dates:
+    if all_dates and new_day:
+        text = strings.watch_created_new_day(
+            branch.get("name", ""),
+            movie.get("name", ""),
+        )
+    elif all_dates:
         text = strings.watch_created_all_dates(
             branch.get("name", ""),
             movie.get("name", ""),
@@ -1636,8 +1759,9 @@ async def confirm_add(
             showtime.get("time", ""),
             showtime.get("hall_type", ""),
         )
-    availability = await _availability_block(selected, data, required_seats)
-    text = f"{text}\n\n{availability}"
+    if not new_day:
+        availability = await _availability_block(selected, data, required_seats)
+        text = f"{text}\n\n{availability}"
     if details.get("poster_url"):
         text = strings.truncate(text, 1000)
     await edit(
@@ -1827,6 +1951,9 @@ async def watch_alert_mode(
         await answer(callback, strings.error_generic(), alert=True)
         return
     await db.set_watch_alert_mode(watch_id, int(user["id"]), mode)
+    if mode == MODE_NEW_DATE and (watch.get("scope") or "showtime") == "movie_all_dates":
+        # A new-day watch must outlive the last date currently on sale.
+        await db.set_watch_expires_at(watch_id, None)
     watch = await db.get_watch(watch_id)
     if watch is not None:
         await _render_watch_detail(callback, watch, settings, metadata)

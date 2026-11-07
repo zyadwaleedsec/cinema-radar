@@ -217,6 +217,21 @@ def test_add_flow_has_back_on_every_step():
     assert "menu:home" in _callbacks(dates)
 
 
+def test_date_keyboard_has_new_day_button_only_for_a_branch():
+    branch_dates = keyboards.date_keyboard(["2026-11-03"])
+    all_cinemas = keyboards.date_keyboard(["2026-11-03"], show_new_day=False)
+    assert "nd:start" in _callbacks(branch_dates)
+    assert "nd:start" not in _callbacks(all_cinemas)
+    assert strings.BTN_WATCH_NEW_DAY in [button.text for button in _all_buttons(branch_dates)]
+
+
+def test_new_day_mode_button_is_only_for_every_date_watches():
+    all_dates = keyboards.watch_detail_keyboard({"id": 5, "scope": "movie_all_dates"})
+    showtime = keyboards.watch_detail_keyboard({"id": 5, "scope": "showtime"})
+    assert "w:mode:5:new_date" in _callbacks(all_dates)
+    assert "w:mode:5:new_date" not in _callbacks(showtime)
+
+
 def test_destructive_actions_need_confirmation():
     assert "w:ally" in _callbacks(keyboards.watches_clear_confirm_keyboard())
     assert "w:dely:9" in _callbacks(keyboards.watch_delete_confirm_keyboard(9))

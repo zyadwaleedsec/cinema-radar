@@ -23,6 +23,9 @@ page.
 - 🌍 **Arabic or English** — pick your language on first launch and change it
   anytime from Settings. Every screen, alert and error follows your choice.
 - 🎯 **Watch one showtime, a whole movie/day, or every open day at a branch.**
+- 🆕 **Watch the next day open** — if the day you want is not on sale yet, pick
+  the movie once and get one alert when the cinema adds that new day. Perfect
+  when every listed date is already full.
 - 🪑 **Seat threshold** — ask for 1–4 seats or a custom count (1–10) and only
   get the seat alert once that many are free.
 - 🎭 **Filter by format** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever the
@@ -52,7 +55,7 @@ English**. Almost every step is an inline button; you only type a movie name whe
 searching or a custom quiet-hours range. You choose the language before anything
 else, and Settings (`/language`) changes it later.
 
-  Current release: **v3.5.0** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v3.6.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

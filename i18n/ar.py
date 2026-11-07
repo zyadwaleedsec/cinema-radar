@@ -230,9 +230,11 @@ BTN_UNSNOOZE = "🔔 رجّع التنبيه"
 BTN_MODE_ALL = "🔔 كل حاجة"
 BTN_MODE_SEATS = "🪑 كراسي رجعت"
 BTN_MODE_OPENING = "🎟️ فتح الحجز بس"
+BTN_MODE_NEW_DATE = "🆕 يوم جديد بس"
 BTN_WATCH_SETTINGS = "⚙️ إعدادات المراقبة"
 BTN_WATCH_ALL_SHOWTIMES = "🔔 راقب كل حفلات اليوم"
 BTN_WATCH_ALL_DATES = "📅 راقب كل الأيام المتاحة"
+BTN_WATCH_NEW_DAY = "🆕 راقب فتح يوم جديد"
 BTN_I_PAID = "حوّلت ✅"
 BTN_YES_DELETE = "أيوه، امسح بياناتي"
 BTN_NO = "لا، رجعني"
@@ -667,6 +669,16 @@ def choose_date(branch: str) -> str:
         step_header(2, 5, branch),
         "📅 <b>اختار اليوم</b>",
         "اختار اليوم اللي يناسبك.",
+        "لو اليوم اللي عايزه لسه مش نازل، اضغط <b>🆕 راقب فتح يوم جديد</b>.",
+    )
+
+
+def choose_movie_new_day(branch: str) -> str:
+    return _blocks(
+        step_header(3, 5, "فتح يوم جديد"),
+        "🆕 <b>اختار الفيلم</b>",
+        f"هنراقب أول ما يوم جديد يفتح للحجز في <b>{esc(branch)}</b>.",
+        "مش لاقيه؟ اضغط <b>🔎 دوّر بالاسم</b>.",
     )
 
 
@@ -973,6 +985,35 @@ def watch_created_all_dates(branch: str, movie: str, count: int, hall: str | Non
     )
 
 
+def confirm_new_day(branch: str, movie: str, required_seats: int = 1) -> str:
+    return _blocks(
+        step_header(6, 6, "تأكيد"),
+        "🆕 <b>راجع مراقبة فتح يوم جديد</b>",
+        f"{esc(branch)}\n{esc(movie)}\n{required_seats_line(required_seats)}",
+        "هنراقب أول ما يوم جديد يفتح للحجز للفيلم ده في الفرع ده.\n"
+        "مش هتوصلك تنبيهات كراسي أو تغييرات تانية.",
+        "كله تمام؟ أكد من تحت ✅",
+    )
+
+
+def watch_created_new_day(branch: str, movie: str) -> str:
+    return _blocks(
+        f"✅ <b>مراقبة فتح الأيام شغالة</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}",
+        "أول ما يوم جديد يفتح للحجز،\nهتوصلك رسالة.",
+        "المراقبة مش هتتقفل تلقائيًا.\nهتفضل شغالة لحد ما توقفها.",
+    )
+
+
+def watch_converted_new_day(branch: str, movie: str) -> str:
+    return _blocks(
+        f"✅ <b>حوّلنا المراقبة لفتح يوم جديد</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}",
+        "أول ما يوم جديد يفتح للحجز،\nهتوصلك رسالة.",
+        "المراقبة مش هتتقفل تلقائيًا.\nهتفضل شغالة لحد ما توقفها.",
+    )
+
+
 def availability_now(
     sessions: list[tuple[str, str, str, int | None]],
     status: str = "",
@@ -1106,6 +1147,7 @@ def watch_mode_label(mode: str | None) -> str:
     return {
         "seats": "كراسي رجعت",
         "opening": "فتح الحجز بس",
+        "new_date": "يوم جديد بس",
     }.get(mode or "all", "كل حاجة")
 
 
@@ -1128,7 +1170,9 @@ def watch_row(
         state = f"{state} · {_seats(int(seats))}"
     scope = scope or "showtime"
     format_text = f" · {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 فتح يوم جديد"
+    elif scope == "movie_all_dates":
         ticket = f"📅 كل الأيام المتاحة · كل الحفلات{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ كل الحفلات{format_text} · {esc(state)}"
@@ -1162,7 +1206,9 @@ def watch_detail(
     snooze = f"متأجل لحد {esc(snoozed_until_text)}" if snoozed_until_text else "مفيش تأجيل"
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 فتح يوم جديد"
+    elif scope == "movie_all_dates":
         ticket = f"📅 كل الأيام المتاحة — كل الحفلات{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ كل الحفلات{format_text}"
@@ -1189,13 +1235,16 @@ def watch_reminder(
     status: str,
     seats: int | None,
     scope: str | None = "showtime",
+    mode: str | None = None,
 ) -> str:
     state = STATUS_LABELS_AR.get(str(status or "").upper(), "مش معروف")
     if seats not in (None, ""):
         state = f"{state} · {_seats(int(seats))}"
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
-    if scope == "movie_all_dates":
+    if scope == "movie_all_dates" and (mode or "all") == "new_date":
+        ticket = "🆕 فتح يوم جديد"
+    elif scope == "movie_all_dates":
         ticket = f"🎟️ كل الأيام المتاحة — كل الحفلات{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ كل الحفلات{format_text}"

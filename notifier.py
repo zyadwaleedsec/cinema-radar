@@ -311,6 +311,7 @@ class Notifier:
             watch.get("last_status") or "UNKNOWN",
             watch.get("last_seats"),
             watch.get("scope"),
+            watch.get("alert_mode"),
         )
         facts = strings.movie_facts(
             watch.get("duration_minutes"), watch.get("rating"), watch.get("language")
