@@ -92,8 +92,8 @@ def main_menu_keyboard() -> Any:
                 _btn(strings.BTN_MY_WATCHES, "menu:watches"),
             ],
             [
-                _btn(strings.BTN_SEARCH, "menu:search"),
                 _btn(strings.BTN_SETTINGS, "menu:settings"),
+                _btn(strings.BTN_HELP, "menu:help"),
             ],
             [
                 _btn(strings.BTN_SUPPORT, "menu:support"),
@@ -327,13 +327,16 @@ def showtime_keyboard(
         )
 
     body, _ = paginate(showtimes, page, "st", label)
+    if body and getattr(body[-1][0], "callback_data", None) == "menu:home":
+        body = body[:-1]
     rows.extend(body)
     if len(names) > 1 and current_format:
-        rows.insert(-1, [_btn(strings.BTN_ALL_FORMATS, "fm:all")])
-    rows.insert(-1, [_btn(strings.BTN_MOVIE_INFO, "mv:info")])
+        rows.append([_btn(strings.BTN_ALL_FORMATS, "fm:all")])
+    groups = [_btn(strings.BTN_WATCH_ALL_SHOWTIMES, "st:all")]
     if date_count is None or date_count > 1:
-        rows.insert(-1, [_btn(strings.BTN_WATCH_ALL_DATES, "st:alldays")])
-    rows.insert(-1, [_btn(strings.BTN_WATCH_ALL_SHOWTIMES, "st:all")])
+        groups.append(_btn(strings.BTN_WATCH_ALL_DATES, "st:alldays"))
+    rows.append(groups)
+    rows.append([_btn(strings.BTN_MOVIE_INFO, "mv:info")])
     return _markup(_with_back(rows, "ab:movie"))
 
 
@@ -404,24 +407,7 @@ def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
     watch_id = int(watch["id"])
     mode = watch.get("alert_mode") or "all"
     required_seats = int(watch.get("required_seats") or 1)
-    marked = lambda value: "✅ " if mode == value else ""  # noqa: E731
-    rows = [
-        [
-            _btn(marked("seats") + strings.BTN_MODE_SEATS, f"w:mode:{watch_id}:seats"),
-            _btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening"),
-        ],
-        [_btn(marked("all") + strings.BTN_MODE_ALL, f"w:mode:{watch_id}:all")],
-    ]
-    if (watch.get("scope") or "showtime") == "movie_all_dates":
-        rows.insert(
-            0,
-            [
-                _btn(
-                    marked("new_date") + strings.BTN_MODE_NEW_DATE,
-                    f"w:mode:{watch_id}:new_date",
-                )
-            ],
-        )
+    rows = [[_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")]]
     if mode != "new_date":
         rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
@@ -430,6 +416,23 @@ def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
         rows.append([_btn(strings.BTN_SNOOZE, f"w:snz:{watch_id}")])
     rows.append([_btn(strings.BTN_REMOVE_WATCH, f"w:del:{watch_id}", style="danger")])
     rows.append([_btn(strings.BTN_BACK, "menu:watches"), _btn(strings.BTN_HOME, "menu:home")])
+    return _markup(rows)
+
+
+def watch_modes_keyboard(watch: dict[str, Any]) -> Any:
+    watch_id = int(watch["id"])
+    mode = watch.get("alert_mode") or "all"
+    marked = lambda value: "✅ " if mode == value else ""  # noqa: E731
+    rows = [
+        [_btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening")],
+        [_btn(marked("seats") + strings.BTN_MODE_SEATS, f"w:mode:{watch_id}:seats")],
+    ]
+    if (watch.get("scope") or "showtime") == "movie_all_dates":
+        rows.append(
+            [_btn(marked("new_date") + strings.BTN_MODE_NEW_DATE, f"w:mode:{watch_id}:new_date")]
+        )
+    rows.append([_btn(marked("all") + strings.BTN_MODE_ALL, f"w:mode:{watch_id}:all")])
+    rows.append([_btn(strings.BTN_BACK, f"w:cfg:{watch_id}"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 
 
@@ -519,9 +522,9 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                 _btn(
                     f"{'✅' if cancellations else '⛔'} {strings.BTN_CANCELLATIONS}",
                     "set:cancel",
-                )
+                ),
+                _btn(strings.BTN_QUIET_HOURS, "set:quiet"),
             ],
-            [_btn(strings.BTN_QUIET_HOURS, "set:quiet")],
             [
                 _btn(
                     f"{'✅' if discovery else '⛔'} {strings.BTN_DISCOVERY_ALERTS}",

@@ -226,6 +226,12 @@ async def delete_me_cmd(message: Message, state: FSMContext) -> None:
     await send(message, strings.delete_me_confirm(), delete_me_keyboard())
 
 
+@router.callback_query(F.data == "menu:help")
+async def menu_help(callback: CallbackQuery) -> None:
+    await edit(callback, strings.help_text(), back_home_keyboard())
+    await callback.answer()
+
+
 @router.callback_query(F.data == "menu:home")
 async def menu_home(
     callback: CallbackQuery,

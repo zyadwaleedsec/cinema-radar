@@ -226,8 +226,8 @@ def test_date_keyboard_has_new_day_button_only_for_a_branch():
 
 
 def test_new_day_mode_button_is_only_for_every_date_watches():
-    all_dates = keyboards.watch_detail_keyboard({"id": 5, "scope": "movie_all_dates"})
-    showtime = keyboards.watch_detail_keyboard({"id": 5, "scope": "showtime"})
+    all_dates = keyboards.watch_modes_keyboard({"id": 5, "scope": "movie_all_dates"})
+    showtime = keyboards.watch_modes_keyboard({"id": 5, "scope": "showtime"})
     assert "w:mode:5:new_date" in _callbacks(all_dates)
     assert "w:mode:5:new_date" not in _callbacks(showtime)
 

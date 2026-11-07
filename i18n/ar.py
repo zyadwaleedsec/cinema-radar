@@ -227,13 +227,15 @@ BTN_REMOVE_WATCH = "❌ شيل المراقبة"
 BTN_CONFIRM_REMOVE_WATCH = "أيوه، شيلها"
 BTN_SNOOZE = "⏰ فكّرني بعد ساعة"
 BTN_UNSNOOZE = "🔔 رجّع التنبيه"
-BTN_MODE_ALL = "🔔 كل حاجة"
-BTN_MODE_SEATS = "🪑 كراسي رجعت"
-BTN_MODE_OPENING = "🎟️ فتح الحجز بس"
-BTN_MODE_NEW_DATE = "🆕 يوم جديد بس"
+BTN_MODE_ALL = "🔔 كل التنبيهات"
+BTN_MODE_SEATS = "🪑 لما كراسي ترجع"
+BTN_MODE_OPENING = "🎟️ لما الحجز يفتح"
+BTN_MODE_NEW_DATE = "📅 لما يوم جديد ينزل"
+BTN_ALERT_TYPE = "🔔 نوع التنبيه"
+BTN_HELP = "❓ المساعدة"
 BTN_WATCH_SETTINGS = "⚙️ إعدادات المراقبة"
-BTN_WATCH_ALL_SHOWTIMES = "🔔 راقب كل حفلات اليوم"
-BTN_WATCH_ALL_DATES = "📅 راقب كل الأيام المتاحة"
+BTN_WATCH_ALL_SHOWTIMES = "🔔 كل حفلات اليوم"
+BTN_WATCH_ALL_DATES = "📅 كل الأيام المتاحة"
 BTN_WATCH_NEW_DAY = "🆕 راقب فتح يوم جديد"
 BTN_I_PAID = "حوّلت ✅"
 BTN_YES_DELETE = "أيوه، امسح بياناتي"
@@ -251,11 +253,11 @@ BTN_CANCELLATIONS = "🪑 رجوع الكراسي"
 BTN_QUIET_HOURS = "🕰️ ساعات الهدوء"
 BTN_QUIET_CUSTOM = "🕰️ وقت مخصص"
 BTN_DISCOVERY_ALERTS = "🎬 تنبيهات الأفلام والمواعيد"
-BTN_BRANCHES_FILTER = "🎯 فروع التنبيهات"
-BTN_TYPES_FILTER = "📌 أنواع التنبيهات"
-BTN_HALL_FILTER = "🎭 نوع القاعة"
+BTN_BRANCHES_FILTER = "🎯 الفروع"
+BTN_TYPES_FILTER = "📌 الأنواع"
+BTN_HALL_FILTER = "🎭 القاعة"
 BTN_QUIET_WATCHES = "تنبيهات المراقبات بتحترم الهدوء"
-BTN_DELETE_MY_DATA = "🗑️ حذف بياناتي"
+BTN_DELETE_MY_DATA = "🗑️ امسح بياناتي"
 BTN_COPY_PHONE = "📋 نسخ الرقم"
 BTN_MANAGE_WATCH = "⚙️ إدارة المراقبة"
 BTN_SEATS_CUSTOM = "✍️ عدد معين"
@@ -334,7 +336,6 @@ def dashboard(
     who = f" يا {esc(name)}" if name else ""
     lines = [
         f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
-        "<i>رفيقك لحجز أول كرسي 🍿</i>",
         f"أهلاً بيك{who} 👋",
     ]
     if active_watches:
@@ -342,9 +343,9 @@ def dashboard(
     else:
         lines.append("لسه مفيش مراقبات — نبدأ بأول فيلم؟ 🍿")
     if next_watch:
-        lines += ["⏭️ <b>أقرب حفلة</b>", next_watch]
-    if limit:
-        lines.append(f"<i>🎟️ حدك الحالي: {_watches(limit)}.</i>")
+        lines.append(next_watch)
+    if limit and active_watches >= limit:
+        lines.append(f"<i>وصلت للحد الحالي: {_watches(limit)}.</i>")
     lines.append("اختار من تحت 👇")
     return _blocks(*lines)
 
@@ -375,7 +376,7 @@ def dashboard_next(movie: str, branch: str, date: str, showtime: str, scope: str
         detail = format_time(showtime)
     else:
         detail = "كل الحفلات"
-    return f"<b>{esc(movie)}</b>\n{esc(branch)} · {when} · {esc(detail)}"
+    return f"⏭️ <b>أقرب حفلة</b>\n<b>{esc(movie)}</b> — {esc(branch)} · {when} · {esc(detail)}"
 
 
 def step_header(step: int, total: int, path: str) -> str:
@@ -393,24 +394,21 @@ def onboard_intro(name: str = "") -> str:
     who = f" يا {esc(name)}" if name else ""
     return _blocks(
         f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
-        "<i>رفيقك لحجز أول كرسي 🍿</i>",
         f"أهلاً بيك{who} 👋",
-        "بتابع حفلات VOX ورينيسانس وبريمير في مصر،\n"
-        "وأبعتلك أول ما الحجز يفتح\n"
-        "أو كرسي يرجع متاح — قبل ما الكراسي تطير.",
-        "من غير ما تفضل تفتح الموقع كل شوية.",
+        "بتابع <b>VOX</b> و<b>رينيسانس</b> و<b>بريمير</b> في مصر،\n"
+        "وأبعتلك أول ما الحجز يفتح أو كرسي يرجع.",
+        "من غير ما تفتح الموقع كل شوية.",
     )
 
 
 def onboard_alerts() -> str:
     return _blocks(
         f"🔔 <b>إيه اللي هيوصلك؟</b>\n{DIVIDER}",
-        "🎟️ <b>الحجز فتح</b>\nأول ما الحفلة تنزل.",
-        "🪑 <b>كراسي رجعت</b>\nلما كرسي يتفضى.",
-        "📅 <b>يوم جديد</b>\nلما فيلم ينزل في يوم جديد.",
-        "🍿 <b>فيلم أو حفلة جديدة</b>\nلما ينزل فيلم جديد أو تفتح مواعيد جديدة،\n"
-        "لو فعّلت <b>تنبيهات الأفلام والمواعيد</b>.",
-        "⚙️ تظبط كل نوع وتفعّل التنبيهات من <b>الإعدادات</b>.",
+        "🎟️ <b>الحجز فتح</b> — أول ما الحفلة تنزل.",
+        "🪑 <b>كراسي رجعت</b> — لما كرسي يتفضى.",
+        "📅 <b>يوم جديد</b> — لما الفيلم ينزل في يوم جديد.",
+        "🍿 <b>فيلم أو حفلة جديدة</b> — لو فعّلت <b>تنبيهات الأفلام والمواعيد</b>.",
+        "⚙️ تظبط كل نوع من <b>الإعدادات</b>.",
     )
 
 
@@ -432,31 +430,21 @@ def onboard_progress(step: int) -> str:
 def help_text() -> str:
     return (
         f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}\n"
-        "<i>ثلاث خطوات، وبعدها إحنا نتولى الباقي.</i>\n\n"
         "<b>1 · ضيف مراقبة</b>\n"
-        "اضغط <b>➕ ضيف مراقبة</b> واختار:\n"
-        "• الفرع\n"
-        "• اليوم\n"
-        "• الفيلم\n"
-        "• الحفلة\n\n"
-        "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.\n"
-        "وتقدر تحدد فورمات معيّن زي IMAX أو 4DX أو VIP.\n\n"
-        "<b>مش لاقي اللي تراقبه؟</b>\n"
-        "فعّل <b>🎬 تنبيهات الأفلام والمواعيد</b> من الإعدادات،\n"
-        "وهتوصلك أول ما فيلم جديد ينزل أو يوم أو حفلة جديدة تفتح.\n\n"
+        "اختار السينما والفرع واليوم والفيلم والحفلة.\n"
+        "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.\n\n"
         "<b>2 · استنى التنبيه</b>\n"
         "أول ما الحجز يفتح أو كرسي يرجع،\n"
         "هتوصلك رسالة فيها لينك الحجز.\n\n"
         "<b>3 · تحكم في أي وقت</b>\n"
-        "من <b>🎟️ مراقباتي</b> تقدر:\n"
-        "• تغيّر نوع التنبيه\n"
-        "• تأجل التنبيه ساعة\n"
-        "• تشيل المراقبة\n\n"
+        "من <b>🎟️ مراقباتي</b> تقدر تغيّر نوع التنبيه،\n"
+        "تأجله ساعة، أو تشيل المراقبة.\n\n"
         "<b>مش لاقي فيلم؟</b>\n"
         "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم\n"
         "بالعربي أو الإنجليزي.\n"
-        "البوت بيفهم الأخطاء الإملائية كمان.\n\n"
-        "<b>أوامر سريعة</b>\n"
+        "أو فعّل <b>تنبيهات الأفلام والمواعيد</b> من الإعدادات\n"
+        "عشان يوصلك أي فيلم أو يوم أو حفلة جديدة.\n\n"
+        "<b>الأوامر</b>\n"
         "/start — الرئيسية\n"
         "/add — ضيف مراقبة\n"
         "/search — دوّر على فيلم\n"
@@ -548,7 +536,7 @@ def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>اختار السينما</b>\n{DIVIDER}",
         "منين تحب تراقب؟",
-        "اختار سينما معيّنة،\nأو <b>كل السينمات</b> لو عايز الفيلم في كل الفروع مرة واحدة.",
+        "اختار سينما معيّنة،\nأو <b>كل السينمات</b> لو عايز الفيلم في كل الفروع.",
     )
 
 
@@ -585,19 +573,18 @@ def choose_window(movie: str, date: str, morning_end_hour: int = 17) -> str:
 
 def choose_seats(context: str = "") -> str:
     path = context or "عدد الكراسي"
-    return (
-        f"{step_header(5, 6, path)}\n\n"
-        "<b>محتاج كام كرسي؟</b> 🪑\n\n"
-        "هبعتلك تنبيه أول ما عدد الكراسي المتاحة يوصل للرقم ده أو أكتر.\n"
-        "اختار من تحت، أو اكتب عدد معين."
+    return _blocks(
+        "🪑 <b>محتاج كام كرسي؟</b>",
+        f"<i>{esc(path)}</i>",
+        "هبعتلك أول ما عدد الكراسي المتاحة يوصل للرقم ده أو أكتر.",
+        "اختار من تحت، أو اكتب عدد معين.",
     )
 
 
 def seats_custom_prompt() -> str:
-    return (
-        f"{step_header(5, 6, 'عدد مخصص')}\n\n"
-        "<b>اكتب عدد الكراسي</b> 🪑\n\n"
-        "اكتب رقم من <b>1</b> لـ <b>10</b>."
+    return _blocks(
+        "🪑 <b>اكتب عدد الكراسي</b>",
+        "اكتب رقم من <b>1</b> لـ <b>10</b>.",
     )
 
 
@@ -658,7 +645,7 @@ def no_showtimes_window(movie: str, date: str) -> str:
 
 def choose_branch() -> str:
     return _blocks(
-        step_header(1, 5, "الفرع"),
+        step_header(1, 4, "الفرع"),
         "🏢 <b>اختار الفرع</b>",
         "منين تحب نبدأ؟",
     )
@@ -666,7 +653,7 @@ def choose_branch() -> str:
 
 def choose_date(branch: str) -> str:
     return _blocks(
-        step_header(2, 5, branch),
+        step_header(2, 4, branch),
         "📅 <b>اختار اليوم</b>",
         "اختار اليوم اللي يناسبك.",
         "لو اليوم اللي عايزه لسه مش نازل، اضغط <b>🆕 راقب فتح يوم جديد</b>.",
@@ -675,7 +662,7 @@ def choose_date(branch: str) -> str:
 
 def choose_movie_new_day(branch: str) -> str:
     return _blocks(
-        step_header(3, 5, "فتح يوم جديد"),
+        step_header(3, 4, "فتح يوم جديد"),
         "🆕 <b>اختار الفيلم</b>",
         f"هنراقب أول ما يوم جديد يفتح للحجز في <b>{esc(branch)}</b>.",
         "مش لاقيه؟ اضغط <b>🔎 دوّر بالاسم</b>.",
@@ -685,14 +672,14 @@ def choose_movie_new_day(branch: str) -> str:
 def choose_movie(branch: str, date: str) -> str:
     path = f"{branch} › {relative_date(date)}"
     return _blocks(
-        step_header(3, 5, path),
+        step_header(3, 4, path),
         "🎞️ <b>اختار الفيلم</b>",
         "مش لاقيه؟ اضغط <b>🔎 دوّر بالاسم</b>.",
     )
 
 
 def search_choose_branch(query: str = "") -> str:
-    head = step_header(2, 5, "بحث")
+    head = step_header(2, 4, "بحث")
     if query:
         return _blocks(
             head,
@@ -705,7 +692,7 @@ def search_choose_branch(query: str = "") -> str:
 def search_prompt(branch: str, date: str) -> str:
     path = f"{branch} › {relative_date(date)}"
     return _blocks(
-        step_header(3, 5, path),
+        step_header(3, 4, path),
         "🔎 <b>اكتب اسم الفيلم</b>",
         "بالعربي أو الإنجليزي.",
         "مش مشكلة لو فيه غلطة إملائية — جزء من الاسم يكفي.",
@@ -739,13 +726,13 @@ def search_no_results(query: str, suggestions: list[str] | None = None) -> str:
 
 def choose_showtime(movie: str, date: str, extra: str = "") -> str:
     path = f"{relative_date(date)} › {movie}"
-    lines = [step_header(4, 5, path)]
+    lines = [step_header(4, 4, path)]
     if extra:
         lines.append(extra)
     lines += [
-        "🎟️ <b>اختار الحفلة اللي عايز تراقبها</b>",
-        "🟢 متاح — احجز دلوقتي\n🔴 مكتمل — كله محجوز\n⚪ لسه مفتحش — استنى التنبيه",
-        "لو عايز فورمات معيّن (IMAX، 4DX، VIP…)\nاختار من الأزرار اللي فوق.",
+        "🎟️ <b>اختار الحفلة</b>",
+        "🟢 متاح · 🔴 محجوز · ⚪ لسه مفتحش",
+        "أو راقب مجموعة من تحت.",
     ]
     return _blocks(*lines)
 
@@ -795,14 +782,11 @@ def confirm_watch(
     else:
         note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
     return _blocks(
-        step_header(6, 6, "تأكيد"),
-        "🎬 <b>راجع المراقبة</b>",
-        f"{esc(movie)}\n"
+        f"🎬 <b>راجع المراقبة</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n"
         f"{esc(branch)}\n"
-        f"{relative_date(date)} ({format_date(date)})\n"
-        f"{format_time(time)} · {esc(hall)}\n"
-        f"{required_seats_line(required_seats)}",
-        note,
+        f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
+        f"{required_seats_line(required_seats)}\n{note}",
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -811,7 +795,6 @@ def no_data() -> str:
     return _blocks(
         f"⏳ <b>لسه بنجيب البيانات</b>\n{DIVIDER}",
         "السينما مش بترد دلوقتي.\nجرّب تاني بعد دقيقة 🙏",
-        "<i>مش بنعمل طلبات لموقع السينما وانت بتتصفح،\nعشان نحافظ على البوت شغال.</i>",
     )
 
 
@@ -914,14 +897,9 @@ def confirm_movie_watch(
     if hall:
         ticket = f"🎭 {esc(hall)} — كل الحفلات ({count} حفلة)"
     return _blocks(
-        step_header(6, 6, "تأكيد"),
-        "🎬 <b>راجع مراقبة اليوم كامل</b>",
-        f"{esc(movie)}\n"
-        f"{esc(branch)}\n"
-        f"{relative_date(date)} ({format_date(date)})\n"
-        f"{ticket}\n"
-        f"{required_seats_line(required_seats)}",
-        note,
+        f"🎬 <b>راجع مراقبة اليوم</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{ticket}",
+        f"{required_seats_line(required_seats)}\n{note}",
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -962,15 +940,11 @@ def confirm_all_dates(
 ) -> str:
     format_text = f"\n🎭 {esc(hall)}" if hall else ""
     return _blocks(
-        step_header(6, 6, "تأكيد"),
-        "🎬 <b>راجع مراقبة كل الأيام</b>",
-        f"{esc(branch)}\n"
-        f"{esc(movie)}\n"
-        f"كل الأيام المتاحة دلوقتي ({_days(count)}){format_text}\n"
-        f"{required_seats_line(required_seats)}",
-        "هنراقب كل يوم يفتح فيه الفيلم في الفرع ده،\n"
-        "وكمان أي يوم جديد ينزل للحجز.\n"
-        "أول ما حجز يفتح أو كراسي ترجع هتوصلك رسالة.",
+        f"🎬 <b>راجع مراقبة كل الأيام</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n"
+        f"{esc(branch)}{format_text}\n"
+        f"كل الأيام المتاحة دلوقتي ({_days(count)})",
+        f"{required_seats_line(required_seats)}\nهنراقب كل يوم يفتح فيه الفيلم، وأي يوم جديد ينزل.",
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -985,11 +959,10 @@ def watch_created_all_dates(branch: str, movie: str, count: int, hall: str | Non
     )
 
 
-def confirm_new_day(branch: str, movie: str, required_seats: int = 1) -> str:
+def confirm_new_day(branch: str, movie: str) -> str:
     return _blocks(
-        step_header(6, 6, "تأكيد"),
-        "🆕 <b>راجع مراقبة فتح يوم جديد</b>",
-        f"{esc(branch)}\n{esc(movie)}\n{required_seats_line(required_seats)}",
+        f"🆕 <b>راجع مراقبة فتح يوم جديد</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)}",
         "هنراقب أول ما يوم جديد يفتح للحجز للفيلم ده في الفرع ده.\n"
         "مش هتوصلك تنبيهات كراسي أو تغييرات تانية.",
         "كله تمام؟ أكد من تحت ✅",
@@ -1106,9 +1079,7 @@ def duplicate_watch() -> str:
 def no_watches() -> str:
     return _blocks(
         f"🍿 <b>مفيش مراقبات لسه</b>\n{DIVIDER}",
-        "نبدأ بأول فيلم؟",
-        "اختار الفيلم والحفلة،\nوإحنا نفضل عيننا عليهم.",
-        "أول ما الحجز يفتح أو كرسي يرجع،\nهتوصلك رسالة فورًا.",
+        "ضيف أول مراقبة، وإحنا نبعتلك أول ما الحجز يفتح أو كرسي يرجع.",
         "اضغط <b>➕ ضيف مراقبة</b> من تحت.",
     )
 
@@ -1145,10 +1116,18 @@ def watches_page_title(count: int) -> str:
 
 def watch_mode_label(mode: str | None) -> str:
     return {
-        "seats": "كراسي رجعت",
-        "opening": "فتح الحجز بس",
-        "new_date": "يوم جديد بس",
-    }.get(mode or "all", "كل حاجة")
+        "seats": "لما كراسي ترجع",
+        "opening": "لما الحجز يفتح",
+        "new_date": "لما يوم جديد ينزل",
+    }.get(mode or "all", "كل التنبيهات")
+
+
+def watch_mode_hint(mode: str | None) -> str:
+    return {
+        "seats": "أول ما كرسي يتفضى.",
+        "opening": "أول ما الحفلة تنزل للحجز.",
+        "new_date": "أول ما يوم جديد يفتح للحجز.",
+    }.get(mode or "all", "كل اللي فوق.")
 
 
 def watch_row(
@@ -1178,17 +1157,17 @@ def watch_row(
         ticket = f"🎟️ كل الحفلات{format_text} · {esc(state)}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text} · {esc(state)}"
-    lines = [
-        f"🎬 <b>{esc(movie)}</b>",
-        f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
-        ticket,
-        f"🔔 {watch_mode_label(mode)}",
-    ]
+    mode_text = watch_mode_label(mode)
     # A new-day watch never alerts about seats, so the threshold is noise.
     if (mode or "all") != "new_date" and int(required_seats) > 1:
-        lines[-1] += f" · 🪑 {_needed_seats(required_seats)}"
+        mode_text += f" · 🪑 {_needed_seats(required_seats)}"
+    lines = [
+        f"🎬 <b>{esc(movie)}</b> — {mode_text}",
+        f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
+        ticket,
+    ]
     if snoozed_until:
-        lines.append("التنبيهات متأجلة دلوقتي")
+        lines.append("⏸️ التنبيهات متأجلة")
     return "\n".join(lines)
 
 
@@ -1226,8 +1205,29 @@ def watch_detail(
         f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}\n"
         f"{ticket}",
         f"التنبيهات: <b>{watch_mode_label(mode)}</b>{seats_line}\n{snooze}",
-        "اختار نوع التنبيه اللي يناسبك:",
+        "اختار من تحت.",
     )
+
+
+def watch_modes(
+    movie: str,
+    branch: str,
+    date: str,
+    scope: str | None = "showtime",
+) -> str:
+    """Explain the alert types before the user picks one."""
+
+    lines = [
+        f"🔔 <b>نوع التنبيه</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n{esc(branch)} · {relative_date(date)}",
+        "اختار إيه اللي يوصلك:",
+        f"🎟️ <b>لما الحجز يفتح</b> — {watch_mode_hint('opening')}",
+        f"🪑 <b>لما كراسي ترجع</b> — {watch_mode_hint('seats')}",
+    ]
+    if (scope or "showtime") == "movie_all_dates":
+        lines.append(f"📅 <b>لما يوم جديد ينزل</b> — {watch_mode_hint('new_date')}")
+    lines.append(f"🔔 <b>كل التنبيهات</b> — {watch_mode_hint('all')}")
+    return _blocks(*lines)
 
 
 def watch_reminder(
@@ -1463,17 +1463,17 @@ def settings_text(
     )
     return _blocks(
         f"⚙️ <b>الإعدادات</b>\n{DIVIDER}",
-        "<b>🔔 الإشعارات</b>\n"
+        "<b>🔔 التنبيهات</b>\n"
         f"• رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}\n"
         f"• ساعات الهدوء: {format_time(f'{quiet_start}:00')} → {format_time(f'{quiet_end}:00')}\n"
         f"  <i>{watch_quiet}</i>\n"
         f"• الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
         hint,
-        "<b>🎯 فلاتر التنبيهات الجديدة</b>\n"
+        "<b>🎯 فلاتر تنبيهات الأفلام</b>\n"
         f"• الفروع: {esc(branches)}\n"
         f"• الأنواع: {esc(types)}\n"
-        f"• القاعة: {esc(hall)}\n"
-        f"• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
+        f"• القاعة: {esc(hall)}",
+        f"<b>🌐 عام</b>\n• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         version_line(),
     )
 

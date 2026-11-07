@@ -11,6 +11,33 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-11-07
+
+### Changed
+
+- The main menu now shows **Help** instead of a second search entry. Search is
+  still available inside **Add a watch** and from `/search`.
+- The add flow counts four steps everywhere: branch, date, movie and showtime.
+  The seat picker and confirmation screens no longer show a progress bar, and
+  the new-day flow goes straight from the movie to the confirmation.
+- The showtime screen lists the screenings first, then groups **All showtimes
+  that day** and **Every available date** together, with **Movie info** on its
+  own row.
+- Watch settings is now compact: one **Alert type** button opens a dedicated
+  screen that explains each type in one line. Alert names use the clearer
+  "When …" phrasing in both languages.
+- The watch list fits each watch into three lines and drops the divider between
+  rows.
+- Settings copy is grouped into alerts, movie-alert filters and general
+  sections. Empty, error and onboarding screens are shorter.
+- The dashboard and help copy are tighter, and the watch limit only appears
+  once the user actually reaches it.
+
+### Tests
+
+- Updated the pinned keyboard contracts for the Help entry, the compact watch
+  settings screen and the new alert-type screen.
+
 ## [3.6.2] - 2026-11-07
 
 ### Fixed

@@ -15,6 +15,7 @@ from keyboards import (
     watch_alert_keyboard,
     watch_created_keyboard,
     watch_detail_keyboard,
+    watch_modes_keyboard,
     watches_keyboard,
 )
 from models import Branch, Movie, Showtime
@@ -57,7 +58,7 @@ def test_seat_choice_keyboard_offers_one_to_four_and_custom():
 
 def test_watch_detail_keyboard_shows_and_edits_the_seat_count():
     keyboard = watch_detail_keyboard({"id": 7, "alert_mode": "all", "required_seats": 3})
-    button = keyboard.inline_keyboard[2][0]
+    button = keyboard.inline_keyboard[1][0]
     assert button.callback_data == "w:seats:7"
     assert "3" in button.text
 
@@ -68,7 +69,12 @@ def test_new_day_watch_keyboard_hides_the_seat_editor():
     )
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
     assert "w:seats:7" not in callbacks
-    assert "w:mode:7:new_date" in callbacks
+    assert "w:modes:7" in callbacks
+    modes = watch_modes_keyboard(
+        {"id": 7, "alert_mode": "new_date", "scope": "movie_all_dates", "required_seats": 3}
+    )
+    mode_callbacks = [button.callback_data for row in modes.inline_keyboard for button in row]
+    assert "w:mode:7:new_date" in mode_callbacks
 
 
 def test_branches_filter_keyboard_marks_selected_dict():
@@ -137,9 +143,17 @@ def test_search_results_keyboard_offers_again_and_all():
     assert any("كل الأفلام" in text for text in texts)
 
 
-def test_main_menu_has_search_entry():
+def test_main_menu_has_help_entry():
     texts = _all_texts(main_menu_keyboard())
-    assert any("دوّر على فيلم" in text for text in texts)
+    assert any("المساعدة" in text for text in texts)
+    callbacks = {
+        button.callback_data
+        for row in main_menu_keyboard().inline_keyboard
+        for button in row
+        if button.callback_data
+    }
+    assert "menu:search" not in callbacks
+    assert "menu:help" in callbacks
 
 
 def test_search_prompt_keyboard_can_skip_to_all_movies():
@@ -169,10 +183,13 @@ def test_watch_detail_keyboard_marks_mode_and_snooze():
     watch = {"id": 7, "alert_mode": "seats", "snoozed_until": None}
     buttons = [button for row in watch_detail_keyboard(watch).inline_keyboard for button in row]
     callbacks = {button.callback_data for button in buttons}
-    assert {"w:mode:7:seats", "w:mode:7:opening", "w:mode:7:all"} <= callbacks
+    assert "w:modes:7" in callbacks
     assert "w:snz:7" in callbacks
     assert "w:del:7" in callbacks
-    assert any(button.text.startswith("✅") and "كراسي" in button.text for button in buttons)
+    mode_buttons = [button for row in watch_modes_keyboard(watch).inline_keyboard for button in row]
+    mode_callbacks = {button.callback_data for button in mode_buttons}
+    assert {"w:mode:7:seats", "w:mode:7:opening", "w:mode:7:all"} <= mode_callbacks
+    assert any(button.text.startswith("✅") and "كراسي" in button.text for button in mode_buttons)
 
 
 def test_watch_detail_offers_unsnooze_when_snoozed():

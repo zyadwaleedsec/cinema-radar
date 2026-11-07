@@ -167,6 +167,39 @@ Copy uses one editorial shape everywhere:
   values. Tests pin a few phrases (seat and watch counts, digest wording, times
   and the English welcome line), so keep those anchors intact.
 
+### UI vocabulary and screen rules
+
+Use one word for one idea, in both catalogs:
+
+| Idea | Arabic | English |
+| --- | --- | --- |
+| The thing a user creates | مراقبة | watch |
+| The message the bot sends | تنبيه | alert |
+| The cinema chain | سينما | cinema |
+| A location of a chain | فرع | branch |
+| A screening | حفلة | showtime |
+| Remove one | شيل المراقبة | Remove watch |
+| Remove all | امسح كل المراقبات | Delete all |
+| Erase the account | امسح بياناتي | Erase my data |
+
+Screen rules:
+
+- **One screen, one job.** A title, one piece of information and one primary
+  action. Secondary actions go below it.
+- **One fact per line.** Join related details with `·` instead of adding an
+  emoji to every row.
+- **Stable footer.** Choosers end with **Back** and **Home**. Destructive
+  actions sit last and use the `danger` style.
+- **Progress only on the four main steps.** Branch `1/4`, date `2/4`, movie
+  `3/4`, showtime `4/4`. Seat and confirmation screens have no progress bar.
+- **Watch rows are three lines at most.** Title with the alert type, then
+  cinema/branch/when, then the ticket or state.
+- **Alert types use the "when" form** — `لما الحجز يفتح` / `When booking opens`,
+  `لما كراسي ترجع` / `When seats come back`, `لما يوم جديد ينزل` / `When a new
+  day opens`, and `كل التنبيهات` / `All alerts`.
+- **Error screens** show one reason and one retry action. Empty screens show
+  one reason and one next step.
+
 ### Arabic metadata and search
 
 `metadata.py` wraps the TMDB client so display copy can follow the interface

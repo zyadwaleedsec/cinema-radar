@@ -386,11 +386,13 @@ async def test_new_day_movie_choice_skips_showtimes(monkeypatch, test_settings):
     finally:
         i18n.set_language("ar")
 
-    assert state.state is AddWatch.seats
+    assert state.state is AddWatch.showtime
     assert state.data["scope"] == "movie_all_dates"
     assert state.data["showtime"] == {}
+    assert state.data["required_seats"] == 1
     assert provider.showtime_calls == 0
-    assert "seats" in captured["text"].lower()
+    assert "Review your new-day watch" in captured["text"]
+    assert "🪑 Needs" not in captured["text"]
 
 
 @pytest.mark.asyncio

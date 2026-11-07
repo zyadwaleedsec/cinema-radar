@@ -40,6 +40,7 @@ from keyboards import (
     watch_created_keyboard,
     watch_delete_confirm_keyboard,
     watch_detail_keyboard,
+    watch_modes_keyboard,
     watch_seat_choice_keyboard,
     watches_clear_confirm_keyboard,
     watches_keyboard,
@@ -1155,9 +1156,9 @@ async def movie_chosen(
             format=None,
             scope="movie_all_dates",
             date_count=len(data.get("dates", [])),
+            required_seats=1,
         )
-        data = await state.get_data()
-        await _show_seat_picker(callback, state, data)
+        await _show_confirm(callback, state, settings)
         return
     showtimes = list(await provider.get_showtimes(branch["id"], date, movie_id=movie["id"]))
     if not showtimes:
@@ -1270,7 +1271,6 @@ def _confirm_payload(
             strings.confirm_new_day(
                 branch.get("name", ""),
                 movie.get("name", ""),
-                required_seats,
             ),
             confirm_keyboard(),
         )
@@ -1818,7 +1818,7 @@ def _watches_view(
     for index, watch in enumerate(visible):
         group = strings.watches_group(str(watch.get("date") or ""))
         if index:
-            lines += ["", DIVIDER]
+            lines.append("")
         if group != current_group:
             lines += ["", group]
             current_group = group
@@ -1960,6 +1960,35 @@ async def watch_settings(
         await answer(callback, strings.error_generic(), alert=True)
         return
     await _render_watch_detail(callback, watch, settings, metadata)
+    await answer(callback)
+
+
+@router.callback_query(F.data.startswith("w:modes:"))
+async def watch_alert_modes(
+    callback: CallbackQuery, db: Database, settings: Settings, metadata: Any = None
+) -> None:
+    watch_id = int_part(callback.data, 2, 3)
+    if watch_id is None:
+        await answer(callback, strings.error_generic(), alert=True)
+        return
+    watch, _ = await _owned_watch(callback, db, settings, watch_id)
+    if watch is None:
+        await answer(callback, strings.error_generic(), alert=True)
+        return
+    title = watch["movie_name"]
+    localized = await _localized_movie(metadata, title)
+    if localized is not None:
+        title = localized.title or title
+    await edit(
+        callback,
+        strings.watch_modes(
+            title,
+            watch["branch_name"],
+            watch["date"],
+            watch.get("scope"),
+        ),
+        watch_modes_keyboard(watch),
+    )
     await answer(callback)
 
 
