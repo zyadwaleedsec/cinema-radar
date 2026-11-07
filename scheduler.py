@@ -168,7 +168,12 @@ class Scheduler:
         except (TypeError, ValueError):
             days_away = 0
 
-        if days_away > s.far_date_days:
+        if days_away <= s.poll_soon_days:
+            # A screening today or tomorrow gets the fast lane even when it is
+            # already sold out: the last-minute cancellation is exactly what
+            # the user is waiting for.
+            base = float(s.poll_soon)
+        elif days_away > s.far_date_days:
             base = self._rng.uniform(s.poll_far_min, s.poll_far_max)
         elif status == AVAILABLE:
             base = float(s.poll_open_with_seats)

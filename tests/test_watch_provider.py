@@ -12,6 +12,7 @@ import pytest
 import i18n
 from handlers import watches as watch_flow
 from handlers.watches import confirm_add
+from models import AVAILABLE, Showtime
 
 
 class FakeProvider:
@@ -132,3 +133,70 @@ async def test_manual_watch_keeps_the_selected_cinema(monkeypatch, test_settings
     assert db.saved["branch_id"] == "2"
     assert scheduler.added[0][0].provider == "premiere"
     assert state.cleared is True
+
+
+class FakeShowtimeProvider(FakeProvider):
+    def __init__(self, name: str, showtimes: list[Showtime]) -> None:
+        super().__init__(name)
+        self.showtimes = showtimes
+
+    async def get_showtimes(
+        self, branch_id, date, movie_id=None, force_refresh=False, ttl=None
+    ) -> list[Showtime]:
+        return list(self.showtimes)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("lang", "header", "seats", "promise"),
+    [
+        ("ar", "المتاح دلوقتي", "4 كراسي متاحة", "هنفضل مراقبين الحفلة دي"),
+        ("en", "Available right now", "4 seats available", "I'll keep watching this showtime"),
+    ],
+)
+async def test_watch_created_shows_current_availability(
+    monkeypatch, test_settings, lang, header, seats, promise
+):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    showtime = Showtime(
+        provider="premiere",
+        branch_id="2",
+        date="2026-12-17",
+        movie_id="5180.855",
+        movie_name="Avengers: Doomsday",
+        time="18:15",
+        hall_type="2D",
+        status=AVAILABLE,
+        seats_available=4,
+    )
+    provider = FakeShowtimeProvider("premiere", [showtime])
+    state = FakeState(_state_data("premiere", "2", "Premiere Plaza"))
+
+    i18n.set_language(lang)
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=FakeDB(),
+            settings=test_settings,
+            scheduler=FakeScheduler(),
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox"), provider]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    text = captured["text"]
+    assert header in text
+    assert seats in text
+    assert promise in text

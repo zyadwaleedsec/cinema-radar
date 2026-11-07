@@ -11,6 +11,24 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-11-07
+
+### Added
+
+- The "watch active" card now shows the current seat availability for the
+  movie or showtime you just added, and says that monitoring continues for new
+  seats and newly opened bookings. The handler re-reads that day with a forced
+  refresh and falls back to the snapshot collected during the flow if the
+  cinema is unreachable.
+
+### Changed
+
+- Faster polling: screenings today and tomorrow use a 30 s fast lane
+  (`POLL_SOON`, `POLL_SOON_DAYS`), open/waiting dropped to 45 s, sold out to
+  60 s, far dates to 180–300 s, the opening burst to 10 s, and the watcher
+  reconciliation sweep to 60 s.
+- Discovery now runs every 5 minutes instead of 8 (`DISCOVERY_INTERVAL=300`).
+
 ## [3.4.0] - 2026-11-07
 
 ### Added

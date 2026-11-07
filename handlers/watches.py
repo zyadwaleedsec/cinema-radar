@@ -1222,6 +1222,72 @@ def _confirm_poster(data: dict[str, Any]) -> str | None:
     return (data.get("movie") or {}).get("poster_url")
 
 
+async def _availability_block(selected: Any, data: dict[str, Any], required_seats: int) -> str:
+    """Show what is bookable right now and promise to keep watching.
+
+    The flow already holds a snapshot of the day, but it can be minutes old by
+    the time the user confirms.  A fresh read makes the "watch created" card
+    accurate; if the cinema cannot be reached the stored snapshot is used.
+    """
+
+    branch = data.get("branch", {})
+    movie = data.get("movie", {})
+    date = data.get("date", "")
+    scope = data.get("scope", "showtime")
+    selected_format = data.get("format")
+    stored = _visible_showtimes(data)
+    fresh: list[Showtime] = []
+    if date and hasattr(selected, "get_showtimes"):
+        try:
+            fresh = list(
+                await selected.get_showtimes(
+                    branch.get("id", ""),
+                    date,
+                    movie_id=movie.get("id", ""),
+                    force_refresh=True,
+                )
+            )
+        except Exception:
+            fresh = []
+    if fresh:
+        movie_id = movie.get("id")
+        if movie_id:
+            by_movie = [
+                s for s in fresh if s.movie_id == movie_id or s.movie_name == movie.get("name")
+            ]
+            if by_movie:
+                fresh = by_movie
+        if selected_format:
+            by_format = [s for s in fresh if format_key(s.hall_type) == selected_format]
+            if by_format:
+                fresh = by_format
+        fresh.sort(key=lambda s: (s.time, s.hall_type))
+    if not fresh:
+        fresh = stored
+    showtime = data.get("showtime") or {}
+    if scope == "showtime" and showtime:
+        match = next(
+            (
+                s
+                for s in fresh
+                if s.time == showtime.get("time") and s.hall_type == showtime.get("hall_type")
+            ),
+            None,
+        )
+        if match is not None:
+            fresh = [match]
+        else:
+            return strings.availability_now(
+                [],
+                status=showtime.get("status", ""),
+                seats=showtime.get("seats_available"),
+                required_seats=required_seats,
+                scope="showtime",
+            )
+    sessions = [(s.time, s.hall_type, s.status, s.seats_available) for s in fresh]
+    return strings.availability_now(sessions, required_seats=required_seats, scope=scope)
+
+
 async def _show_seat_picker(
     callback: CallbackQuery, state: FSMContext, data: dict[str, Any]
 ) -> None:
@@ -1570,6 +1636,10 @@ async def confirm_add(
             showtime.get("time", ""),
             showtime.get("hall_type", ""),
         )
+    availability = await _availability_block(selected, data, required_seats)
+    text = f"{text}\n\n{availability}"
+    if details.get("poster_url"):
+        text = strings.truncate(text, 1000)
     await edit(
         callback,
         text,

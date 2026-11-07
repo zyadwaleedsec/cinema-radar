@@ -155,12 +155,16 @@ class Settings:
     premiere_snapshot_ttl: int = 600
 
     # ------------------------------------------------------------------ polling
-    poll_open_with_seats: int = 100
-    poll_waiting_for_open: int = 60
-    poll_sold_out: int = 120
-    poll_far_min: int = 480
-    poll_far_max: int = 720
-    poll_burst: int = 12
+    #: Screenings today/tomorrow are checked on this fast lane regardless of
+    #: their status, so a seat that frees up minutes before the show is caught.
+    poll_soon: int = 30
+    poll_soon_days: int = 1
+    poll_open_with_seats: int = 45
+    poll_waiting_for_open: int = 45
+    poll_sold_out: int = 60
+    poll_far_min: int = 180
+    poll_far_max: int = 300
+    poll_burst: int = 10
     poll_opening_window_minutes: int = 90
     poll_jitter: float = 0.20
     watch_confirm_delay: float = 3.0
@@ -169,14 +173,14 @@ class Settings:
     #: Reconcile watches, expire finished ones and prune old rows this often.
     #: New watches are scheduled as soon as they are created, so this is only a
     #: safety net and does not need to run on every one-second tick.
-    watcher_sync_interval: float = 120.0
+    watcher_sync_interval: float = 60.0
     far_date_days: int = 7
     all_dates_max: int = 21
     all_dates_refresh: int = 1200
 
     # --------------------------------------------------------------- discovery
     discovery_enabled: bool = True
-    discovery_interval: int = 8 * 60
+    discovery_interval: int = 5 * 60
     discovery_jitter: float = 0.20
     discovery_confirm_delay: float = 3.0
     discovery_confirm_network: bool = False
@@ -282,23 +286,25 @@ class Settings:
             premiere_token_ttl=_env_int("PREMIERE_TOKEN_TTL", 12 * 3600),
             premiere_showtimes_ttl=_env_int("PREMIERE_SHOWTIMES_TTL", 600),
             premiere_snapshot_ttl=_env_int("PREMIERE_SNAPSHOT_TTL", 600),
-            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 100),
-            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 60),
-            poll_sold_out=_env_int("POLL_SOLD_OUT", 120),
-            poll_far_min=_env_int("POLL_FAR_MIN", 480),
-            poll_far_max=_env_int("POLL_FAR_MAX", 720),
-            poll_burst=_env_int("POLL_BURST", 12),
+            poll_soon=_env_int("POLL_SOON", 30),
+            poll_soon_days=_env_int("POLL_SOON_DAYS", 1),
+            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 45),
+            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 45),
+            poll_sold_out=_env_int("POLL_SOLD_OUT", 60),
+            poll_far_min=_env_int("POLL_FAR_MIN", 180),
+            poll_far_max=_env_int("POLL_FAR_MAX", 300),
+            poll_burst=_env_int("POLL_BURST", 10),
             poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 90),
             poll_jitter=_env_float("POLL_JITTER", 0.20),
             watch_confirm_delay=_env_float("WATCH_CONFIRM_DELAY", 3.0),
             watch_alert_cooldown=_env_int("WATCH_ALERT_COOLDOWN", 600),
             watcher_tick=_env_float("WATCHER_TICK", 1.0),
-            watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 120.0),
+            watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 60.0),
             far_date_days=_env_int("FAR_DATE_DAYS", 7),
             all_dates_max=_env_int("ALL_DATES_MAX", 21),
             all_dates_refresh=_env_int("ALL_DATES_REFRESH", 1200),
             discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
-            discovery_interval=_env_int("DISCOVERY_INTERVAL", 8 * 60),
+            discovery_interval=_env_int("DISCOVERY_INTERVAL", 5 * 60),
             discovery_jitter=_env_float("DISCOVERY_JITTER", 0.20),
             discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 3.0),
             discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),

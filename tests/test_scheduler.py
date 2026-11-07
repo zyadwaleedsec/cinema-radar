@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import random
+from dataclasses import replace
+from datetime import date as date_cls
+from datetime import timedelta
+
 import pytest
 
-from models import AVAILABLE, Showtime
+from models import AVAILABLE, SOLD_OUT, Showtime, TargetKey
 from scheduler import Scheduler
+from timeutil import today_iso
 from watcher import Watcher
 
 
@@ -173,3 +179,40 @@ async def test_branch_dates_cache_is_scoped_by_provider(db, cache, test_settings
     assert await watcher._branch_dates("vox", "same-id") == ["2026-12-01"]
     assert await watcher._branch_dates("renaissance", "same-id") == ["2026-12-02"]
     assert vox.calls == 1 and renaissance.calls == 1
+
+
+def test_soon_dates_get_the_fast_lane(test_settings):
+    settings = replace(
+        test_settings,
+        poll_soon=30,
+        poll_soon_days=1,
+        poll_open_with_seats=45,
+        poll_sold_out=60,
+        poll_far_min=180,
+        poll_far_max=300,
+        poll_jitter=0.0,
+        far_date_days=7,
+    )
+    scheduler = Scheduler(settings, lambda: 0.0, random.Random(0))
+    today = date_cls.fromisoformat(today_iso(settings.timezone))
+
+    def target(offset: int) -> TargetKey:
+        return TargetKey(
+            provider="vox",
+            branch_id="b",
+            date=(today + timedelta(days=offset)).isoformat(),
+            movie_id="m",
+        )
+
+    # Today and tomorrow are checked every 30s even when sold out, so a
+    # last-minute cancellation is caught before the show starts.
+    assert scheduler.compute_interval(target(0), AVAILABLE) == 30.0
+    assert scheduler.compute_interval(target(1), SOLD_OUT) == 30.0
+
+    # A near-but-not-tomorrow date follows the normal status intervals.
+    assert scheduler.compute_interval(target(3), AVAILABLE) == 45.0
+    assert scheduler.compute_interval(target(3), SOLD_OUT) == 60.0
+
+    # Dates beyond the far horizon slow down to the 3-5 minute band.
+    far = scheduler.compute_interval(target(8), AVAILABLE)
+    assert 180.0 <= far <= 300.0

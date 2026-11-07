@@ -92,6 +92,24 @@ def _needed_seats(value: int) -> str:
     return _seats(value)
 
 
+def _showtimes(value: int) -> str:
+    return _count(value, "showtime")
+
+
+def _session_state(status: str, seats: int | None, required_seats: int = 1) -> str:
+    """One-line availability label for the post-creation summary."""
+
+    state = str(status or "").upper()
+    if state == AVAILABLE and seats is not None:
+        label = f"{_count(int(seats), 'seat')} available"
+        if int(seats) < max(1, int(required_seats)):
+            label += f" (fewer than {_needed_seats(required_seats)})"
+        return label
+    if state == AVAILABLE:
+        return "Available"
+    return STATUS_LABELS_EN.get(state, "Unknown")
+
+
 def choose_seats(context: str = "") -> str:
     path = context or "Seat count"
     return (
@@ -938,6 +956,52 @@ def watch_created_all_dates(branch: str, movie: str, count: int, hall: str | Non
         "If a new date opens or seats come back,\nyou'll get a message.",
         "Set the alert type in <b>⚙️ Alert settings</b>.",
     )
+
+
+def availability_now(
+    sessions: list[tuple[str, str, str, int | None]],
+    status: str = "",
+    seats: int | None = None,
+    required_seats: int = 1,
+    scope: str = "showtime",
+) -> str:
+    """Current seat availability plus a promise to keep watching.
+
+    ``sessions`` is ``(time, hall, status, seats)`` per screening.  It is
+    appended to the "watch created" card so a new watch never feels like a
+    blind subscription: the user sees what is bookable right now and is told
+    that the watcher keeps running for new seats.
+    """
+
+    lines = ["📊 <b>Available right now</b>"]
+    if sessions:
+        for time, hall, state, count in sessions[:6]:
+            lines.append(
+                f"🕐 {format_time(time)} · {esc(hall)} — {_session_state(state, count, required_seats)}"
+            )
+        if len(sessions) > 6:
+            lines.append(f"…and {_showtimes(len(sessions) - 6)} more")
+    elif status:
+        lines.append(_session_state(status, seats, required_seats))
+    else:
+        lines.append("I couldn't read the current availability.")
+    if scope == "movie_all_dates":
+        promise = (
+            "I'll keep watching this movie on every available date.\n"
+            "As soon as new seats open up or booking opens, you'll get a message right away."
+        )
+    elif scope == "movie":
+        promise = (
+            "I'll keep watching this movie on that day.\n"
+            "As soon as new seats open up or booking opens, you'll get a message right away."
+        )
+    else:
+        promise = (
+            "I'll keep watching this showtime.\n"
+            "As soon as new seats open up or booking opens, you'll get a message right away."
+        )
+    lines.append(promise)
+    return "\n".join(lines)
 
 
 def all_dates_unavailable() -> str:

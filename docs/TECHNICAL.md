@@ -508,8 +508,10 @@ firing a whole-day fan-out; every bot call path supplies the movie.
 1. **Per-target heap scheduler** — no global polling cycle. Each
    `(provider, branch, date, movie)` target has its own `next_run` with ±20%
    jitter.
-2. **Adaptive intervals** — 100 s open-with-seats, 60 s waiting, 120 s sold
-   out, 480–720 s for dates more than 7 days away, 12 s burst near opening.
+2. **Adaptive intervals** — screenings today and tomorrow use a 30 s fast lane
+   (`POLL_SOON`) regardless of status, so a last-minute cancellation is caught.
+   Beyond that: 45 s open-with-seats, 45 s waiting, 60 s sold out, 180–300 s
+   for dates more than 7 days away, and 10 s burst near opening.
 3. **Request coalescing** — one in-flight fetch per
    `provider:branch:date`, or `provider:date:movie` for per-movie providers
    such as Premiere; all watchers of that target await the same future.
@@ -536,6 +538,13 @@ at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
 list itself is refreshed at most once per `ALL_DATES_REFRESH` (30 minutes by
 default), which keeps the added request volume negligible.
+
+When a watch is created, the handler re-reads that movie's showtimes with
+`force_refresh=True` (falling back to the snapshot collected during the flow if
+the cinema is unreachable) and appends the current seat status to the
+"watch active" card. The user therefore sees what is bookable right now — per
+screening when they watched a whole day — and is told explicitly that the
+watcher keeps running for new seats and newly opened bookings.
 
 Discovery reuses the same client, cache and breaker, and by default confirms a
 change by re-reading the provider cache
@@ -624,15 +633,17 @@ from `.env`. Secrets are only read from the environment.
 | `MAX_CONNECTIONS` | `2` | Max concurrent upstream connections |
 | `REQUEST_TIMEOUT` | `12` | Upstream request timeout (seconds) |
 | `MAX_RETRIES` | `1` | Extra attempts after a failed request |
-| `POLL_OPEN_WITH_SEATS` | `100` | Poll interval when seats are open |
-| `POLL_WAITING_FOR_OPEN` | `60` | Poll interval while waiting for booking |
-| `POLL_SOLD_OUT` | `120` | Poll interval when sold out |
-| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `480` / `720` | Far-date interval range |
-| `POLL_BURST` | `12` | Burst interval near expected opening |
+| `POLL_SOON` | `30` | Fast-lane interval for screenings today/tomorrow, any status |
+| `POLL_SOON_DAYS` | `1` | Days ahead that use the fast lane (`1` = today and tomorrow) |
+| `POLL_OPEN_WITH_SEATS` | `45` | Poll interval when seats are open |
+| `POLL_WAITING_FOR_OPEN` | `45` | Poll interval while waiting for booking |
+| `POLL_SOLD_OUT` | `60` | Poll interval when sold out |
+| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `180` / `300` | Far-date interval range |
+| `POLL_BURST` | `10` | Burst interval near expected opening |
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
 | `WATCH_CONFIRM_DELAY` | `3` | Seconds before confirmation read |
 | `WATCHER_TICK` | `1` | Seconds between scheduler ticks |
-| `WATCHER_SYNC_INTERVAL` | `120` | Seconds between watch reconciliation/expiry sweeps |
+| `WATCHER_SYNC_INTERVAL` | `60` | Seconds between watch reconciliation/expiry sweeps |
 | `WATCH_ALERT_COOLDOWN` | `600` | Per-watch duplicate cooldown |
 | `WATCH_RETENTION_DAYS` | `3` | Days a closed watch is kept before hard deletion |
 | `MORNING_END_HOUR` | `17` | Split hour: shows before it are "morning", at/after "evening" |
@@ -642,7 +653,7 @@ from `.env`. Secrets are only read from the environment.
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `21` | Technical cap on days expanded per all-days watch |
 | `ALL_DATES_REFRESH` | `1200` | Seconds between branch date-list refreshes |
-| `DISCOVERY_INTERVAL` | `480` | Per-branch discovery interval |
+| `DISCOVERY_INTERVAL` | `300` | Per-branch discovery interval |
 | `DISCOVERY_DAILY_CAP` | `10` | Max discovery messages per user/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
 | `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |

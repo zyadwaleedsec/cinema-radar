@@ -88,6 +88,24 @@ def _days(value: int) -> str:
     return _count(value, "يوم", "يومين", "أيام", "يوم")
 
 
+def _showtimes(value: int) -> str:
+    return _count(value, "حفلة", "حفلتين", "حفلات", "حفلة")
+
+
+def _session_state(status: str, seats: int | None, required_seats: int = 1) -> str:
+    """One-line availability label for the post-creation summary."""
+
+    state = str(status or "").upper()
+    if state == AVAILABLE and seats is not None:
+        label = _seats_state(int(seats))
+        if int(seats) < max(1, int(required_seats)):
+            label += f" (أقل من {_needed_seats(required_seats)})"
+        return label
+    if state == AVAILABLE:
+        return "متاح"
+    return STATUS_LABELS_AR.get(state, "مش معروف")
+
+
 def _movies(value: int) -> str:
     return _count(value, "فيلم", "فيلمين", "أفلام", "فيلم")
 
@@ -953,6 +971,51 @@ def watch_created_all_dates(branch: str, movie: str, count: int, hall: str | Non
         "أي يوم جديد ينزل أو كراسي ترجع،\nهتوصلك رسالة.",
         "تظبط نوع التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
     )
+
+
+def availability_now(
+    sessions: list[tuple[str, str, str, int | None]],
+    status: str = "",
+    seats: int | None = None,
+    required_seats: int = 1,
+    scope: str = "showtime",
+) -> str:
+    """Current seat availability plus a promise to keep watching.
+
+    ``sessions`` is ``(time, hall, status, seats)`` per screening.  It is
+    appended to the "watch created" card so a new watch never feels like a
+    blind subscription: the user sees what is bookable right now and is told
+    that the watcher keeps running for new seats.
+    """
+
+    lines = ["📊 <b>المتاح دلوقتي</b>"]
+    if sessions:
+        for time, hall, state, count in sessions[:6]:
+            lines.append(
+                f"🕐 {format_time(time)} · {esc(hall)} — {_session_state(state, count, required_seats)}"
+            )
+        if len(sessions) > 6:
+            lines.append(f"…و{_showtimes(len(sessions) - 6)} كمان")
+    elif status:
+        lines.append(_session_state(status, seats, required_seats))
+    else:
+        lines.append("مش قادرين نقرأ المتاح دلوقتي.")
+    if scope == "movie_all_dates":
+        promise = (
+            "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
+            "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
+        )
+    elif scope == "movie":
+        promise = (
+            "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
+            "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
+        )
+    else:
+        promise = (
+            "هنفضل مراقبين الحفلة دي.\nأول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
+        )
+    lines.append(promise)
+    return "\n".join(lines)
 
 
 def all_dates_unavailable() -> str:
