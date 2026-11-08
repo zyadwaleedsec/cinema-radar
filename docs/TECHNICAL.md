@@ -569,8 +569,10 @@ firing a whole-day fan-out; every bot call path supplies the movie.
 All-days watches are expanded into one ordinary target per branch/day (capped
 at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
-list itself is refreshed at most once per `ALL_DATES_REFRESH` (30 minutes by
-default), which keeps the added request volume negligible.
+list itself is refreshed at most once per `ALL_DATES_REFRESH` (5 minutes by
+default), so a booking day that just opened is picked up within a few minutes.
+The provider's own dates cache is refreshed by the day-page fetches the watcher
+already makes, so this mostly adds a cache read rather than a new request.
 
 A **new-day watch** is an all-days watch with `alert_mode="new_date"`. It is
 created from the button at the end of the date list, which asks for the movie
@@ -714,7 +716,7 @@ from `.env`. Secrets are only read from the environment.
 | `TMDB_TIMEOUT` | `10` | TMDB request timeout (seconds) |
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `21` | Technical cap on days expanded per all-days watch |
-| `ALL_DATES_REFRESH` | `1200` | Seconds between branch date-list refreshes |
+| `ALL_DATES_REFRESH` | `300` | Seconds between branch date-list refreshes (5 minutes) |
 | `DISCOVERY_INTERVAL` | `180` | Per-branch discovery interval (3 minutes) |
 | `DISCOVERY_DAILY_CAP` | `10` | Max discovery messages per user/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |

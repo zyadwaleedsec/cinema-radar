@@ -176,7 +176,11 @@ class Settings:
     watcher_sync_interval: float = 60.0
     far_date_days: int = 7
     all_dates_max: int = 21
-    all_dates_refresh: int = 1200
+    #: How often the branch date list is re-read by the watcher.  Five minutes
+    #: keeps a newly opened booking day close to the moment it is published;
+    #: the provider's own dates cache is refreshed by the day-page fetches the
+    #: watcher already makes, so this mostly adds a cache read, not a request.
+    all_dates_refresh: int = 5 * 60
 
     # --------------------------------------------------------------- discovery
     discovery_enabled: bool = True
@@ -307,7 +311,7 @@ class Settings:
             watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 60.0),
             far_date_days=_env_int("FAR_DATE_DAYS", 7),
             all_dates_max=_env_int("ALL_DATES_MAX", 21),
-            all_dates_refresh=_env_int("ALL_DATES_REFRESH", 1200),
+            all_dates_refresh=_env_int("ALL_DATES_REFRESH", 5 * 60),
             discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
             discovery_interval=_env_int("DISCOVERY_INTERVAL", 3 * 60),
             discovery_jitter=_env_float("DISCOVERY_JITTER", 0.10),

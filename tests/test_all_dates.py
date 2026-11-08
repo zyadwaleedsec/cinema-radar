@@ -265,6 +265,30 @@ async def test_new_day_watch_alerts_when_a_new_date_appears(db, cache, test_sett
     assert notifier.events[0].showtime.date == d3
 
 
+async def test_new_day_is_picked_up_within_five_minutes(db, cache, test_settings, clock):
+    """The branch date list must refresh every five minutes, not every twenty."""
+
+    assert test_settings.all_dates_refresh == 5 * 60
+
+    d1, d2, d3 = "2026-12-20", "2026-12-21", "2026-12-22"
+    provider = FakeProvider([d1, d2], {d1: [_showtime(d1)], d2: [_showtime(d2)]})
+    notifier = FakeNotifier()
+    watcher = _watcher(test_settings, db, cache, clock, provider, notifier)
+    await _add_all_dates_watch(db, alert_mode="new_date")
+
+    assert await watcher.run_once(now=clock()) == 0
+    clock.advance(100)
+    await watcher.sync_targets()
+
+    provider.dates = [d1, d2, d3]
+    provider.showtimes[d3] = [_showtime(d3)]
+    # Just past the five-minute refresh window, not the old twenty minutes.
+    clock.advance(test_settings.all_dates_refresh + 1)
+    assert await watcher.run_once(now=clock()) == 1
+    assert [event.kind for event in notifier.events] == [NEW_DATE_OPENED]
+    assert notifier.events[0].showtime.date == d3
+
+
 async def test_all_dates_alert_respects_selected_format(db, cache, test_settings, clock):
     date = "2026-12-20"
     provider = FakeProvider([date], {date: [_showtime(date, NOT_AVAILABLE, "MAX")]})

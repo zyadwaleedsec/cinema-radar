@@ -11,6 +11,21 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.9] - 2026-11-08
+
+### Changed
+
+- The watcher now re-reads each branch's date list every five minutes instead
+  of twenty, so a newly opened booking day reaches new-day watches within a few
+  minutes of appearing on the cinema site.
+- Updated the `ALL_DATES_REFRESH` default and example value from `1200` to
+  `300`, plus the technical documentation.
+
+### Tests
+
+- Added a regression that a new date is detected just past the five-minute
+  refresh window, not only after the old twenty minutes.
+
 ## [3.7.8] - 2026-11-08
 
 ### Changed
