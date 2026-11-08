@@ -180,8 +180,13 @@ class Settings:
 
     # --------------------------------------------------------------- discovery
     discovery_enabled: bool = True
-    discovery_interval: int = 5 * 60
-    discovery_jitter: float = 0.20
+    #: Round-trip time for one branch: overview + a rotating pair of future
+    #: dates.  Three minutes keeps alerts quick while staying well inside the
+    #: shared one-request-per-second budget alongside the watcher.
+    discovery_interval: int = 3 * 60
+    #: Small spread between branches.  The pass itself already walks branches
+    #: one at a time, so a wide jitter only delayed the tail of each cycle.
+    discovery_jitter: float = 0.10
     discovery_confirm_delay: float = 3.0
     discovery_confirm_network: bool = False
     discovery_daily_cap: int = 10
@@ -304,8 +309,8 @@ class Settings:
             all_dates_max=_env_int("ALL_DATES_MAX", 21),
             all_dates_refresh=_env_int("ALL_DATES_REFRESH", 1200),
             discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
-            discovery_interval=_env_int("DISCOVERY_INTERVAL", 5 * 60),
-            discovery_jitter=_env_float("DISCOVERY_JITTER", 0.20),
+            discovery_interval=_env_int("DISCOVERY_INTERVAL", 3 * 60),
+            discovery_jitter=_env_float("DISCOVERY_JITTER", 0.10),
             discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 3.0),
             discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),
             discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 10),

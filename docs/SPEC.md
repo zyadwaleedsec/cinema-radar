@@ -130,10 +130,10 @@ watch.
 
 Detection:
 
-- A separate low-frequency job: one request per branch every
-  `DISCOVERY_INTERVAL` (480 s, ±20% jitter), always through the shared rate
-  limiter, cache and circuit breaker. It reuses cached branch/day data when
-  possible.
+- A separate low-frequency job: one overview request per branch every
+  `DISCOVERY_INTERVAL` (180 s, ±10% jitter), plus a rotating pair of future
+  day pages, always through the shared rate limiter, cache and circuit
+  breaker. It reuses cached branch/day data when possible.
 - Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs and
   `(movie_id, date, showtime, hall_type)` triples.
 - Events: `NEW_MOVIE`, `NEW_DATE_OPENED`, `NEW_SHOWTIMES`, `UPCOMING_MOVIE`.

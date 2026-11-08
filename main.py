@@ -287,7 +287,9 @@ async def run() -> None:
                 raise
             except Exception:
                 logger.exception("Discovery loop error")
-            await asyncio.sleep(30)
+            # Wake often enough to start branches the moment they are due; the
+            # loop itself is a cheap no-op while nothing is due.
+            await asyncio.sleep(10)
 
     async def stats_loop() -> None:
         last_day = None

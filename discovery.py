@@ -541,20 +541,33 @@ class DiscoveryJob:
         await self.db.set_known_state(state_key, json.dumps(state.to_payload()), now)
 
     async def _enrich(self, provider: Any, events: list[DiscoveryEvent]) -> list[DiscoveryEvent]:
+        """Load movie details for this batch before publishing it.
+
+        Details come from a separate movie page per title.  Fetching them
+        concurrently overlaps the network latency (the shared rate limiter
+        still paces the requests), so a digest with several new films is not
+        held back by one page at a time.  Each movie is loaded once, and the
+        original event order is preserved.
+        """
+
         if not events or not hasattr(provider, "get_movie_details"):
             return events
-        details: dict[str, Movie] = {}
-        enriched: list[DiscoveryEvent] = []
+        movies: dict[str, Movie] = {}
         for event in events:
             key = event.movie.slug or event.movie.id
-            if key not in details:
-                try:
-                    details[key] = await provider.get_movie_details(event.movie)
-                except Exception:
-                    logger.warning("Could not enrich movie details for %s", event.movie.name)
-                    details[key] = event.movie
-            enriched.append(replace(event, movie=details[key]))
-        return enriched
+            movies.setdefault(key, event.movie)
+
+        async def load(key: str) -> tuple[str, Movie]:
+            try:
+                return key, await provider.get_movie_details(movies[key])
+            except Exception:
+                logger.warning("Could not enrich movie details for %s", movies[key].name)
+                return key, movies[key]
+
+        details = dict(await asyncio.gather(*(load(key) for key in movies)))
+        return [
+            replace(event, movie=details[event.movie.slug or event.movie.id]) for event in events
+        ]
 
     def _future_scan_plan(
         self, overview: BranchOverview, previous: _State, now: float
@@ -782,9 +795,11 @@ class DiscoveryJob:
             return 0
 
         # Confirm with a second read.  By default this re-reads the provider
-        # cache (no extra upstream request); DISCOVERY_CONFIRM_NETWORK=true
-        # enables a real second request.
-        await self._sleep(self.settings.discovery_confirm_delay)
+        # cache (no extra upstream request), so there is nothing to wait for;
+        # only a real network confirmation needs the settling delay.
+        # DISCOVERY_CONFIRM_NETWORK=true enables that second request.
+        if self.settings.discovery_confirm_network:
+            await self._sleep(self.settings.discovery_confirm_delay)
         try:
             if self.settings.discovery_confirm_network:
                 confirmed_overview = await provider.get_branch_overview(

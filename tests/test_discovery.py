@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
 
@@ -200,6 +201,91 @@ async def test_flapping_new_showtime_is_not_committed(db, cache, test_settings, 
     assert await job.run_once(now=clock()) == 1
     assert broadcaster.events[0].kind == "NEW_SHOWTIMES"
     assert broadcaster.events[0].times == ("12:00",)
+
+
+@pytest.mark.asyncio
+async def test_cached_confirmation_does_not_delay_the_alert(db, cache, test_settings, clock):
+    """The default confirmation reads the cache; waiting would only add lag."""
+
+    settings = replace(
+        test_settings,
+        discovery_confirm_delay=30.0,
+        discovery_confirm_network=False,
+    )
+    a = Movie("HO1", "Movie A", "movie-a")
+    b = Movie("HO2", "Movie B", "movie-b")
+    provider = FakeProvider(make_overview([a]))
+    broadcaster = FakeBroadcaster()
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    job = DiscoveryJob(
+        settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=record_sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+    clock.advance(settings.discovery_interval + 1)
+    provider.current = make_overview([a, b])
+    provider.confirm = provider.current
+
+    assert await job.run_once(now=clock()) == 1
+    assert sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_enrichment_fetches_each_new_movie_once_concurrently(
+    db, cache, test_settings, clock
+):
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(FakeProvider(make_overview([]))),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    first = Movie("HO1", "Movie A", "movie-a")
+    second = Movie("HO2", "Movie B", "movie-b")
+    branch = Branch("almaza", "Almaza", "vox")
+
+    class SlowProvider:
+        def __init__(self) -> None:
+            self.started: list[str] = []
+            self.release = asyncio.Event()
+
+        async def get_movie_details(self, movie, force_refresh=False):
+            self.started.append(movie.id)
+            await self.release.wait()
+            return replace(movie, duration_minutes=100)
+
+    provider = SlowProvider()
+    events = [
+        DiscoveryEvent(kind="NEW_MOVIE", branch=branch, movie=first),
+        DiscoveryEvent(kind="NEW_MOVIE", branch=branch, movie=first),
+        DiscoveryEvent(kind="NEW_MOVIE", branch=branch, movie=second),
+    ]
+
+    task = asyncio.create_task(job._enrich(provider, events))
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+    # Both pages are in flight before either one is allowed to finish, and the
+    # duplicate update did not trigger a third fetch.
+    assert sorted(provider.started) == ["HO1", "HO2"]
+
+    provider.release.set()
+    enriched = await task
+
+    assert [event.movie.id for event in enriched] == ["HO1", "HO1", "HO2"]
+    assert all(event.movie.duration_minutes == 100 for event in enriched)
 
 
 class FakeUpcomingProvider(FakeProvider):

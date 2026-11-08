@@ -344,9 +344,9 @@ cannot be read.
 ### Future dates
 
 VOX returns one day per showtimes request. Discovery reads the default day
-page once per branch per interval, then rotates through a bounded number of
-future dates (`DISCOVERY_FUTURE_DATES`, default 2). The state remembers which
-dates were already recorded:
+page once per branch per interval (default three minutes), then rotates through
+a bounded number of future dates (`DISCOVERY_FUTURE_DATES`, default 2). The
+state remembers which dates were already recorded:
 
 - a newly listed date is scanned immediately and alerts on its first scan;
 - a date that was listed before this feature existed is scanned once as a
@@ -601,6 +601,13 @@ request. Coming Soon is refreshed at most once per `COMING_SOON_INTERVAL`
 produces several updates for the same branch they ship as a single digest with
 at most twelve lines; any remainder is summarised as "and N more updates"
 (`MAX_DIGEST_LINES`, chosen to stay well below the photo-caption limit).
+Discovery gives each branch a fresh overview plus a rotating pair of future
+days every three minutes (10% jitter), so a listing appears within a few
+minutes rather than waiting on a five-minute cycle. Confirmation re-reads the
+provider cache by default, so it adds neither an upstream request nor a wait;
+`DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
+settling delay. Movie details for a batch are fetched concurrently, one page
+per distinct film, so a digest is not held back by one detail page at a time.
 `MAX_DIGEST_CHARS` stops the list even earlier when titles or time lists are
 long, so the header and footer always fit a 1024-character photo caption. Each
 showtime line also caps at six visible times, and every line names the screen
@@ -708,7 +715,7 @@ from `.env`. Secrets are only read from the environment.
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `21` | Technical cap on days expanded per all-days watch |
 | `ALL_DATES_REFRESH` | `1200` | Seconds between branch date-list refreshes |
-| `DISCOVERY_INTERVAL` | `300` | Per-branch discovery interval |
+| `DISCOVERY_INTERVAL` | `180` | Per-branch discovery interval (3 minutes) |
 | `DISCOVERY_DAILY_CAP` | `10` | Max discovery messages per user/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
 | `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |

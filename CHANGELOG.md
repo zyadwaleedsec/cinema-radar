@@ -11,6 +11,25 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.6] - 2026-11-08
+
+### Changed
+
+- Discovery now gives each branch a fresh pass every three minutes instead of
+  five, with a smaller 10% jitter, so a new listing or showtime reaches
+  subscribers sooner.
+- The discovery loop wakes within ten seconds of a branch becoming due instead
+  of thirty.
+- Cache-only confirmation no longer waits three seconds before publishing: the
+  delay now applies only when `DISCOVERY_CONFIRM_NETWORK=true`.
+- Movie details for a batch are fetched concurrently, one page per distinct
+  film, so a digest is not delayed by one detail request at a time.
+
+### Tests
+
+- Added coverage for the immediate cache-only confirmation and for concurrent,
+  deduplicated detail enrichment.
+
 ## [3.7.5] - 2026-11-08
 
 ### Changed
