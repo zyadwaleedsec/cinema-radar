@@ -11,6 +11,22 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.5] - 2026-11-08
+
+### Changed
+
+- A discovery digest that covers more than one movie now uses the Cinema
+  Radar logo as its card artwork instead of the first film's poster.  One
+  poster on a several-film card made the alert look like it was only about
+  that film and distracted from the rest.
+- Several updates about the same movie still show that movie's poster, since
+  the artwork is accurate there.
+
+### Tests
+
+- Added coverage for the digest artwork choice and for uploading the bundled
+  logo from disk.
+
 ## [3.7.4] - 2026-11-08
 
 ### Changed

@@ -97,7 +97,7 @@ cinema-radar/
 | --- | --- |
 | `logo.svg` | source of truth — 2048×2048, all text outlined to paths, no external references |
 | `logo-512.png` | chat/social previews and lightweight embeds |
-| `logo-1024.png` | general raster use |
+| `logo-1024.png` | general raster use and multi-movie digest card artwork |
 | `logo.png` (2048) | high-DPI screens |
 | `logo-4096.png` | master export; README header |
 
@@ -605,7 +605,11 @@ at most twelve lines; any remainder is summarised as "and N more updates"
 long, so the header and footer always fit a 1024-character photo caption. Each
 showtime line also caps at six visible times, and every line names the screen
 format (`_event_formats`: the two most premium formats the day covers, with an
-ellipsis when more exist). The digest stores each movie's
+ellipsis when more exist). A digest that covers several movies uses the bot
+logo (`assets/logo-1024.png`, the only artwork shipped in the image) as its
+photo instead of the first film's poster, so no single title appears to own the
+alert; several updates about one movie keep that movie's poster. The digest
+stores each movie's
 branch, date, every showtime seen, artwork and booking URL as JSON in
 `discovery_actions.payload`; tapping "watch a movie" therefore creates the
 watch locally instead of fetching showtimes again.

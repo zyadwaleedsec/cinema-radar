@@ -30,7 +30,9 @@ logs/
 # Development-only files
 tests/
 docs/
-assets/
+# Only the logo ships inside the image: digests use it as their card artwork.
+assets/*
+!assets/logo-1024.png
 README.md
 CHANGELOG.md
 DEPLOY.md

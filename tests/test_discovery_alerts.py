@@ -7,6 +7,7 @@ import json
 import i18n
 import strings
 from broadcaster import (
+    DIGEST_LOGO_PATH,
     MAX_DIGEST_CHARS,
     MAX_DIGEST_LINES,
     Broadcaster,
@@ -173,6 +174,68 @@ async def test_broadcast_resolves_and_sends_the_tmdb_poster(db, test_settings):
     assert sender.sent[0]["photo_url"] == "https://image.tmdb.org/t/p/w500/Dune.jpg"
     assert "فوكس" in str(sender.sent[0]["text"])
     assert "Madinaty" in str(sender.sent[0]["text"])
+
+
+async def test_multi_movie_digest_uses_the_bot_logo(db, test_settings):
+    """One film's poster on a several-film digest misleads the reader."""
+
+    user = await db.get_or_create_user(952, watch_limit=test_settings.free_watch_limit)
+    await db.set_user_language(952, "ar")
+    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+
+    sender = _Sender()
+    posters = _Posters()
+    broadcaster = Broadcaster(test_settings, db, sender, posters=posters)
+    branch = Branch("madina", "Madinaty", "vox")
+    events = [
+        DiscoveryEvent(
+            kind="NEW_MOVIE",
+            branch=branch,
+            movie=Movie("m1", "Dune", "dune", "vox", poster_url="https://assets/1.jpg"),
+            date="2026-12-16",
+        ),
+        DiscoveryEvent(
+            kind="NEW_MOVIE",
+            branch=branch,
+            movie=Movie("m2", "Arrival", "arrival", "vox", poster_url="https://assets/2.jpg"),
+            date="2026-12-16",
+        ),
+    ]
+
+    sent = await broadcaster.process(events)
+
+    assert sent == 1
+    assert sender.sent[0]["photo_url"] == DIGEST_LOGO_PATH
+    assert DIGEST_LOGO_PATH.is_file()
+    assert posters.calls == []
+
+
+async def test_many_updates_about_one_movie_keep_its_poster(db, test_settings):
+    user = await db.get_or_create_user(953, watch_limit=test_settings.free_watch_limit)
+    await db.set_user_language(953, "ar")
+    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+
+    sender = _Sender()
+    posters = _Posters()
+    broadcaster = Broadcaster(test_settings, db, sender, posters=posters)
+    branch = Branch("madina", "Madinaty", "vox")
+    movie = Movie("m1", "Dune", "dune", "vox", poster_url="https://assets/1.jpg")
+    events = [
+        DiscoveryEvent(kind="NEW_DATE_OPENED", branch=branch, movie=movie, date="2026-12-16"),
+        DiscoveryEvent(
+            kind="NEW_SHOWTIMES",
+            branch=branch,
+            movie=movie,
+            date="2026-12-16",
+            times=("21:30",),
+        ),
+    ]
+
+    sent = await broadcaster.process(events)
+
+    assert sent == 1
+    assert sender.sent[0]["photo_url"] == "https://assets/1.jpg"
+    assert posters.calls == []
 
 
 def _urls(keyboard) -> list[str]:

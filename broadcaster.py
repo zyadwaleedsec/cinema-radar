@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date as date_cls
+from pathlib import Path
 from typing import Any
 
 import i18n
@@ -40,6 +41,11 @@ MAX_DIGEST_CHARS = 800
 #: How many formats a single digest line may name.  Premium experiences come
 #: first so "IMAX · MAX" is shown instead of "Standard · MAX · IMAX".
 MAX_FORMATS = 2
+
+#: Multi-movie digests use the bot's own artwork.  A single film's poster on a
+#: card about several films reads as if the alert were only about that one, so
+#: the brand mark keeps the digest neutral and easy to scan.
+DIGEST_LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo-1024.png"
 
 #: Format display order.  Mirrors the premium-to-standard order a viewer cares
 #: about, not the alphabetical/canonical order of :data:`models.CANONICAL_FORMATS`.
@@ -207,8 +213,9 @@ class Broadcaster:
                     int(sub["telegram_id"]), branch_events, titles=titles
                 )
             # The overview strips cinema-scraped artwork, so every alert
-            # resolves official artwork from TMDB (cached for a month).
-            photo = await self._poster(branch_events[0].movie)
+            # resolves official artwork from TMDB (cached for a month).  A
+            # digest that covers several movies uses the bot logo instead.
+            photo = await self._digest_photo(branch_events)
             try:
                 await self.sender.send(int(sub["telegram_id"]), text, keyboard, photo_url=photo)
             except UserBlocked:
@@ -291,6 +298,21 @@ class Broadcaster:
         except Exception:
             logger.warning("Could not resolve a discovery poster")
             return None
+
+    async def _digest_photo(self, events: list[DiscoveryEvent]) -> Any | None:
+        """Pick the card artwork for one branch's batch.
+
+        A card about several movies must not lead with one film's poster: it
+        looks like that film is the alert and distracts from the rest.  The bot
+        logo keeps a digest visually neutral.  Several updates about the same
+        movie still show its poster, because the artwork is then accurate.
+        """
+
+        if len(events) > 1 and _movie_count(events) > 1:
+            if DIGEST_LOGO_PATH.is_file():
+                return DIGEST_LOGO_PATH
+            logger.warning("Digest logo missing at %s; using the first poster", DIGEST_LOGO_PATH)
+        return await self._poster(events[0].movie)
 
     async def _localized_titles(self, events: list[DiscoveryEvent], lang: object) -> dict[str, str]:
         """Arabic titles keyed by the provider's English title."""
@@ -376,6 +398,12 @@ class Broadcaster:
                 await self.sender.send(channel, text, photo_url=photo)
             except Exception:
                 logger.exception("Could not post to public channel")
+
+
+def _movie_count(events: Iterable[DiscoveryEvent]) -> int:
+    """How many distinct movies this batch covers (not how many updates)."""
+
+    return len({(event.movie.id or event.movie.name) for event in events if event.movie})
 
 
 def _event_halls(event: DiscoveryEvent) -> set[str]:

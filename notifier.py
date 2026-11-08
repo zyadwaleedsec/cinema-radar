@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+
+from aiogram.types import FSInputFile
 
 import i18n
 import strings
@@ -39,6 +42,16 @@ def _is_forbidden(exc: Exception) -> bool:
         }
         and "blocked" in str(exc).lower()
     )
+
+
+def _photo_source(photo: Any) -> Any:
+    """Upload a bundled image from disk; pass URLs and Telegram file ids through."""
+
+    if isinstance(photo, (str, os.PathLike)):
+        path = os.fspath(photo)
+        if os.path.isfile(path):
+            return FSInputFile(path)
+    return photo
 
 
 class TelegramSender:
@@ -93,16 +106,17 @@ class TelegramSender:
         reply_markup: Any | None = None,
         parse_mode: str | None = "HTML",
         disable_web_page_preview: bool = True,
-        photo_url: str | None = None,
+        photo_url: Any | None = None,
     ) -> Any:
         await self._bucket.acquire()
         await self._wait_chat(chat_id)
         send_photo = getattr(self.bot, "send_photo", None)
-        if photo_url and send_photo is not None:
+        source = _photo_source(photo_url)
+        if source is not None and send_photo is not None:
             try:
                 message = await send_photo(
                     chat_id=chat_id,
-                    photo=photo_url,
+                    photo=source,
                     caption=text,
                     reply_markup=reply_markup,
                     parse_mode=parse_mode,
