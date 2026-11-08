@@ -17,6 +17,7 @@ from config import Settings
 from db import Database
 from http_client import TokenBucket
 from keyboards import watch_alert_keyboard, watch_expired_keyboard
+from links import watch_cinema_url, watch_movie_url
 from metadata import display_language
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,28 @@ def _photo_source(photo: Any) -> Any:
         if os.path.isfile(path):
             return FSInputFile(path)
     return photo
+
+
+def _alert_link(
+    watch: dict[str, Any], fallback_url: str | None, multiple: bool
+) -> tuple[str | None, str | None]:
+    """Pick the card's link.
+
+    A card that covers several screenings must not deep-link to one of them:
+    the reader would land in a single showtime and never see the rest.  The
+    movie page lets them pick the session themselves.
+    """
+
+    if not multiple:
+        return fallback_url, None
+    lang = i18n.current_language()
+    movie_url = watch_movie_url(watch, lang)
+    if movie_url:
+        return movie_url, strings.BTN_MOVIE_PAGE
+    cinema_url = watch_cinema_url(watch, lang)
+    if cinema_url:
+        return cinema_url, strings.BTN_CINEMA_PAGE
+    return fallback_url, None
 
 
 class TelegramSender:
@@ -200,7 +223,7 @@ class Notifier:
             text, keyboard = self._watch_alert_payload(watch, event, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n{text}"
+                text = f"🎬 ({brand})\n\n{text}"
         try:
             await self.sender.send(
                 int(watch["telegram_id"]), text, keyboard, photo_url=watch.get("poster_url")
@@ -282,11 +305,18 @@ class Notifier:
         if imax:
             text += f"\n\n{imax}"
         text += f"\n\n<i>{strings.alert_footer()}</i>"
+        # One link per alert.  When several screenings are covered, a single
+        # showtime's booking link would hide the rest, so open the movie page
+        # and let the reader pick the session themselves.
+        booking_url, booking_label = _alert_link(
+            watch, showtime.booking_url, len(set(times)) > 1
+        )
         keyboard = watch_alert_keyboard(
             int(watch["id"]),
-            showtime.booking_url,
+            booking_url,
             watch.get("trailer_url"),
             self.manage_url(int(watch["id"])),
+            booking_label=booking_label,
         )
         return text, keyboard
 
@@ -296,12 +326,17 @@ class Notifier:
             text = self._watch_reminder_text(watch, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n{text}"
+                text = f"🎬 ({brand})\n\n{text}"
+            multiple = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
+            booking_url, booking_label = _alert_link(
+                watch, watch.get("booking_url"), multiple
+            )
             keyboard = watch_alert_keyboard(
                 int(watch["id"]),
-                watch.get("booking_url"),
+                booking_url,
                 watch.get("trailer_url"),
                 self.manage_url(int(watch["id"])),
+                booking_label=booking_label,
             )
         try:
             await self.sender.send(

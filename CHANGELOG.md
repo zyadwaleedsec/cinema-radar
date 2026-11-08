@@ -11,6 +11,30 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.11] - 2026-11-08
+
+### Changed
+
+- Film and showtime alerts are easier to read: the headline, the film, the
+  details (cinema, date, time and format, seats) and the closing line now sit
+  in separate blocks with a blank line between them, and every fact has its own
+  line instead of being stacked under the previous one. Applied to both
+  languages, including the watch reminder.
+
+### Fixed
+
+- When an alert covers several showtimes of the same film at one cinema, the
+  card no longer links to one specific session. Its button opens the film's
+  page so the reader can pick the showtime themselves; alerts about a single
+  session keep the exact booking link. Discovery cards follow the same rule,
+  and a multi-film digest still opens the cinema page.
+
+### Tests
+
+- Added regressions for the movie-page link on multi-showtime watch and
+  discovery alerts, the exact session link on single-showtime alerts, and the
+  blank-line layout of the new cards.
+
 ## [3.7.10] - 2026-11-08
 
 ### Fixed

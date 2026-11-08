@@ -1271,11 +1271,16 @@ def watch_reminder(
         ticket = f"🕐 {format_time(time)}{format_text}"
     lines = [
         f"⏰ <b>Here's the watch you asked about</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)} · {relative_date(date)}\n{ticket}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            ticket,
+        ),
     ]
     if scope != "movie_all_dates":
         lines.append(f"📊 Status now: {esc(state)}")
-    lines.append("Open the booking page and see what's available.")
+    lines.append("Open the page and see what's available.")
     return _blocks(*lines)
 
 
@@ -1327,13 +1332,15 @@ def watch_expired_row(movie: str, branch: str, date: str, showtime: str) -> str:
 def alert_booking_opened(
     movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
 ) -> str:
-    seat_text = f"\n🪑 {_seats(seats)} available" if seats else ""
     return _blocks(
         f"🎟️ <b>Booking opened</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{esc(branch)}\n"
-        f"{relative_date(date)} · {format_time(time)}\n"
-        f"{esc(hall)}{seat_text}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🕐 {format_time(time)} · {esc(hall)}",
+            f"🪑 {_seats(seats)} available" if seats else "",
+        ),
         "Book before it fills up.",
     )
 
@@ -1344,10 +1351,12 @@ def alert_seats_available(
     seat_text = f"<b>{_seats(seats)}</b> available now" if seats else "Seats are available now"
     return _blocks(
         f"🪑 <b>Seats are back</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{esc(branch)}\n"
-        f"{relative_date(date)} · {format_time(time)}\n"
-        f"{esc(hall)}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🕐 {format_time(time)} · {esc(hall)}",
+        ),
         f"{seat_text} — grab them before they go.",
     )
 
@@ -1361,10 +1370,15 @@ def alert_movie_booking_opened(
 ) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
-    seat_text = f"\n🪑 {_seats(seats)} available" if seats else ""
     return _blocks(
         f"🎟️ <b>Booking opened for this movie</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{joined}{more}{seat_text}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats(seats)} available" if seats else "",
+        ),
         "Book before it fills up.",
     )
 
@@ -1378,10 +1392,15 @@ def alert_movie_seats_available(
 ) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
-    seat_text = f"\n🪑 {_seats(seats)} now available" if seats else ""
     return _blocks(
         f"🪑 <b>Seats are back for this movie</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{joined}{more}{seat_text}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats(seats)} now available" if seats else "",
+        ),
         "Go grab them.",
     )
 
@@ -1395,11 +1414,16 @@ def alert_new_date(
 ) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
-    hall_text = f"\n🎭 {esc(hall)}" if hall else ""
     return _blocks(
         f"📅 <b>A new date just opened</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}{hall_text}\n{joined}{more}",
-        "Open the booking page and see what's available.",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🎭 {esc(hall)}" if hall else "",
+            f"🕘 {joined}{more}" if joined else "",
+        ),
+        "Open the page and see what's available.",
     )
 
 
@@ -1408,8 +1432,13 @@ def alert_new_showtimes(movie: str, branch: str, date: str, times: list[str]) ->
     more = " and more" if len(times) > 8 else ""
     return _blocks(
         f"🕐 <b>New showtimes appeared</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{joined}{more}",
-        "Open the booking page and see what's available.",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 {esc(branch)}",
+            f"📅 {relative_date(date)}",
+            f"🕘 {joined}{more}" if joined else "",
+        ),
+        "Open the page and see what's available.",
     )
 
 
@@ -1756,6 +1785,12 @@ def _blocks(*blocks: str) -> str:
     """Join non-empty blocks with a blank line so every fact can breathe."""
 
     return "\n\n".join(block for block in blocks if block)
+
+
+def _stack(*lines: str) -> str:
+    """Join related lines inside one block, one fact per line."""
+
+    return "\n".join(line for line in lines if line)
 
 
 def _cinema_line(branch: str, provider: str | None = None) -> str:

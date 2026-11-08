@@ -511,10 +511,13 @@ def watch_alert_keyboard(
     booking_url: str | None,
     trailer_url: str | None = None,
     manage_url: str | None = None,
+    booking_label: str | None = None,
 ) -> Any:
     rows = []
     if booking_url:
-        rows.append([_btn(strings.BTN_OPEN_BOOKING, url=booking_url, style="success")])
+        rows.append(
+            [_btn(booking_label or strings.BTN_OPEN_BOOKING, url=booking_url, style="success")]
+        )
     if manage_url:
         rows.append([_btn(strings.BTN_MANAGE_WATCH, url=manage_url)])
     if trailer_url:
@@ -718,10 +721,13 @@ def discovery_keyboard(
     booking_url: str | None,
     page_url: str | None = None,
     page_label: str | None = None,
+    booking_label: str | None = None,
 ) -> Any:
     rows = []
     if booking_url:
-        rows.append([_btn(strings.BTN_OPEN_BOOKING, url=booking_url, style="success")])
+        rows.append(
+            [_btn(booking_label or strings.BTN_OPEN_BOOKING, url=booking_url, style="success")]
+        )
     if page_url:
         rows.append([_btn(page_label or strings.BTN_MOVIE_PAGE, url=page_url)])
     rows.append([_btn(strings.BTN_WATCH_MOVIE, f"dw:{token}")])

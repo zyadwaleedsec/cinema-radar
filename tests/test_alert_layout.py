@@ -1,0 +1,120 @@
+"""Alert layout and links: one fact per line, one link per card."""
+
+from __future__ import annotations
+
+import i18n
+import strings
+from models import AVAILABLE, Showtime, WatchEvent
+from notifier import Notifier
+
+
+def _showtime(time: str, booking_url: str | None = "https://example/booking/1") -> Showtime:
+    return Showtime(
+        provider="vox",
+        branch_id="madina",
+        date="2026-12-16",
+        movie_id="dune",
+        movie_name="Dune",
+        time=time,
+        hall_type="MAX",
+        status=AVAILABLE,
+        booking_url=booking_url,
+    )
+
+
+def _watch() -> dict:
+    return {
+        "id": 7,
+        "telegram_id": 12345,
+        "provider": "vox",
+        "branch_id": "madina",
+        "branch_name": "Madinaty",
+        "movie_id": "dune",
+        "movie_name": "Dune",
+        "scope": "movie",
+        "poster_url": None,
+        "trailer_url": None,
+        "duration_minutes": 155,
+        "rating": "+12",
+        "language": "English",
+        "imax_status": None,
+    }
+
+
+def _urls_by_label(keyboard) -> dict[str, str]:
+    return {
+        button.text: button.url
+        for row in keyboard.inline_keyboard
+        for button in row
+        if getattr(button, "url", None)
+    }
+
+
+def test_multi_showtime_watch_alert_opens_the_movie_page(test_settings):
+    # One specific session's link would hide the other sessions the alert
+    # covers, so the card opens the movie page and the reader picks.
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="NEW_SHOWTIMES",
+        showtime=_showtime("18:00"),
+        times=("18:00", "21:30"),
+    )
+
+    _, keyboard = notifier._watch_alert_payload(_watch(), event)
+    urls = _urls_by_label(keyboard)
+
+    assert urls[strings.BTN_MOVIE_PAGE] == "https://egy.voxcinemas.com/movies/dune"
+    assert "https://example/booking/1" not in urls.values()
+
+
+def test_single_showtime_watch_alert_keeps_the_exact_session_link(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(kind="BOOKING_OPENED", showtime=_showtime("18:00"))
+
+    _, keyboard = notifier._watch_alert_payload(_watch(), event)
+    urls = _urls_by_label(keyboard)
+
+    assert urls[strings.BTN_OPEN_BOOKING] == "https://example/booking/1"
+
+
+def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(kind="BOOKING_OPENED", showtime=_showtime("18:00"))
+
+    text, _ = notifier._watch_alert_payload(_watch(), event)
+    lines = text.splitlines()
+
+    assert "" in lines
+    # The movie title is followed by a blank line, then the details block.
+    title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
+    assert lines[title_row - 1] == ""
+    assert lines[title_row + 1] == ""
+    assert "Madinaty" in lines[title_row + 2]
+    assert any("📅" in line and "🕐" not in line for line in lines)
+    assert any("🕐" in line and "MAX" in line for line in lines)
+    i18n.set_language("ar")
+
+
+def test_showtime_alerts_leave_a_blank_line_between_sections():
+    i18n.set_language("ar")
+    text = strings.alert_new_showtimes("Dune", "Madinaty", "2026-12-16", ["18:00", "21:30"])
+    lines = text.splitlines()
+
+    assert "" in lines
+    title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
+    assert lines[title_row - 1] == ""
+    assert lines[title_row + 1] == ""
+    assert "Madinaty" in lines[title_row + 2]
+    assert any("📅" in line for line in lines)
+    assert any("🕘" in line and "9:30 م" in line for line in lines)
+
+    i18n.set_language("en")
+    english = strings.alert_new_showtimes("Dune", "Madinaty", "2026-12-16", ["18:00", "21:30"])
+    english_lines = english.splitlines()
+    assert "" in english_lines
+    assert any("🏢 Madinaty" in line for line in english_lines)
+    assert any("🕘" in line for line in english_lines)
+    i18n.set_language("ar")

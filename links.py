@@ -7,6 +7,7 @@ cinema's own public page in the user's browser.
 
 from __future__ import annotations
 
+from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from models import Branch, Movie
@@ -68,3 +69,39 @@ def cinema_page_url(branch: Branch, lang: str = "en") -> str | None:
     if not template:
         return None
     return template.format(lang=_site_language(lang))
+
+
+def watch_movie_url(watch: dict[str, Any], lang: str = "en") -> str | None:
+    """Public movie page for a stored watch row.
+
+    The watch stores the provider's movie id, which doubles as the page slug
+    for every provider we support.  Opening the movie page lets the reader pick
+    a showtime themselves when an alert covers several of them.
+    """
+
+    provider = str(watch.get("provider") or "").strip()
+    slug = str(watch.get("movie_id") or "").strip()
+    if not provider or not slug:
+        return None
+    movie = Movie(
+        id=slug,
+        name=str(watch.get("movie_name") or ""),
+        slug=slug,
+        provider=provider,
+    )
+    return movie_page_url(movie, lang)
+
+
+def watch_cinema_url(watch: dict[str, Any], lang: str = "en") -> str | None:
+    """The watch's branch page, used when no movie page pattern exists."""
+
+    provider = str(watch.get("provider") or "").strip()
+    branch_id = str(watch.get("branch_id") or "").strip()
+    if not provider or not branch_id:
+        return None
+    branch = Branch(
+        id=branch_id,
+        name=str(watch.get("branch_name") or ""),
+        provider=provider,
+    )
+    return cinema_page_url(branch, lang)

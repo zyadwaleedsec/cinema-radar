@@ -158,7 +158,9 @@ Copy uses one editorial shape everywhere:
 - **Blocks** — facts on their own lines, separated by blank lines. Emoji are
   reserved for titles, buttons and list items, not for every fact row. Use the
   private `_blocks(...)` helper instead of manual
-  `"\n\n".join(...)`; it drops empty blocks.
+  `"\n\n".join(...)`; it drops empty blocks. Inside one block, use
+  `_stack(...)` for closely related rows (cinema, date, time/format, seats) so
+  the group reads as one unit without losing its line breaks.
 - **Close** — one short, human line, with no emoji except the `👇` hint on
   chooser screens. Confirmation screens can stop at their `✅` title.
 - **Arabic** — warm Egyptian dialect, short lines, no heavy MSA phrasing.
@@ -644,10 +646,14 @@ format no longer suppresses the alert. All subscriber watches are loaded in one
 bulk query per cycle.
 Every alert also carries a public link button: a single-movie alert points at
 that movie's page on the cinema site, while a digest points at the branch page
-(Premiere falls back to its now-showing listing). Renaissance URLs are
-rewritten to the reader's language, and the link is assembled from the slug/id
-we already hold and is never fetched by the bot. The stop button switches all
-movie alerts off, states the scope plainly and offers a one-tap undo.
+(Premiere falls back to its now-showing listing). When an alert covers several
+screenings of the same film at one cinema, the main button opens the movie page
+instead of deep-linking to one session and hiding the rest; the exact booking
+link is kept for single-session alerts. The same rule applies to watch alerts,
+watch reminders and discovery cards. Renaissance URLs are rewritten to the
+reader's language, and the link is assembled from the slug/id we already hold
+and is never fetched by the bot. The stop button switches all movie alerts off,
+states the scope plainly and offers a one-tap undo.
 
 The cross-cinema window watch ("All cinemas") stores one `scope="movie"` row
 per branch that has the movie, all sharing a `group_id` so the watch limit

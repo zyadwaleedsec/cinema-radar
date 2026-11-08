@@ -371,17 +371,40 @@ class Broadcaster:
         # A single event links straight to the movie; a digest covers several
         # movies at the same branch, so it links to the cinema page instead.
         lang = i18n.current_language()
-        page_url = movie_page_url(first.movie, lang) if len(events) == 1 else None
-        page_label = strings.BTN_MOVIE_PAGE
-        if page_url is None:
-            page_url = cinema_page_url(first.branch, lang)
-            page_label = strings.BTN_CINEMA_PAGE
+        movie_url = movie_page_url(first.movie, lang) if len(events) == 1 else None
+        cinema_url = cinema_page_url(first.branch, lang)
+        booking_url: str | None = None
+        booking_label: str | None = None
+        page_url: str | None = None
+        page_label: str | None = None
+        if len(events) == 1:
+            sessions = first.sessions or (
+                (first.showtime,) if first.showtime is not None else ()
+            )
+            if len(sessions) > 1:
+                # The card covers several screenings, so a link to one of them
+                # would hide the rest.  Open the movie page and let the reader
+                # pick the session themselves.
+                if movie_url:
+                    booking_url, booking_label = movie_url, strings.BTN_MOVIE_PAGE
+                elif cinema_url:
+                    booking_url, booking_label = cinema_url, strings.BTN_CINEMA_PAGE
+            else:
+                booking_url = first.booking_url or (
+                    first.showtime.booking_url if first.showtime else None
+                )
+            if movie_url and movie_url != booking_url:
+                page_url, page_label = movie_url, strings.BTN_MOVIE_PAGE
+            elif cinema_url and cinema_url != booking_url:
+                page_url, page_label = cinema_url, strings.BTN_CINEMA_PAGE
+        elif cinema_url:
+            page_url, page_label = cinema_url, strings.BTN_CINEMA_PAGE
         keyboard = discovery_keyboard(
             token=token,
-            booking_url=first.booking_url
-            or (first.showtime.booking_url if first.showtime else None),
+            booking_url=booking_url,
             page_url=page_url,
             page_label=page_label,
+            booking_label=booking_label,
         )
         return text, keyboard
 
