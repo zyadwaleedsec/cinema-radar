@@ -320,6 +320,31 @@ def test_dashboard_shows_active_count_and_next_watch():
     assert "3" in text
     assert "Dune" in text
     assert "الماظة" in text
+    assert "في مراقباتك" in text
+
+
+def test_dashboard_next_explains_the_watch_instead_of_saying_nearest_show():
+    ar = strings.catalog("ar")
+    en = strings.catalog("en")
+
+    all_dates = ar.dashboard_next("Dune", "الماظة", "*", "", "movie_all_dates")
+    # The sentence already says "all available days", so the date must not be
+    # repeated a second time on the same card.
+    assert all_dates.count("كل الأيام المتاحة") == 1
+    assert "أقرب حفلة" not in all_dates
+    assert "Dune" in all_dates and "الماظة" in all_dates
+
+    one_day = ar.dashboard_next("Dune", "الماظة", "2026-11-04", "", "movie")
+    assert "كل حفلات الفيلم" in one_day
+    assert "4/11" in one_day
+
+    show = ar.dashboard_next("Dune", "الماظة", "2026-11-04", "19:30", "showtime")
+    assert "أقرب حفلة في مراقباتك" in show
+    assert "7:30" in show
+
+    english = en.dashboard_next("Dune", "الماظة", "*", "", "movie_all_dates")
+    assert "all available days" in english
+    assert english.count("all available days") == 1
 
 
 def test_arabic_counts_use_dual_and_plural_forms():

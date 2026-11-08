@@ -370,16 +370,28 @@ def language_saved(name: str = "") -> str:
 
 
 def dashboard_next(movie: str, branch: str, date: str, showtime: str, scope: str | None) -> str:
+    """The dashboard's one-line summary of the user's closest watch.
+
+    Each scope gets its own sentence so the line says what is actually being
+    watched, instead of a vague "nearest showtime" that repeats the date when
+    the watch already covers every day.
+    """
+
     when = relative_date(date)
-    if (scope or "showtime") == "movie_all_dates":
-        detail = "كل الأيام"
-    elif (scope or "showtime") == "movie":
-        detail = "كل الحفلات"
+    kind = scope or "showtime"
+    if kind == "movie_all_dates":
+        title = "🔔 بتتابع الفيلم ده في كل الأيام المتاحة"
+        where = esc(branch)
+    elif kind == "movie":
+        title = "🔔 بتتابع كل حفلات الفيلم ده في اليوم ده"
+        where = f"{esc(branch)} · {when}"
     elif showtime and showtime != "*":
-        detail = format_time(showtime)
+        title = "🔔 دي أقرب حفلة في مراقباتك"
+        where = f"{esc(branch)} · {when} · {format_time(showtime)}"
     else:
-        detail = "كل الحفلات"
-    return f"⏭️ <b>أقرب حفلة</b>\n<b>{esc(movie)}</b> — {esc(branch)} · {when} · {esc(detail)}"
+        title = "🔔 دي أقرب حفلة في مراقباتك"
+        where = f"{esc(branch)} · {when}"
+    return f"{title}\n🎬 <b>{esc(movie)}</b>\n📍 {where}"
 
 
 def step_header(step: int, total: int, path: str) -> str:

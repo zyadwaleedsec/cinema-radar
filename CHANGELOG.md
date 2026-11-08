@@ -11,6 +11,22 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.7] - 2026-11-08
+
+### Changed
+
+- The homepage summary no longer starts with a vague "nearest showtime"
+  label.  It now states what the watch actually covers (nearest single show,
+  every show that day, or all available days), followed by the movie and
+  cinema on their own lines.
+- A watch that already covers every date no longer repeats "all available
+  days" twice on the same card.
+
+### Tests
+
+- Added coverage for all three dashboard scopes and for the removed duplicate
+  wording.
+
 ## [3.7.6] - 2026-11-08
 
 ### Changed
