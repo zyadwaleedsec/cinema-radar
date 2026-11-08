@@ -1770,12 +1770,14 @@ def discovery_new_date(
     branch: str,
     date: str,
     provider: str | None = None,
+    hall: str | None = None,
 ) -> str:
     return _blocks(
         "📅 <b>A new date just opened</b>",
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}",
+        f"🎭 {esc(hall)}" if hall else "",
         "🗓️ <i>The new dates are bookable now — pick your slot.</i>",
     )
 
@@ -1786,6 +1788,7 @@ def discovery_new_showtimes(
     date: str,
     times: list[str],
     provider: str | None = None,
+    hall: str | None = None,
 ) -> str:
     joined = " · ".join(format_time(t) for t in times[:6])
     more = " and more" if len(times) > 6 else ""
@@ -1794,6 +1797,7 @@ def discovery_new_showtimes(
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 {relative_date(date)}",
+        f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}{more}",
         "🍿 <i>Pick your show and go — before the good seats go.</i>",
     )
@@ -1826,8 +1830,8 @@ def discovery_digest(
     body = "\n".join(f"• {line}" for line in lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     return _blocks(
-        f"🍿 <b>{_count(count, 'new update', 'new updates')} at "
-        f"{cinema_name(provider)} · {esc(branch)}</b>",
+        f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>",
+        _cinema_line(branch, provider),
         DIVIDER,
         body,
         more,
@@ -2062,24 +2066,42 @@ def admin_discovery_branch_failed(branch: object, error: object) -> str:
 
 
 # ------------------------------------------------------------------ discovery
-def discovery_line_upcoming(name: object) -> str:
-    return f"🏁 Just released: {esc(name)}"
+def _hall_chip(hall: str | None) -> str:
+    """A compact "🎭 IMAX" fragment for the end of an update line."""
+
+    return f"🎭 {esc(hall)}" if hall else ""
 
 
-def discovery_line_new_movie(name: object) -> str:
-    return f"🆕 New movie: {esc(name)}"
+def _event_line_text(icon: str, name: object, *details: str) -> str:
+    """One scannable update: the movie first, then its facts."""
+
+    meta = " · ".join(part for part in details if part)
+    head = f"{icon} <b>{esc(name)}</b>"
+    return f"{head} — {meta}" if meta else head
 
 
-def discovery_line_new_date(name: object, date_text: str) -> str:
-    return f"📅 New date open: {esc(name)} — {format_date(date_text)}"
+def discovery_line_upcoming(name: object, hall: str | None = None) -> str:
+    return _event_line_text("🏁", name, "just released", _hall_chip(hall))
 
 
-def discovery_line_new_showtimes(name: object, times: tuple[str, ...]) -> str:
+def discovery_line_new_movie(name: object, hall: str | None = None) -> str:
+    return _event_line_text("🆕", name, "new movie", _hall_chip(hall))
+
+
+def discovery_line_new_date(
+    name: object, date_text: str, hall: str | None = None
+) -> str:
+    return _event_line_text("📅", name, "new day", relative_date(date_text), _hall_chip(hall))
+
+
+def discovery_line_new_showtimes(
+    name: object, times: tuple[str, ...], hall: str | None = None
+) -> str:
     shown = times[:6]
     formatted = ", ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += ", and more"
-    return f"🕐 New showtimes: {esc(name)} — {formatted}"
+    return _event_line_text("🕐", name, formatted, _hall_chip(hall))
 
 
 # ---------------------------------------------------------------------- errors

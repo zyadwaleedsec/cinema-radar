@@ -180,6 +180,50 @@ async def test_conversion_to_new_day_clears_expiry_and_snooze(db):
     assert row["required_seats"] == 2
 
 
+async def test_conversion_finds_a_format_filtered_watch_and_clears_the_filter(db):
+    watch_id = await _add_all_dates_watch(db, hall="IMAX")
+    row = await db.get_watch(watch_id)
+    assert row is not None
+    user_id = int(row["user_id"])
+
+    found = await db.find_watch_by_key(
+        user_id=user_id,
+        provider="vox",
+        branch_id="almaza",
+        date="*",
+        movie_id="HO1",
+        showtime="*",
+        hall_type=None,
+    )
+    assert found is not None and found["id"] == watch_id
+
+    assert await db.convert_to_new_day(watch_id, user_id, 2)
+
+    row = await db.get_watch(watch_id)
+    assert row is not None
+    assert row["alert_mode"] == "new_date"
+    assert row["hall_type"] == "*"
+
+
+async def test_conversion_lookup_prefers_the_unfiltered_watch(db):
+    star = await _add_all_dates_watch(db)
+    formatted = await _add_all_dates_watch(db, hall="MAX")
+    row = await db.get_watch(star)
+    assert row is not None
+
+    found = await db.find_watch_by_key(
+        user_id=int(row["user_id"]),
+        provider="vox",
+        branch_id="almaza",
+        date="*",
+        movie_id="HO1",
+        showtime="*",
+        hall_type=None,
+    )
+    assert found is not None and found["id"] == star
+    assert found["id"] != formatted
+
+
 async def test_new_day_watch_is_never_shortened_to_the_last_listed_date(
     db, cache, test_settings, clock
 ):

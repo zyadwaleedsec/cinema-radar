@@ -349,6 +349,17 @@ def confirm_keyboard() -> Any:
     )
 
 
+def confirm_new_day_keyboard() -> Any:
+    """The new-day flow has no showtime screen, so Back returns to movies."""
+
+    return _markup(
+        [
+            [_btn(strings.BTN_CONFIRM, "add:confirm", style="success")],
+            [_btn(strings.BTN_BACK, "ab:movie"), _btn(strings.BTN_HOME, "menu:home")],
+        ]
+    )
+
+
 def confirm_window_keyboard() -> Any:
     return _markup(
         [

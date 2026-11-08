@@ -26,6 +26,7 @@ from keyboards import (
     branch_keyboard,
     cinema_keyboard,
     confirm_keyboard,
+    confirm_new_day_keyboard,
     confirm_window_keyboard,
     date_keyboard,
     movie_info_keyboard,
@@ -719,7 +720,11 @@ async def new_day_start(
     first_date = min(dates)
     provider_name = getattr(provider, "name", None) or settings.provider
     branch_id = branch.get("id", "")
-    movies = [m.__dict__ for m in await provider.get_movies(branch_id, first_date)]
+    branch_movies = getattr(provider, "get_branch_movies", None)
+    movies = [m.__dict__ for m in await branch_movies(branch_id)] if callable(branch_movies) else []
+    if not movies:
+        # Older/fake providers only know the per-day list.
+        movies = [m.__dict__ for m in await provider.get_movies(branch_id, first_date)]
     if not movies:
         movies = await _cached(
             cache,
@@ -982,11 +987,12 @@ async def add_back(
             )
             await edit(callback, text, search_results_keyboard(view))
         else:
-            await edit(
-                callback,
-                strings.choose_movie(branch.get("name", ""), date),
-                movie_keyboard(movies),
+            text = (
+                strings.choose_movie_new_day(branch.get("name", ""))
+                if data.get("new_day")
+                else strings.choose_movie(branch.get("name", ""), date)
             )
+            await edit(callback, text, movie_keyboard(movies))
         return
     if target == "search":
         await state.set_state(AddWatch.search)
@@ -1272,7 +1278,7 @@ def _confirm_payload(
                 branch.get("name", ""),
                 movie.get("name", ""),
             ),
-            confirm_keyboard(),
+            confirm_new_day_keyboard(),
         )
     format_label = strings.format_label(selected_format) if selected_format else None
     if scope == "movie_all_dates":
@@ -1619,8 +1625,14 @@ async def _convert_existing_to_new_day(
     branch: dict[str, Any],
     movie: dict[str, Any],
     required_seats: int,
+    watch_limit: int | None = None,
 ) -> dict[str, Any] | None:
-    """Turn the matching every-date watch into a new-day watch, if it exists."""
+    """Turn the matching every-date watch into a new-day watch, if it exists.
+
+    The match ignores the stored format: an every-date watch created for IMAX
+    is still the same movie watch.  Reactivating an inactive row consumes an
+    active slot, so it must respect the limit just like a new watch would.
+    """
 
     existing = await db.find_watch_by_key(
         user_id=user_id,
@@ -1629,10 +1641,16 @@ async def _convert_existing_to_new_day(
         date="*",
         movie_id=movie.get("id", ""),
         showtime="*",
-        hall_type="*",
+        hall_type=None,
     )
     if existing is None:
         return None
+    if (
+        not bool(existing.get("active"))
+        and watch_limit is not None
+        and await db.count_active_watches(user_id) >= watch_limit
+    ):
+        raise WatchLimitReached
     converted = await db.convert_to_new_day(
         int(existing["id"]),
         user_id,
@@ -1640,6 +1658,25 @@ async def _convert_existing_to_new_day(
         reset_baseline=not bool(existing.get("active")),
     )
     return existing if converted else None
+
+
+async def _show_watch_limit(
+    callback: CallbackQuery,
+    state: FSMContext,
+    user: dict[str, Any],
+    settings: Settings,
+) -> None:
+    await edit(
+        callback,
+        strings.watch_limit_reached(
+            int(user["watch_limit"]),
+            settings.supporter_watch_limit,
+            settings.donation_min_amount,
+            bool(user.get("is_supporter")),
+        ),
+        support_keyboard() if not bool(user.get("is_supporter")) else back_home_keyboard(),
+    )
+    await state.clear()
 
 
 @router.callback_query(AddWatch.showtime, F.data == "add:confirm")
@@ -1674,9 +1711,19 @@ async def confirm_add(
     if new_day:
         # Conversion must run before add_watch: its limit check would otherwise
         # reject a user who already owns this every-date watch.
-        converted = await _convert_existing_to_new_day(
-            db, int(user["id"]), provider_name, branch, movie, required_seats
-        )
+        try:
+            converted = await _convert_existing_to_new_day(
+                db,
+                int(user["id"]),
+                provider_name,
+                branch,
+                movie,
+                required_seats,
+                watch_limit=int(user["watch_limit"]),
+            )
+        except WatchLimitReached:
+            await _show_watch_limit(callback, state, user, settings)
+            return
         if converted is not None:
             await state.clear()
             await edit(
@@ -1720,23 +1767,23 @@ async def confirm_add(
             required_seats=required_seats,
         )
     except WatchLimitReached:
-        await edit(
-            callback,
-            strings.watch_limit_reached(
-                int(user["watch_limit"]),
-                settings.supporter_watch_limit,
-                settings.donation_min_amount,
-                bool(user.get("is_supporter")),
-            ),
-            support_keyboard() if not bool(user.get("is_supporter")) else back_home_keyboard(),
-        )
-        await state.clear()
+        await _show_watch_limit(callback, state, user, settings)
         return
     except DuplicateWatch:
         if new_day:
-            converted = await _convert_existing_to_new_day(
-                db, int(user["id"]), provider_name, branch, movie, required_seats
-            )
+            try:
+                converted = await _convert_existing_to_new_day(
+                    db,
+                    int(user["id"]),
+                    provider_name,
+                    branch,
+                    movie,
+                    required_seats,
+                    watch_limit=int(user["watch_limit"]),
+                )
+            except WatchLimitReached:
+                await _show_watch_limit(callback, state, user, settings)
+                return
             if converted is not None:
                 await state.clear()
                 await edit(

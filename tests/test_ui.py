@@ -214,6 +214,8 @@ def test_add_flow_has_back_on_every_step():
     assert "ab:date" in _callbacks(movies)
     assert "ab:movie" in _callbacks(showtimes)
     assert "ab:showtime" in _callbacks(keyboards.confirm_keyboard())
+    assert "ab:movie" in _callbacks(keyboards.confirm_new_day_keyboard())
+    assert "ab:showtime" not in _callbacks(keyboards.confirm_new_day_keyboard())
     assert "menu:home" in _callbacks(dates)
 
 

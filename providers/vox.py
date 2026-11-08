@@ -241,6 +241,20 @@ class VoxProvider(CinemaProvider):
         )
         return movies
 
+    async def get_branch_movies(self, branch_id: str, force_refresh: bool = False) -> list[Movie]:
+        dates = await self.get_dates(branch_id, force_refresh=force_refresh)
+        if not dates:
+            return []
+        try:
+            html = await self._day_html(branch_id, dates[0], force_refresh)
+            movies = _without_scraped_posters(parse_branch_movies(html))
+        except Exception:
+            logger.exception("Could not read VOX movie list for %s", branch_id)
+            movies = []
+        if movies:
+            return movies
+        return await super().get_branch_movies(branch_id, force_refresh=force_refresh)
+
     async def get_coming_soon(self, force_refresh: bool = False) -> list[Movie]:
         key = coming_soon_key(self.name)
         ttl = self.settings.cache_coming_soon_ttl
@@ -639,6 +653,32 @@ def parse_movies(html: str | BeautifulSoup) -> list[Movie]:
         found.setdefault(
             movie_id,
             Movie(movie_id, name, slug, "vox", _poster(container)),
+        )
+    return list(found.values())
+
+
+def parse_branch_movies(html: str | BeautifulSoup) -> list[Movie]:
+    """Every movie offered at the branch, including pre-sale titles.
+
+    The showtimes page carries a filter list (``input[name=m]``) with a slug
+    for every movie at the branch.  That list includes pre-sale titles that
+    have no session on the selected day, which ``parse_movies`` cannot see
+    because it only reads the day's cards.
+    """
+
+    soup = html if isinstance(html, BeautifulSoup) else BeautifulSoup(html, "lxml")
+    found: dict[str, Movie] = {}
+    for movie in parse_movies(soup):
+        found.setdefault(movie.id, movie)
+    for node in soup.select('input[name="m"][value]'):
+        movie_id = _clean_text(str(node.get("value") or ""))
+        if not movie_id or movie_id.lower() in _NAV_SLUGS:
+            continue
+        label = node.find_next("span")
+        name = _clean_text(label.get_text(" ")) if label is not None else ""
+        found.setdefault(
+            movie_id,
+            Movie(movie_id, name or movie_id.replace("-", " ").title(), movie_id, "vox", None),
         )
     return list(found.values())
 

@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 import strings
 from models import AVAILABLE, SOLD_OUT, Movie
 from providers.vox import (
+    parse_branch_movies,
     parse_coming_soon,
     parse_dates,
     parse_movie_details,
@@ -117,6 +118,34 @@ def test_sold_out_button_is_not_labelled_as_not_open():
 def test_day_without_sessions_says_booking_has_not_opened():
     message = strings.no_movies()
     assert "لسه مفتحش" in message
+
+
+BRANCH_HTML = """
+<html><body>
+  <article class="movie-compare" data-slug="hadoota-arabic">
+    <h2>Hadoota</h2>
+    <img src="https://assets.voxcinemas.com/posters/hadoota.jpg">
+  </article>
+  <form class="movie-filter">
+    <ul>
+      <li><label><input type="checkbox" name="m" value="" /><span>All movies</span></label></li>
+      <li><label><input type="checkbox" name="m" value="hadoota-arabic" /><span>Hadoota</span></label></li>
+      <li><label><input type="checkbox" name="m" value="dune-part-three" /><span>Dune: Part Three</span></label></li>
+      <li><label><input type="checkbox" name="m" value="avengers-doomsday" /><span>Avengers: Doomsday</span></label></li>
+      <li><label><input type="checkbox" name="m" value="comingsoon" /><span>Coming soon</span></label></li>
+    </ul>
+  </form>
+</body></html>
+"""
+
+
+def test_branch_movies_include_pre_sale_titles_without_cards():
+    movies = parse_branch_movies(BRANCH_HTML)
+    by_id = {movie.id: movie for movie in movies}
+
+    assert set(by_id) == {"hadoota-arabic", "dune-part-three", "avengers-doomsday"}
+    assert by_id["hadoota-arabic"].poster_url.endswith("/posters/hadoota.jpg")
+    assert by_id["dune-part-three"].name == "Dune: Part Three"
 
 
 COMING_SOON_HTML = """

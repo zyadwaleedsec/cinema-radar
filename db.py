@@ -730,10 +730,26 @@ class Database:
         date: str,
         movie_id: str,
         showtime: str,
-        hall_type: str,
+        hall_type: str | None = "*",
     ) -> dict[str, Any] | None:
-        """Find the row that occupies a UNIQUE watch slot, active or not."""
+        """Find the row that occupies a UNIQUE watch slot, active or not.
 
+        ``hall_type=None`` ignores the format filter.  The every-date watch may
+        have been created with a format (IMAX, MAX, ...), and converting it to a
+        new-day watch must still find that row.
+        """
+
+        if hall_type is None:
+            return await self.fetchone(
+                """
+                SELECT * FROM watches
+                WHERE user_id = ? AND provider = ? AND branch_id = ? AND date = ?
+                  AND movie_id = ? AND showtime = ?
+                ORDER BY (hall_type = '*') DESC, active DESC, id DESC
+                LIMIT 1
+                """,
+                (user_id, provider, branch_id, date, movie_id, showtime),
+            )
         return await self.fetchone(
             """
             SELECT * FROM watches
@@ -754,9 +770,9 @@ class Database:
             """
             UPDATE watches
             SET scope = 'movie_all_dates', alert_mode = 'new_date',
-                expires_at = NULL, expiry_notified = 0, booking_url = NULL,
-                snoozed_until = NULL, required_seats = ?, active = 1,
-                deactivated_at = NULL
+                hall_type = '*', expires_at = NULL, expiry_notified = 0,
+                booking_url = NULL, snoozed_until = NULL, required_seats = ?,
+                active = 1, deactivated_at = NULL
             WHERE id = ? AND user_id = ?
             """,
             (required_seats, watch_id, user_id),

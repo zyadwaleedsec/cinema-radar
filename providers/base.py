@@ -130,6 +130,21 @@ class CinemaProvider(ABC):
         ttl: float | None = None,
     ) -> list[Showtime]: ...
 
+    async def get_branch_movies(self, branch_id: str, force_refresh: bool = False) -> list[Movie]:
+        """Every movie with at least one bookable date at this branch.
+
+        The per-day movie list only carries titles that have sessions on that
+        date, so pre-sale movies (which start weeks later) are invisible when
+        the first date is inspected.  The new-day picker needs the wider list;
+        providers with a cheaper source override this.
+        """
+
+        found: dict[str, Movie] = {}
+        for day in await self.get_dates(branch_id, force_refresh=force_refresh):
+            for movie in await self.get_movies(branch_id, day, force_refresh=force_refresh):
+                found.setdefault(movie.id or movie.slug, movie)
+        return list(found.values())
+
     async def get_day_showtimes(
         self, branch_id: str, date: str, force_refresh: bool = False
     ) -> list[Showtime]:

@@ -11,6 +11,40 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.4] - 2026-11-08
+
+### Changed
+
+- Discovery alerts now name the screen format (IMAX, MAX, 4DX, ...) next to
+  the date, both in a single update card and in every digest line.
+- Digest lines lead with the movie title in bold, then the update, the day and
+  the format, so a wrapped line still reads in the right order.
+- The digest header splits the update count and the cinema/branch onto two
+  lines instead of one crowded line.
+
+### Tests
+
+- Added coverage for the format label in digest lines and update cards.
+
+## [3.7.3] - 2026-11-07
+
+### Fixed
+
+- The new-day movie picker now lists every movie with a bookable date at the
+  branch, including pre-sale titles such as *Dune: Part Three* and *Avengers:
+  Doomsday* that only open weeks later.
+- Back from a new-day confirmation returns to the movie picker instead of a
+  showtime screen that no longer exists.
+- Converting an every-date watch to a new-day watch now finds it even when it
+  was created with a format filter, and clears that filter so new dates are not
+  missed.
+- Reactivating an inactive every-date watch counts against the watch limit and
+  shows the normal limit screen instead of exceeding it.
+
+### Tests
+
+- Added parser, conversion and limit-guard regressions for the new-day flow.
+
 ## [3.7.2] - 2026-11-07
 
 ### Changed

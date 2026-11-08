@@ -77,6 +77,9 @@ class FakeDB:
     async def find_watch_by_key(self, **fields) -> None:
         return None
 
+    async def count_active_watches(self, user_id: int) -> int:
+        return 0
+
 
 class DuplicateFakeDB(FakeDB):
     def __init__(self, active: int = 1) -> None:
@@ -109,6 +112,44 @@ class LimitFakeDB(FakeDB):
 
     async def find_watch_by_key(self, **fields) -> dict:
         return {"id": 55, "active": 1}
+
+    async def convert_to_new_day(
+        self, watch_id: int, user_id: int, required_seats: int, reset_baseline: bool = False
+    ) -> bool:
+        self.converted = (watch_id, user_id, required_seats, reset_baseline)
+        return True
+
+
+class InactiveAtLimitFakeDB(FakeDB):
+    """The matching every-date watch is inactive and the user is at the limit."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.converted: tuple | None = None
+
+    async def find_watch_by_key(self, **fields) -> dict:
+        assert fields["hall_type"] is None
+        return {"id": 55, "active": 0}
+
+    async def count_active_watches(self, user_id: int) -> int:
+        return 2
+
+    async def convert_to_new_day(self, *args, **kwargs) -> bool:
+        self.converted = args
+        return True
+
+
+class FormattedFakeDB(FakeDB):
+    """An every-date watch stored with a format filter instead of ``*``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found_fields: dict | None = None
+        self.converted: tuple | None = None
+
+    async def find_watch_by_key(self, **fields) -> dict:
+        self.found_fields = fields
+        return {"id": 55, "active": 1, "hall_type": "IMAX"}
 
     async def convert_to_new_day(
         self, watch_id: int, user_id: int, required_seats: int, reset_baseline: bool = False
@@ -231,6 +272,17 @@ class FakeMovieProvider(FakeProvider):
         raise AssertionError("showtimes must not be fetched in the new-day flow")
 
 
+class FakeBranchMovieProvider(FakeMovieProvider):
+    """The branch-wide list carries pre-sale titles missing from the first day."""
+
+    def __init__(self, name: str, day_movies: list, branch_movies: list) -> None:
+        super().__init__(name, day_movies)
+        self.branch_movies = branch_movies
+
+    async def get_branch_movies(self, branch_id, force_refresh: bool = False) -> list:
+        return list(self.branch_movies)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("lang", "header", "seats", "promise"),
@@ -342,6 +394,54 @@ async def test_new_day_button_starts_movie_picker(monkeypatch, test_settings):
     assert state.data["movies"][0]["name"] == "Dune"
     assert state.state is AddWatch.movie
     assert "Pick a movie" in captured["text"]
+    assert provider.showtime_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_new_day_picker_lists_pre_sale_movies(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    provider = FakeBranchMovieProvider(
+        "vox",
+        [SimpleNamespace(id="hadoota-arabic", name="Hadoota")],
+        [
+            SimpleNamespace(id="hadoota-arabic", name="Hadoota"),
+            SimpleNamespace(id="dune-part-three", name="Dune: Part Three"),
+            SimpleNamespace(id="avengers-doomsday", name="Avengers: Doomsday"),
+        ],
+    )
+    state = FakeState(
+        {
+            "provider_name": "vox",
+            "branch": {"id": "1", "name": "Almaza"},
+            "dates": ["2026-11-12", "2026-12-17", "2026-12-18"],
+        }
+    )
+
+    i18n.set_language("en")
+    try:
+        await new_day_start(
+            callback=FakeCallback("nd:start"),
+            state=state,
+            cache=None,
+            settings=test_settings,
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox"), provider]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    names = {movie["name"] for movie in state.data["movies"]}
+    assert names == {"Hadoota", "Dune: Part Three", "Avengers: Doomsday"}
     assert provider.showtime_calls == 0
 
 
@@ -510,6 +610,76 @@ async def test_new_day_conversion_runs_before_the_watch_limit(monkeypatch, test_
 
     assert db.converted == (55, 1, 2, False)
     assert state.cleared is True
+    assert "Converted to a new-day watch" in captured["text"]
+
+
+@pytest.mark.asyncio
+async def test_new_day_reactivation_respects_the_watch_limit(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    db = InactiveAtLimitFakeDB()
+    state = FakeState(_new_day_state())
+
+    i18n.set_language("en")
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=db,
+            settings=test_settings,
+            scheduler=FakeScheduler(),
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox")]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.converted is None
+    assert state.cleared is True
+    assert "free limit" in captured["text"]
+
+
+@pytest.mark.asyncio
+async def test_new_day_conversion_ignores_the_stored_format(monkeypatch, test_settings):
+    async def noop(*args, **kwargs) -> None:
+        return None
+
+    captured: dict[str, str] = {}
+
+    async def capture(callback, text, keyboard=None, photo_url=None) -> None:
+        captured["text"] = text
+
+    monkeypatch.setattr(watch_flow, "_ack", noop)
+    monkeypatch.setattr(watch_flow, "edit", capture)
+
+    db = FormattedFakeDB()
+    state = FakeState(_new_day_state())
+
+    i18n.set_language("en")
+    try:
+        await confirm_add(
+            callback=FakeCallback(),
+            state=state,
+            db=db,
+            settings=test_settings,
+            scheduler=FakeScheduler(),
+            provider=FakeProvider("vox"),
+            providers=FakeProviders([FakeProvider("vox")]),
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert db.found_fields is not None and db.found_fields["hall_type"] is None
+    assert db.converted == (55, 1, 2, False)
     assert "Converted to a new-day watch" in captured["text"]
 
 

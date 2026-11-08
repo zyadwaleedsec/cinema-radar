@@ -6,9 +6,16 @@ import json
 
 import i18n
 import strings
-from broadcaster import MAX_DIGEST_LINES, Broadcaster, _event_text
+from broadcaster import (
+    MAX_DIGEST_CHARS,
+    MAX_DIGEST_LINES,
+    Broadcaster,
+    _digest_page,
+    _event_line,
+    _event_text,
+)
 from links import cinema_page_url, movie_page_url
-from models import Branch, DiscoveryEvent, Movie
+from models import Branch, DiscoveryEvent, Movie, Showtime
 
 
 class _Posters:
@@ -408,3 +415,63 @@ def test_showtime_lines_cap_the_visible_times():
 
     assert "وغيرها" in line
     assert line.count("—") == 1
+
+
+def _showtime(movie: str, date: str, time: str, hall: str) -> Showtime:
+    return Showtime("vox", "b1", date, movie, movie, time, hall, "AVAILABLE")
+
+
+def test_digest_line_names_the_two_best_screen_formats():
+    i18n.set_language("ar")
+    event = DiscoveryEvent(
+        kind="NEW_DATE_OPENED",
+        branch=Branch("b1", "Almaza", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-12-17",
+        sessions=(
+            _showtime("Dune", "2026-12-17", "14:00", "Standard"),
+            _showtime("Dune", "2026-12-17", "18:00", "MAX"),
+            _showtime("Dune", "2026-12-17", "21:00", "IMAX"),
+        ),
+    )
+
+    line = _event_line(event)
+
+    assert line.startswith("📅")
+    assert "Dune" in line
+    assert "IMAX" in line and "MAX" in line
+    assert "Standard" not in line
+    assert "…" in line
+
+
+def test_single_new_date_card_shows_the_format_next_to_the_date():
+    i18n.set_language("en")
+    try:
+        text = strings.discovery_new_date(
+            "Dune", "Almaza", "2026-12-17", "vox", "IMAX"
+        )
+    finally:
+        i18n.set_language("ar")
+
+    assert "🎭 IMAX" in text
+    assert "Dune" in text
+
+
+def test_digest_stops_before_the_photo_caption_limit():
+    i18n.set_language("ar")
+    branch = Branch("madina", "Madinaty", "vox")
+    events = [
+        DiscoveryEvent(
+            kind="NEW_SHOWTIMES",
+            branch=branch,
+            movie=Movie(f"m{index}", f"Movie {index} With A Very Long Title", f"m{index}"),
+            date="2026-12-16",
+            times=("13:00", "15:00", "17:00", "19:00", "21:00", "23:00"),
+        )
+        for index in range(15)
+    ]
+
+    visible, lines = _digest_page(events, {})
+
+    assert 0 < len(visible) < MAX_DIGEST_LINES
+    assert sum(len(line) + 3 for line in lines) <= MAX_DIGEST_CHARS

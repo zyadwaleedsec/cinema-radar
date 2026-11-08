@@ -1794,12 +1794,14 @@ def discovery_new_date(
     branch: str,
     date: str,
     provider: str | None = None,
+    hall: str | None = None,
 ) -> str:
     return _blocks(
         _rtl("📅 <b>يوم جديد فتح للحجز</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}"),
+        _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl("🗓️ <i>المواعيد الجديدة بقت متاحة… شوف اللي يناسبك.</i>"),
     )
 
@@ -1810,6 +1812,7 @@ def discovery_new_showtimes(
     date: str,
     times: list[str],
     provider: str | None = None,
+    hall: str | None = None,
 ) -> str:
     joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
     more = " وغيرها" if len(times) > 6 else ""
@@ -1818,6 +1821,7 @@ def discovery_new_showtimes(
         _rtl(DIVIDER),
         _place(movie, branch, provider),
         _rtl(f"📅 {relative_date(date)}"),
+        _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}{more}"),
         _rtl("🍿 <i>اختار حفلتك ويلا بينا… قبل ما الكراسي تطير.</i>"),
     )
@@ -1854,7 +1858,8 @@ def discovery_digest(
     body = "\n".join(_rtl(f"• {line}") for line in lines)
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     return _blocks(
-        _rtl(f"🍿 <b>عندك {_updates(count)} في {cinema_name(provider)} · {_ltr(branch)}</b>"),
+        _rtl(f"🍿 <b>عندك {_updates(count)}</b>"),
+        _cinema_line(branch, provider),
         _rtl(DIVIDER),
         body,
         more,
@@ -2109,24 +2114,44 @@ def admin_discovery_branch_failed(branch: object, error: object) -> str:
 
 
 # ------------------------------------------------------------------ discovery
-def discovery_line_upcoming(name: object) -> str:
-    return f"🏁 نزل أخيراً: {esc(name)}"
+def _hall_chip(hall: str | None) -> str:
+    """A compact "🎭 IMAX" fragment for the end of an update line."""
+
+    return f"🎭 {esc(hall)}" if hall else ""
 
 
-def discovery_line_new_movie(name: object) -> str:
-    return f"🆕 فيلم جديد: {esc(name)}"
+def _event_line_text(icon: str, name: object, *details: str) -> str:
+    """One scannable update: the movie first, then its facts."""
+
+    meta = f" {_RLM}·{_RLM} ".join(part for part in details if part)
+    head = f"{icon} <b>{esc(name)}</b>"
+    return f"{head} — {meta}" if meta else head
 
 
-def discovery_line_new_date(name: object, date_text: str) -> str:
-    return f"📅 حجز يوم جديد: {esc(name)} — {format_date(date_text)}"
+def discovery_line_upcoming(name: object, hall: str | None = None) -> str:
+    return _event_line_text("🏁", name, "نزل أخيراً", _hall_chip(hall))
 
 
-def discovery_line_new_showtimes(name: object, times: tuple[str, ...]) -> str:
+def discovery_line_new_movie(name: object, hall: str | None = None) -> str:
+    return _event_line_text("🆕", name, "فيلم جديد", _hall_chip(hall))
+
+
+def discovery_line_new_date(
+    name: object, date_text: str, hall: str | None = None
+) -> str:
+    return _event_line_text(
+        "📅", name, "يوم جديد", relative_date(date_text), _hall_chip(hall)
+    )
+
+
+def discovery_line_new_showtimes(
+    name: object, times: tuple[str, ...], hall: str | None = None
+) -> str:
     shown = times[:6]
     formatted = "، ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += " وغيرها"
-    return f"🕐 حفلات جديدة: {esc(name)} — {formatted}"
+    return _event_line_text("🕐", name, formatted, _hall_chip(hall))
 
 
 # ---------------------------------------------------------------------- errors

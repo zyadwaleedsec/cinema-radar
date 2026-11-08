@@ -600,8 +600,12 @@ request. Coming Soon is refreshed at most once per `COMING_SOON_INTERVAL`
 (default one hour), and movie details are cached for a week. When one cycle
 produces several updates for the same branch they ship as a single digest with
 at most twelve lines; any remainder is summarised as "and N more updates"
-(`MAX_DIGEST_LINES`, chosen to stay well below the photo-caption limit). Each
-showtime line also caps at six visible times. The digest stores each movie's
+(`MAX_DIGEST_LINES`, chosen to stay well below the photo-caption limit).
+`MAX_DIGEST_CHARS` stops the list even earlier when titles or time lists are
+long, so the header and footer always fit a 1024-character photo caption. Each
+showtime line also caps at six visible times, and every line names the screen
+format (`_event_formats`: the two most premium formats the day covers, with an
+ellipsis when more exist). The digest stores each movie's
 branch, date, every showtime seen, artwork and booking URL as JSON in
 `discovery_actions.payload`; tapping "watch a movie" therefore creates the
 watch locally instead of fetching showtimes again.

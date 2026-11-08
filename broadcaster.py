@@ -32,6 +32,42 @@ logger = logging.getLogger(__name__)
 #: most of that budget on a phone.
 MAX_DIGEST_LINES = 12
 
+#: Photo captions are capped at 1024 characters by Telegram.  Stop adding
+#: lines at this budget so the header, divider and footer still fit and the
+#: digest arrives as one photo card instead of being rejected.
+MAX_DIGEST_CHARS = 800
+
+#: How many formats a single digest line may name.  Premium experiences come
+#: first so "IMAX · MAX" is shown instead of "Standard · MAX · IMAX".
+MAX_FORMATS = 2
+
+#: Format display order.  Mirrors the premium-to-standard order a viewer cares
+#: about, not the alphabetical/canonical order of :data:`models.CANONICAL_FORMATS`.
+_FORMAT_PRIORITY = (
+    "IMAX",
+    "SCREENX",
+    "DOLBY",
+    "MX4D",
+    "4DX",
+    "ONYX",
+    "MAX",
+    "PREMIUM",
+    "VIP",
+    "GOLD",
+    "THEATRE",
+    "LUXE",
+    "CINECOMFORT",
+    "DBOX",
+    "BALCONE",
+    "SPECIAL",
+    "PLUS",
+    "3D",
+    "2D",
+    "STANDARD",
+    "KIDS",
+)
+_FORMAT_ORDER = {name: index for index, name in enumerate(_FORMAT_PRIORITY)}
+
 #: Discovery event kind -> the watcher kind it would duplicate.
 _DEDUPE_KIND = {
     "NEW_MOVIE": BOOKING_OPENED,
@@ -287,12 +323,11 @@ class Broadcaster:
         first = events[0]
         branch_name = first.branch.name
         first_title = titles.get(first.movie.name) or first.movie.name
-        visible = events[:MAX_DIGEST_LINES]
+        visible, lines = _digest_page(events, titles)
         if len(events) == 1:
             text = _event_text(first, first_title)
         else:
             hidden = len(events) - len(visible)
-            lines = [_event_line(e, titles.get(e.movie.name)) for e in visible]
             text = strings.discovery_digest(
                 branch_name, len(events), lines, first.branch.provider, hidden
             )
@@ -348,6 +383,30 @@ def _event_halls(event: DiscoveryEvent) -> set[str]:
 
     sessions = event.sessions or ((event.showtime,) if event.showtime is not None else ())
     return {format_key(session.hall_type) for session in sessions if session.hall_type}
+
+
+def _event_formats(event: DiscoveryEvent) -> str | None:
+    """A short, localised format label for alerts and digest lines.
+
+    A day can open with several screens (Standard, MAX, IMAX...).  Naming the
+    two most interesting ones tells the reader what they are actually booking,
+    without turning every line into a format dump.
+    """
+
+    sessions = event.sessions or ((event.showtime,) if event.showtime is not None else ())
+    keys: list[str] = []
+    for session in sessions:
+        key = format_key(session.hall_type)
+        if key == "*" or key in keys:
+            continue
+        keys.append(key)
+    if not keys:
+        return None
+    keys.sort(key=lambda key: _FORMAT_ORDER.get(key, len(_FORMAT_ORDER)))
+    labels = [strings.format_label(key) for key in keys[:MAX_FORMATS]]
+    if len(keys) > MAX_FORMATS:
+        labels.append("…")
+    return " · ".join(labels)
 
 
 def _event_for_hall(event: DiscoveryEvent, hall: str) -> DiscoveryEvent:
@@ -452,18 +511,19 @@ def _watch_choices(events: list[DiscoveryEvent], titles: dict[str, str]) -> list
 def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str:
     provider = event.branch.provider
     movie_name = (title_override or event.movie.name or "").strip()
+    hall = _event_formats(event)
     if event.kind == "UPCOMING_MOVIE":
-        hall = event.showtime.hall_type if event.showtime else None
         text = strings.discovery_upcoming_released(
             movie_name, event.branch.name, event.date, hall, provider
         )
     elif event.kind == "NEW_MOVIE":
-        hall = event.showtime.hall_type if event.showtime else None
         text = strings.discovery_new_movie(
             movie_name, event.branch.name, event.date, hall, provider
         )
     elif event.kind == "NEW_DATE_OPENED":
-        text = strings.discovery_new_date(movie_name, event.branch.name, event.date or "", provider)
+        text = strings.discovery_new_date(
+            movie_name, event.branch.name, event.date or "", provider, hall
+        )
     else:
         text = strings.discovery_new_showtimes(
             movie_name,
@@ -471,6 +531,7 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
             event.date or "",
             list(event.times or ((event.showtime.time,) if event.showtime else ())),
             provider,
+            hall,
         )
     facts = strings.movie_facts(
         event.movie.duration_minutes, event.movie.rating, event.movie.language
@@ -482,10 +543,30 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
 
 def _event_line(event: DiscoveryEvent, title_override: str | None = None) -> str:
     name = title_override or event.movie.name
+    hall = _event_formats(event)
     if event.kind == "UPCOMING_MOVIE":
-        return strings.discovery_line_upcoming(name)
+        return strings.discovery_line_upcoming(name, hall)
     if event.kind == "NEW_MOVIE":
-        return strings.discovery_line_new_movie(name)
+        return strings.discovery_line_new_movie(name, hall)
     if event.kind == "NEW_DATE_OPENED":
-        return strings.discovery_line_new_date(name, event.date or "")
-    return strings.discovery_line_new_showtimes(name, event.times or ())
+        return strings.discovery_line_new_date(name, event.date or "", hall)
+    return strings.discovery_line_new_showtimes(name, event.times or (), hall)
+
+
+def _digest_page(
+    events: list[DiscoveryEvent], titles: dict[str, str]
+) -> tuple[list[DiscoveryEvent], list[str]]:
+    """Pick the updates that fit both the line and photo-caption budgets."""
+
+    visible: list[DiscoveryEvent] = []
+    lines: list[str] = []
+    used = 0
+    for event in events[:MAX_DIGEST_LINES]:
+        line = _event_line(event, titles.get(event.movie.name))
+        cost = len(line) + 3  # the bullet and its newline
+        if lines and used + cost > MAX_DIGEST_CHARS:
+            break
+        visible.append(event)
+        lines.append(line)
+        used += cost
+    return visible, lines
