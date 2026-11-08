@@ -372,17 +372,28 @@ def language_saved(name: str = "") -> str:
     return f"Done ✅ Your language is now <b>{esc(name or NAME)}</b>."
 
 
-def dashboard_next(movie: str, branch: str, date: str, showtime: str, scope: str | None) -> str:
+def dashboard_next(
+    movie: str,
+    branch: str,
+    date: str,
+    showtime: str,
+    scope: str | None,
+    mode: str | None = None,
+) -> str:
     """The dashboard's one-line summary of the user's closest watch.
 
     Each scope gets its own sentence so the line says what is actually being
     watched, instead of a vague "next show" that repeats the date when the
-    watch already covers every day.
+    watch already covers every day.  A new-date watch is worded around the one
+    thing it alerts on: a fresh day opening for booking.
     """
 
     when = relative_date(date)
     kind = scope or "showtime"
-    if kind == "movie_all_dates":
+    if kind == "movie_all_dates" and (mode or "all") == "new_date":
+        title = "🔔 We'll message you as soon as a new day opens for booking"
+        where = esc(branch)
+    elif kind == "movie_all_dates":
         title = "🔔 You're following this movie on all available days"
         where = esc(branch)
     elif kind == "movie":

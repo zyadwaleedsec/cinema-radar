@@ -347,6 +347,20 @@ def test_dashboard_next_explains_the_watch_instead_of_saying_nearest_show():
     assert english.count("all available days") == 1
 
 
+def test_dashboard_next_words_a_new_date_watch_around_booking_opening():
+    ar = strings.catalog("ar")
+    en = strings.catalog("en")
+
+    ar_watch = ar.dashboard_next("Dune", "الماظة", "*", "", "movie_all_dates", "new_date")
+    assert "أول ما يوم جديد يفتح للحجز هنبلغك" in ar_watch
+    assert "كل الأيام المتاحة" not in ar_watch
+    assert "Dune" in ar_watch and "الماظة" in ar_watch
+
+    en_watch = en.dashboard_next("Dune", "الماظة", "*", "", "movie_all_dates", "new_date")
+    assert "as soon as a new day opens for booking" in en_watch
+    assert "all available days" not in en_watch
+
+
 def test_arabic_counts_use_dual_and_plural_forms():
     ar = strings.catalog("ar")
     assert "مراقبتين" in ar.watches_page_title(2)

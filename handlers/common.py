@@ -40,6 +40,7 @@ async def dashboard_text(
             str(watch.get("date") or ""),
             str(watch.get("showtime") or ""),
             watch.get("scope"),
+            watch.get("alert_mode"),
         )
     return strings.dashboard(
         name=name,

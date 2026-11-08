@@ -11,6 +11,20 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.8] - 2026-11-08
+
+### Changed
+
+- The homepage summary now accounts for the watch's alert mode.  A movie
+  watched for new booking days says "we'll message you as soon as a new day
+  opens for booking" instead of implying it follows every available day.
+- The dashboard passes the watch's `alert_mode` to the summary renderer.
+
+### Tests
+
+- Added Arabic and English coverage for the new-date wording, including that
+  it no longer mentions "all available days".
+
 ## [3.7.7] - 2026-11-08
 
 ### Changed
