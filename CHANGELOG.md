@@ -11,6 +11,27 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.10] - 2026-11-08
+
+### Fixed
+
+- Discovery no longer sends a burst of near-identical cards for the same film
+  at the same cinema. Cinemas publish a new booking day in waves (a partial
+  schedule first, the full one later), and every wave used to produce another
+  "new showtimes" alert minutes after the previous one. A movie's schedule
+  updates at one branch are now announced at most once per
+  `DISCOVERY_MOVIE_COOLDOWN` (six hours by default); the suppressed waves are
+  still recorded, so they are not announced late, and a different film at that
+  cinema alerts normally.
+- Each branch state now stores the last announcement time per movie, persisted
+  with the existing `known_state` payload, and prunes it once the window ends.
+
+### Tests
+
+- Added a regression that schedule waves for one movie/cinema stay quiet, a
+  different movie still alerts, and the first genuinely new session after the
+  window alerts again.
+
 ## [3.7.9] - 2026-11-08
 
 ### Changed

@@ -64,6 +64,10 @@ class _State:
     pending: set[str] = field(default_factory=set)
     #: Rotation position for rescanning already-known future dates.
     cursor: int = 0
+    #: When each movie was last announced at this branch.  A cinema publishes
+    #: a day in several waves; the timestamp keeps "new showtimes" from turning
+    #: into a burst of near-identical cards for the same film and cinema.
+    announced: dict[str, float] = field(default_factory=dict)
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> _State:
@@ -82,6 +86,10 @@ class _State:
             scanned=scanned,
             pending={str(item) for item in payload.get("pending", [])},
             cursor=int(payload.get("cursor", 0) or 0),
+            announced={
+                str(movie_id): float(seen_at)
+                for movie_id, seen_at in (payload.get("announced") or {}).items()
+            },
         )
 
     def to_payload(self) -> dict[str, Any]:
@@ -94,6 +102,7 @@ class _State:
             "scanned": sorted(self.scanned),
             "pending": sorted(self.pending),
             "cursor": int(self.cursor),
+            "announced": {k: v for k, v in sorted(self.announced.items())},
         }
 
 
@@ -220,6 +229,7 @@ def diff_states(
     now: float,
     flap_window: float,
     upcoming_ids: set[str] | None = None,
+    movie_cooldown: float = 0.0,
 ) -> tuple[list[DiscoveryEvent], _State]:
     """Return events and the next state (with flap bookkeeping)."""
 
@@ -227,6 +237,19 @@ def diff_states(
     showtimes_by_movie: dict[str, list[Showtime]] = {}
     for showtime in overview.showtimes:
         showtimes_by_movie.setdefault(showtime.movie_id, []).append(showtime)
+
+    # Announcements already sent for this movie at this branch.  A cinema can
+    # publish one day's schedule in waves, so without this guard each wave
+    # produced another near-identical card for the same film and cinema.
+    recent = (
+        {
+            movie_id
+            for movie_id, announced_at in previous.announced.items()
+            if now - announced_at < movie_cooldown
+        }
+        if movie_cooldown > 0
+        else set()
+    )
 
     events: list[DiscoveryEvent] = []
     new_movies = current.movies - previous.movies
@@ -258,6 +281,9 @@ def diff_states(
     for showtime in overview.showtimes:
         pair = _pair(showtime.movie_id, showtime.date)
         if pair in new_pairs and showtime.movie_id not in new_movies:
+            if showtime.movie_id in recent:
+                logger.debug("Cooldown: no new-date card for %s", pair)
+                continue
             grouped_pairs.setdefault((showtime.movie_id, showtime.date), []).append(showtime)
     for (movie_id, date), showtimes in sorted(grouped_pairs.items()):
         movie = movie_by_id.get(movie_id) or Movie(movie_id, movie_id, movie_id)
@@ -282,6 +308,7 @@ def diff_states(
         if (
             key in new_showtimes
             and showtime.movie_id not in new_movies
+            and showtime.movie_id not in recent
             and _pair(showtime.movie_id, showtime.date) not in new_pairs
         ):
             grouped_showtimes.setdefault((showtime.movie_id, showtime.date), []).append(showtime)
@@ -704,6 +731,7 @@ class DiscoveryJob:
             scanned=scanned,
             pending=pending,
             cursor=plan.cursor,
+            announced=dict(previous.announced),
         )
 
     async def _process_branch(
@@ -778,6 +806,7 @@ class DiscoveryJob:
             now,
             self.settings.discovery_flap_window,
             upcoming_ids=upcoming_ids,
+            movie_cooldown=self.settings.discovery_movie_cooldown,
         )
         release_events = upcoming_release_events(event_view, upcoming)
         events = diff_events + release_events
@@ -836,6 +865,7 @@ class DiscoveryJob:
             now,
             self.settings.discovery_flap_window,
             upcoming_ids=upcoming_ids,
+            movie_cooldown=self.settings.discovery_movie_cooldown,
         )
         confirmed_events = confirmed_diff + upcoming_release_events(confirmed_view, upcoming)
         final_state = self._merge_state(
@@ -875,6 +905,12 @@ class DiscoveryJob:
         published = await self._enrich(provider, published)
         if published and self.broadcaster is not None:
             await self.broadcaster.enqueue_events(published)
+        if published:
+            # Remember that this movie was just announced at this cinema so the
+            # next schedule wave does not produce another near-identical card.
+            final_state.announced.update(
+                {event.movie.id: now for event in published if event.movie.id}
+            )
         self.events_today += len(published)
         self.provider_events[provider.name] = self.provider_events.get(provider.name, 0) + len(
             published
@@ -890,6 +926,14 @@ class DiscoveryJob:
         return len(published)
 
     async def _save_state(self, branch_id: str, state: _State, now: float) -> None:
+        cooldown = self.settings.discovery_movie_cooldown
+        if cooldown > 0 and state.announced:
+            cutoff = now - cooldown
+            state.announced = {
+                movie_id: seen_at
+                for movie_id, seen_at in state.announced.items()
+                if seen_at >= cutoff
+            }
         await self.db.set_known_state(branch_id, json.dumps(state.to_payload()), now)
 
     async def _admin(self, text: str) -> None:

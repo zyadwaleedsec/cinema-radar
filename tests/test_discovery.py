@@ -580,3 +580,64 @@ async def test_new_future_date_alerts_on_its_first_scan(db, cache, test_settings
     assert event.kind == "NEW_DATE_OPENED"
     assert event.date == future
     assert [session.date for session in event.sessions] == [future]
+
+
+@pytest.mark.asyncio
+async def test_movie_schedule_waves_do_not_repeat_for_one_cinema(
+    db, cache, test_settings, clock
+):
+    """One movie at one cinema must not produce a card per schedule wave."""
+
+    movie = Movie("HO1", "Movie A", "movie-a")
+    other = Movie("HO2", "Movie B", "movie-b")
+    primary = "2026-12-16"
+    future = "2026-12-20"
+    provider = FakeProvider(_overview_with_dates([movie], (primary,), primary))
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+
+    # A new booking day opens -> one card.
+    provider.current = _overview_with_dates([movie], (primary, future), primary)
+    provider.confirm = provider.current
+    provider.days[future] = [_day_showtime(movie, future, "18:15", "Standard")]
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 1
+    assert broadcaster.events[-1].movie.id == movie.id
+
+    # The cinema publishes the rest of that day minutes later.  It is the same
+    # film at the same cinema, so the earlier card already covers it.
+    provider.days[future].append(_day_showtime(movie, future, "21:30", "MAX"))
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
+
+    # A different film at the same cinema is real news and still alerts.
+    provider.current = _overview_with_dates([movie, other], (primary, future), primary)
+    provider.confirm = provider.current
+    provider.days[future].append(_day_showtime(other, future, "19:00", "MAX"))
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 1
+    assert broadcaster.events[-1].movie.id == other.id
+
+    # Once the window expires, a genuinely new session for the first film is
+    # announced again.
+    provider.days[future].append(_day_showtime(movie, future, "23:00", "MAX"))
+    clock.advance(test_settings.discovery_movie_cooldown + 1)
+    assert await job.run_once(now=clock()) == 1
+    assert broadcaster.events[-1].kind == "NEW_SHOWTIMES"
+    assert broadcaster.events[-1].movie.id == movie.id
+
+    assert [event.movie.id for event in broadcaster.events] == [
+        movie.id,
+        other.id,
+        movie.id,
+    ]

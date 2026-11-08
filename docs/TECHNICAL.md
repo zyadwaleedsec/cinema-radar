@@ -623,6 +623,14 @@ branch, date, every showtime seen, artwork and booking URL as JSON in
 `discovery_actions.payload`; tapping "watch a movie" therefore creates the
 watch locally instead of fetching showtimes again.
 
+To keep one cinema from repeating itself, a movie's schedule updates at the
+same branch are announced at most once per `DISCOVERY_MOVIE_COOLDOWN` (six
+hours by default). Cinemas publish a new booking day in waves — a partial
+schedule first, the full one later — and every wave used to send another
+near-identical "new showtimes" card for the same film and cinema. The suppressed
+waves are still recorded in the branch state, so they are not announced late;
+a different film at that cinema alerts normally.
+
 That quick watch covers the whole movie on the alert's day
 (`scope="movie"`, `showtime="*"`, `hall_type="*"`, expiring at 23:59 local), not
 one screening, so a later seat return or a new hall is still covered. Before
@@ -720,6 +728,7 @@ from `.env`. Secrets are only read from the environment.
 | `DISCOVERY_INTERVAL` | `180` | Per-branch discovery interval (3 minutes) |
 | `DISCOVERY_DAILY_CAP` | `10` | Max discovery messages per user/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
+| `DISCOVERY_MOVIE_COOLDOWN` | `21600` | Minimum gap between schedule cards for one movie at one cinema (6 h) |
 | `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |
 | `COMING_SOON_INTERVAL` | `3600` | How often `/movies/comingsoon` is refreshed |
 | `CACHE_COMING_SOON_TTL` | `3600` | Coming Soon listing cache TTL |

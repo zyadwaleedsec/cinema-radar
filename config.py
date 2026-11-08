@@ -195,6 +195,11 @@ class Settings:
     discovery_confirm_network: bool = False
     discovery_daily_cap: int = 10
     discovery_flap_window: int = 30 * 60
+    #: A movie's schedule updates at one cinema are announced at most this
+    #: often.  Cinemas publish a day in several waves (a partial schedule,
+    #: then the full one), which used to send several near-identical "new
+    #: showtimes" cards for the same film and cinema within minutes.
+    discovery_movie_cooldown: int = 6 * 60 * 60
     #: How many future day pages discovery reads per branch and pass.  The
     #: overview only carries the first day, so future dates (pre-sales are
     #: common at VOX) must be rotated through explicitly.  Each fetched date is
@@ -319,6 +324,7 @@ class Settings:
             discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),
             discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 10),
             discovery_flap_window=_env_int("DISCOVERY_FLAP_WINDOW", 30 * 60),
+            discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 6 * 60 * 60),
             discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 2),
             coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 3600),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
