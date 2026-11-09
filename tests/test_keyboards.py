@@ -170,6 +170,15 @@ def test_alert_has_booking_snooze_and_remove_buttons():
     assert "wa:del:5" in callbacks
 
 
+def test_trailer_button_opens_a_plain_youtube_watch_url():
+    markup = watch_alert_keyboard(
+        5, "https://example/booking/5", trailer_url="https://www.youtube.com/embed/dQw4w9WgXcQ"
+    )
+    buttons = [button for row in markup.inline_keyboard for button in row]
+    trailer = next(button for button in buttons if button.url and "youtube" in button.url)
+    assert trailer.url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
 def test_alert_omits_booking_button_without_url():
     callbacks = {
         button.callback_data

@@ -8,6 +8,7 @@ from typing import Any
 
 import i18n
 import strings
+from links import youtube_watch_url
 from models import CANONICAL_FORMATS
 from providers.base import PROVIDER_DISPLAY
 
@@ -372,7 +373,7 @@ def confirm_window_keyboard() -> Any:
 def movie_info_keyboard(trailer_url: str | None) -> Any:
     rows = []
     if trailer_url:
-        rows.append([_btn(strings.BTN_TRAILER, url=trailer_url)])
+        rows.append([_btn(strings.BTN_TRAILER, url=youtube_watch_url(trailer_url))])
     rows.append([_btn(strings.BTN_BACK_TO_SHOWTIMES, "info:back")])
     rows.append([_btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
@@ -521,7 +522,7 @@ def watch_alert_keyboard(
     if manage_url:
         rows.append([_btn(strings.BTN_MANAGE_WATCH, url=manage_url)])
     if trailer_url:
-        rows.append([_btn(strings.BTN_TRAILER, url=trailer_url)])
+        rows.append([_btn(strings.BTN_TRAILER, url=youtube_watch_url(trailer_url))])
     rows.append([_btn(strings.BTN_SNOOZE, f"wa:snz:{watch_id}")])
     rows.append([_btn(strings.BTN_REMOVE_WATCH, f"wa:del:{watch_id}", style="danger")])
     return _markup(rows)

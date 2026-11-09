@@ -7,6 +7,7 @@ cinema's own public page in the user's browser.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
@@ -105,3 +106,24 @@ def watch_cinema_url(watch: dict[str, Any], lang: str = "en") -> str | None:
         provider=provider,
     )
     return cinema_page_url(branch, lang)
+
+
+_YOUTUBE_ID = re.compile(
+    r"(?:youtube\.com/(?:embed/|shorts/|watch\?(?:.*&)?v=)|youtu\.be/)([A-Za-z0-9_-]{6,})"
+)
+
+
+def youtube_watch_url(url: str | None) -> str | None:
+    """Normalise a trailer link to a plain YouTube watch URL.
+
+    Providers store embeds, shorts or `youtu.be` links in different shapes;
+    one canonical ``watch?v=`` URL lets the phone hand the tap straight to the
+    YouTube app instead of the web player.
+    """
+
+    if not url:
+        return None
+    match = _YOUTUBE_ID.search(url)
+    if match:
+        return f"https://www.youtube.com/watch?v={match.group(1)}"
+    return url

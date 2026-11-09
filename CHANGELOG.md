@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-11-09
+
+### Changed
+
+- Trailer buttons now normalise every link to a plain YouTube watch URL, so a
+  tap hands off to the YouTube app instead of the in-app web player.
+- Refreshed the emoji across the bot's buttons for a cleaner, more consistent
+  look, while keeping the fact icons (movie, branch, date, time, seats) stable.
+
 ## [3.10.0] - 2026-11-09
 
 ### Added
