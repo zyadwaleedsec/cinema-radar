@@ -1911,11 +1911,16 @@ def discovery_digest(
     lines: list[str],
     provider: str | None = None,
     hidden: int = 0,
+    page: int = 0,
+    pages: int = 0,
 ) -> str:
     body = "\n\n\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
+    header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
+    if pages > 1:
+        header += f" · part {page} of {pages}"
     return _blocks(
-        f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>",
+        header,
         _cinema_line(branch, provider),
         DIVIDER,
         body,

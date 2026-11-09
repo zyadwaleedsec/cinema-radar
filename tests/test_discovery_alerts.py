@@ -207,10 +207,10 @@ async def test_one_broken_subscriber_does_not_block_the_rest(db, test_settings):
     broadcaster = Broadcaster(test_settings, db, sender)
     original = broadcaster._build_message
 
-    async def flaky(telegram_id, events, titles=None, now=None):
+    async def flaky(telegram_id, events, titles=None, now=None, **kwargs):
         if telegram_id == 961:
             raise RuntimeError("broken preference row")
-        return await original(telegram_id, events, titles=titles, now=now)
+        return await original(telegram_id, events, titles=titles, now=now, **kwargs)
 
     broadcaster._build_message = flaky
     event = DiscoveryEvent(
@@ -614,6 +614,34 @@ async def test_digest_caps_lines_and_summarises_the_rest(db, test_settings):
     action = await db.get_discovery_action(token)
     assert action is not None
     assert len(json.loads(action["payload"])) == MAX_DIGEST_EVENTS
+
+
+async def test_large_digest_is_split_so_every_update_is_visible(db, test_settings):
+    i18n.set_language("ar")
+    broadcaster = Broadcaster(test_settings, db, _Sender())
+    branch = Branch("madina", "Madinaty", "vox")
+    events = [
+        DiscoveryEvent(
+            kind="NEW_MOVIE",
+            branch=branch,
+            movie=Movie(f"m{index}", f"Movie {index:02d}", f"m{index}", "vox"),
+            date="2026-12-16",
+        )
+        for index in range(15)
+    ]
+
+    messages = await broadcaster._build_messages(12345, events)
+
+    assert len(messages) >= 2
+    texts = [text for text, _ in messages]
+    # Each update appears exactly once across the pages, with nothing hidden.
+    for index in range(15):
+        name = f"Movie {index:02d}"
+        assert sum(name in text for text in texts) == 1
+    assert all("كمان" not in text for text in texts)
+    assert "15 تحديث" in texts[0]
+    assert f"الجزء 1 من {len(messages)}" in texts[0]
+    assert f"الجزء {len(messages)} من {len(messages)}" in texts[-1]
 
 
 async def test_fair_order_gives_the_quietest_cinemas_the_next_slots(db, test_settings):

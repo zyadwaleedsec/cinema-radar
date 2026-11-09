@@ -11,6 +11,21 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-11-09
+
+### Added
+
+- A discovery alert with more updates than fit one card is now split into
+  numbered pages ("part 1 of 3") instead of showing "and N more". Every update
+  is visible, and each page's "watch a movie" button lists only its own films.
+
+### Fixed
+
+- Screens no longer show raw HTML tags or `<br>` separators on Telegram clients
+  that cannot render Bot API rich messages. The classic HTML renderer is now
+  the default; rich messages remain available with `UI_RENDERER=auto` or
+  `rich`.
+
 ## [3.14.1] - 2026-11-09
 
 ### Changed

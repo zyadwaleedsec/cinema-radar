@@ -1941,13 +1941,18 @@ def discovery_digest(
     lines: list[str],
     provider: str | None = None,
     hidden: int = 0,
+    page: int = 0,
+    pages: int = 0,
 ) -> str:
     body = "\n\n\n\n".join(
         "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
     )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
+    header = f"🍿 <b>عندك {_updates(count)}</b>"
+    if pages > 1:
+        header += f" · الجزء {page} من {pages}"
     return _blocks(
-        _rtl(f"🍿 <b>عندك {_updates(count)}</b>"),
+        _rtl(header),
         _cinema_line(branch, provider),
         _rtl(DIVIDER),
         body,

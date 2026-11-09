@@ -726,7 +726,7 @@ from `.env`. Secrets are only read from the environment.
 | `DONATION_INSTAPAY` | `DONATION_PHONE` | InstaPay number or address shown to users |
 | `CHANNEL_ID` | empty | Optional public channel for discovery posts |
 | `BOT_USERNAME` | empty | Bot @username for deep links; filled at startup |
-| `UI_RENDERER` | `auto` | `auto` = rich with classic fallback, `rich`, or `classic` |
+| `UI_RENDERER` | `classic` | `classic` = HTML + buttons, `auto` = rich with classic fallback, `rich` |
 | `DB_PATH` | `cinemaradar.sqlite3` | SQLite file |
 | `TIMEZONE` | `Africa/Cairo` | Quiet hours, daily caps, stats |
 | `PROVIDERS` | `vox,renaissance,premiere` | Comma-separated enabled cinemas |
@@ -908,7 +908,7 @@ Edit `.env`:
 - `DONATION_VODAFONE` / `DONATION_INSTAPAY` - optional per-method overrides
 - `CHANNEL_ID` — optional public channel
 - `BOT_USERNAME` — optional @username for deep links (filled from `bot.me()` at startup)
-- `UI_RENDERER` — `auto` (default), `rich` or `classic`
+- `UI_RENDERER` — `classic` (default), `auto` or `rich`
 - `HTTP_IMPERSONATE=chrome124` — recommended for VOX
 
 Before the first run, check the bot in [@BotFather](https://t.me/BotFather):

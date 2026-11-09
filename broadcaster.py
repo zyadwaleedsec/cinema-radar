@@ -211,29 +211,40 @@ class Broadcaster:
                 continue
             titles = await self._localized_titles(branch_events, sub.get("lang"))
             with i18n.use(sub.get("lang")):
-                text, keyboard = await self._build_message(
+                messages = await self._build_messages(
                     int(sub["telegram_id"]), branch_events, titles=titles, now=now
                 )
             # The overview strips cinema-scraped artwork, so every alert
             # resolves official artwork from TMDB (cached for a month).  A
             # digest that covers several movies uses the bot logo instead.
             photo = await self._digest_photo(branch_events)
-            try:
-                await self.sender.send(int(sub["telegram_id"]), text, keyboard, photo_url=photo)
-            except UserBlocked:
-                await self.db.deactivate_subscription_for_telegram(int(sub["telegram_id"]))
-                logger.info("Deactivated blocked subscriber %s", sub["telegram_id"])
+            blocked = False
+            for text, keyboard in messages:
+                if count >= self.settings.discovery_daily_cap:
+                    break
+                try:
+                    await self.sender.send(
+                        int(sub["telegram_id"]), text, keyboard, photo_url=photo
+                    )
+                except UserBlocked:
+                    await self.db.deactivate_subscription_for_telegram(
+                        int(sub["telegram_id"])
+                    )
+                    logger.info("Deactivated blocked subscriber %s", sub["telegram_id"])
+                    blocked = True
+                    break
+                except Exception:
+                    logger.exception("Broadcast failed for %s", sub["telegram_id"])
+                    continue
+                await self.db.increment_discovery_count(int(sub["user_id"]), day)
+                count += 1
+                provider_counts[provider] = provider_counts.get(provider, 0) + 1
+                sent += 1
+                self.sent += 1
+                if self.stats is not None:
+                    self.stats.note_broadcast()
+            if blocked:
                 break
-            except Exception:
-                logger.exception("Broadcast failed for %s", sub["telegram_id"])
-                continue
-            await self.db.increment_discovery_count(int(sub["user_id"]), day)
-            count += 1
-            provider_counts[provider] = provider_counts.get(provider, 0) + 1
-            sent += 1
-            self.sent += 1
-            if self.stats is not None:
-                self.stats.note_broadcast()
         return sent
 
     def _filter_events(
@@ -357,6 +368,9 @@ class Broadcaster:
         events: list[DiscoveryEvent],
         titles: dict[str, str] | None = None,
         now: float | None = None,
+        total_events: int | None = None,
+        page_index: int = 1,
+        page_count: int = 1,
     ) -> tuple[str, Any]:
         from keyboards import discovery_keyboard
 
@@ -369,13 +383,22 @@ class Broadcaster:
             if now is not None
             else today_iso(self.settings.timezone)
         )
+        total = len(events) if total_events is None else total_events
         visible, lines = _digest_page(events, titles, opened_date)
-        if len(events) == 1:
+        if len(events) == 1 and total == 1:
             text = _event_text(first, first_title, opened_date)
         else:
-            hidden = len(events) - len(visible)
+            # A paged digest already carries its own share of the updates, so
+            # nothing is hidden behind a "and N more" line.
+            hidden = max(0, total - len(visible)) if total_events is None else 0
             text = strings.discovery_digest(
-                branch_name, len(events), lines, first.branch.provider, hidden
+                branch_name,
+                total,
+                lines,
+                first.branch.provider,
+                hidden,
+                page=page_index,
+                pages=page_count,
             )
 
         token = secrets.token_urlsafe(16)
@@ -431,6 +454,36 @@ class Broadcaster:
             booking_label=booking_label,
         )
         return text, keyboard
+
+    async def _build_messages(
+        self,
+        telegram_id: int,
+        events: list[DiscoveryEvent],
+        titles: dict[str, str] | None = None,
+        now: float | None = None,
+    ) -> list[tuple[str, Any]]:
+        """Split a large digest into clear pages instead of hiding updates."""
+
+        opened_date = (
+            local_date(now, self.settings.timezone).isoformat()
+            if now is not None
+            else today_iso(self.settings.timezone)
+        )
+        pages = _paginate_events(events, titles or {}, opened_date)
+        total = len(events)
+        messages: list[tuple[str, Any]] = []
+        for index, page in enumerate(pages, 1):
+            text, keyboard = await self._build_message(
+                telegram_id,
+                page,
+                titles=titles,
+                now=now,
+                total_events=total,
+                page_index=index,
+                page_count=len(pages),
+            )
+            messages.append((text, keyboard))
+        return messages
 
     async def _post_to_channel(self, events: list[DiscoveryEvent]) -> None:
         channel = self.settings.channel_chat_id
@@ -686,3 +739,22 @@ def _digest_page(
         lines.append(line)
         used += cost
     return visible, lines
+
+
+def _paginate_events(
+    events: list[DiscoveryEvent],
+    titles: dict[str, str],
+    opened_date: str | None = None,
+) -> list[list[DiscoveryEvent]]:
+    """Split every update into caption-sized pages, oldest page first."""
+
+    pages: list[list[DiscoveryEvent]] = []
+    remaining = list(events)
+    while remaining:
+        visible, _ = _digest_page(remaining, titles, opened_date)
+        if not visible:
+            # A single unusually long card still has to be delivered.
+            visible = remaining[:1]
+        pages.append(visible)
+        remaining = remaining[len(visible) :]
+    return pages

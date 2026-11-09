@@ -114,9 +114,10 @@ class Settings:
     timezone: str = "Africa/Cairo"
     provider: str = "vox"
     providers: tuple[str, ...] = ("vox", "renaissance", "premiere")
-    # auto: rich messages with automatic classic fallback; rich: always try;
-    # classic: HTML + inline keyboards only.
-    ui_renderer: str = "auto"
+    # classic: HTML + inline keyboards (the default, because Telegram clients
+    # that do not render rich messages show their HTML source); auto: rich with
+    # a classic fallback; rich: always try.
+    ui_renderer: str = "classic"
 
     # ------------------------------------------------------------------ upstream
     http_base_url: str = "https://egy.voxcinemas.com"
