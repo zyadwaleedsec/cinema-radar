@@ -1387,6 +1387,18 @@ class Database:
             )
         )
 
+    async def discovery_actions_by_provider(
+        self, telegram_id: int, since_iso: str
+    ) -> dict[str, int]:
+        """How many discovery messages this user received per provider today."""
+
+        rows = await self.fetchall(
+            "SELECT provider, COUNT(*) AS n FROM discovery_actions "
+            "WHERE user_id = ? AND created_at >= ? GROUP BY provider",
+            (telegram_id, since_iso),
+        )
+        return {str(row["provider"]): int(row["n"]) for row in rows}
+
     async def increment_discovery_count(self, user_id: int, day: str) -> int:
         await self.execute(
             """

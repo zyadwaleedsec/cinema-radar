@@ -21,7 +21,7 @@ from links import cinema_page_url, movie_page_url
 from metadata import display_language
 from models import DiscoveryEvent, format_key
 from notifier import TelegramSender, UserBlocked
-from timeutil import local_date, today_iso
+from timeutil import expiry_iso, local_date, today_iso
 from utils import json_list
 from watcher import BOOKING_OPENED, NEW_DATE_OPENED, NEW_SHOWTIMES, alert_allowed
 
@@ -197,11 +197,11 @@ class Broadcaster:
         count = await self.db.get_discovery_count(int(sub["user_id"]), day)
         if count >= self.settings.discovery_daily_cap:
             return 0
-        by_branch: dict[str, list[DiscoveryEvent]] = {}
+        by_branch: dict[tuple[str, str], list[DiscoveryEvent]] = {}
         for event in matching:
-            by_branch.setdefault(event.branch.id, []).append(event)
+            by_branch.setdefault((event.branch.provider, event.branch.id), []).append(event)
         sent = 0
-        for branch_events in by_branch.values():
+        for branch_events in await self._fair_branch_order(sub, by_branch, now):
             if count >= self.settings.discovery_daily_cap:
                 break
             titles = await self._localized_titles(branch_events, sub.get("lang"))
@@ -264,6 +264,39 @@ class Broadcaster:
 
     def _local_day(self, now: float) -> str:
         return local_date(now, self.settings.timezone).isoformat()
+
+    async def _fair_branch_order(
+        self,
+        sub: dict[str, Any],
+        by_branch: dict[tuple[str, str], list[DiscoveryEvent]],
+        now: float,
+    ) -> list[list[DiscoveryEvent]]:
+        """Interleave providers so one cinema cannot fill the daily cap first."""
+
+        groups = list(by_branch.values())
+        if len(groups) <= 1:
+            return groups
+        by_provider: dict[str, list[list[DiscoveryEvent]]] = {}
+        for branch_events in groups:
+            provider = branch_events[0].branch.provider or "vox"
+            by_provider.setdefault(provider, []).append(branch_events)
+        start = expiry_iso(self._local_day(now), "00:00", self.settings.timezone) or ""
+        counts = (
+            await self.db.discovery_actions_by_provider(int(sub["telegram_id"]), start)
+            if start
+            else {}
+        )
+        # Providers with the fewest messages today go first; within a provider
+        # branches keep their discovery order.  Taking one branch per provider
+        # in rounds spreads the last free slots across cinemas.
+        providers = sorted(by_provider, key=lambda name: (counts.get(name, 0), name))
+        ordered: list[list[DiscoveryEvent]] = []
+        while any(by_provider[name] for name in providers):
+            for name in providers:
+                queue = by_provider[name]
+                if queue:
+                    ordered.append(queue.pop(0))
+        return ordered
 
     async def _poster(self, movie: Any) -> str | None:
         """Return official artwork for a discovery event, if we can find it."""

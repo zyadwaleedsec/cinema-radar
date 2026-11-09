@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.9.2] - 2026-11-09
+
+### Fixed
+
+- Discovery alerts no longer let Renaissance updates use the whole daily
+  allowance before VOX and Premiere are reached. The per-user daily cap is now
+  30 messages, and branch cards are sent in rounds across cinemas, starting
+  with the cinema that has sent the fewest messages that day.
+
 ## [3.9.1] - 2026-11-09
 
 ### Changed

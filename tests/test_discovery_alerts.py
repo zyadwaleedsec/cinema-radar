@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 
 import i18n
@@ -585,6 +586,47 @@ async def test_digest_caps_lines_and_summarises_the_rest(db, test_settings):
     action = await db.get_discovery_action(token)
     assert action is not None
     assert len(json.loads(action["payload"])) == MAX_DIGEST_EVENTS
+
+
+async def test_fair_order_gives_the_quietest_cinemas_the_next_slots(db, test_settings):
+    user = await db.get_or_create_user(970, watch_limit=test_settings.free_watch_limit)
+    for index in range(5):
+        await db.add_discovery_action(
+            f"fair-{index}",
+            970,
+            "downtown",
+            "DownTown",
+            "2026-11-16",
+            f"m{index}",
+            f"Movie {index}",
+            "renaissance",
+        )
+
+    def group(provider: str, branch_id: str) -> list[DiscoveryEvent]:
+        return [
+            DiscoveryEvent(
+                kind="NEW_DATE_OPENED",
+                branch=Branch(branch_id, branch_id, provider),
+                movie=Movie(f"{provider}-movie", "Dune", "dune"),
+                date="2026-11-20",
+            )
+        ]
+
+    groups = {
+        ("renaissance", "downtown"): group("renaissance", "downtown"),
+        ("vox", "almaza"): group("vox", "almaza"),
+        ("premiere", "3"): group("premiere", "3"),
+    }
+    broadcaster = Broadcaster(test_settings, db, _Sender())
+    ordered = await broadcaster._fair_branch_order(
+        {"telegram_id": 970, "user_id": int(user["id"])}, groups, time.time()
+    )
+
+    assert [events[0].branch.provider for events in ordered] == [
+        "premiere",
+        "vox",
+        "renaissance",
+    ]
 
 
 def test_showtime_lines_cap_the_visible_times():

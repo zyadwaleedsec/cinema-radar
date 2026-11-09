@@ -157,7 +157,8 @@ Sending:
 - Group multiple events from the same cycle into one message per user. A digest
   stacks one airy card per update, with the opened day, screening day, times and
   format on separate lines and a blank line between every fact.
-- Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 10).
+- Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 30),
+  and rotate providers so one cinema cannot use the whole cap.
 - Optional public channel: when `CHANNEL_ID` is set, post every confirmed event
   there too (one post per event, no user data).
 
