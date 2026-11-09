@@ -43,7 +43,7 @@ page.
   English title the cinema actually lists, and Arabic queries fall back to TMDB.
 - 🎬 **Movie cards** with a TMDB poster, duration, rating, language, synopsis and
   trailer. In Arabic, alerts and cards use the Arabic title and overview.
-- 🌙 **Quiet hours**, per-watch alert modes, and a clean paged watch list.
+- 🌙 **Per-watch alert modes**, and a clean paged watch list.
 - 🔐 **Privacy first** — an explicit consent screen appears before anything is
   stored, `/delete_me` clears the bot's data, no card details are requested and
   no phone number is ever required.
@@ -52,10 +52,10 @@ page.
 
 The interface is fully bilingual — **Egyptian Arabic** (default) and **American
 English**. Almost every step is an inline button; you only type a movie name when
-searching or a custom quiet-hours range. You choose the language before anything
+searching. You choose the language before anything
 else, and Settings (`/language`) changes it later.
 
-  Current release: **v3.7.2** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v3.7.15** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -140,7 +140,7 @@ Before the first run, open [@BotFather](https://t.me/BotFather) → your bot:
 | `/add` | everyone | Add a watch, step by step |
 | `/search` | everyone | Find a movie by name |
 | `/watches` | everyone | Manage your watches |
-| `/settings` | everyone | Quiet hours, filters and data controls |
+| `/settings` | everyone | Alert preferences, filters and data controls |
 | `/language` | everyone | Switch between Arabic and English |
 | `/help` | everyone | Help and disclaimer |
 | `/privacy` | everyone | What is stored and how to delete it |

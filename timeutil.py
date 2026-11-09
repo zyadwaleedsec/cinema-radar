@@ -61,18 +61,3 @@ def day_end_iso(date_str: str, name: str) -> str | None:
     """UTC timestamp for 23:59 local time on *date_str*, or ``None``."""
 
     return expiry_iso(date_str, "23:59", name)
-
-
-def is_quiet_time(epoch: float, start: int, end: int, name: str) -> bool:
-    """True when *epoch* falls inside the quiet window ``start → end``.
-
-    Hours are local to *name*.  ``start == end`` disables quiet hours; a window
-    that wraps midnight (for example ``23 → 8``) is supported.
-    """
-
-    if start == end:
-        return False
-    hour = datetime.fromtimestamp(epoch, tz=resolve_timezone(name)).hour
-    if start < end:
-        return start <= hour < end
-    return hour >= start or hour < end

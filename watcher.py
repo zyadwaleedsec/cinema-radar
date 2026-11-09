@@ -8,7 +8,6 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime, timedelta
-from datetime import date as date_cls
 from typing import Any
 
 from cache import Cache, alert_key, snapshot_key
@@ -29,7 +28,7 @@ from models import (
 from notifier import UserBlocked
 from providers.base import ProviderRegistry
 from scheduler import ScheduledTarget, Scheduler
-from timeutil import day_end_iso, expiry_iso, is_quiet_time, local_date, today_iso
+from timeutil import day_end_iso, expiry_iso, local_date, today_iso
 
 logger = logging.getLogger(__name__)
 
@@ -56,30 +55,6 @@ def alert_allowed(mode: str | None, kind: str) -> bool:
     if mode == MODE_SEATS:
         return kind == SEATS_AVAILABLE
     return True
-
-
-def in_quiet_hours(
-    watch: dict[str, Any], event: WatchEvent, now: float, settings: Settings
-) -> bool:
-    """Quiet hours apply to watch alerts too, unless the user opted out.
-
-    Screenings today or tomorrow always bypass quiet hours: a seat that frees
-    up at 02:00 is useless if the alert arrives at 08:00.
-    """
-
-    if not int(watch.get("quiet_watches", 1) or 0):
-        return False
-    start = watch.get("quiet_start")
-    end = watch.get("quiet_end")
-    start = settings.quiet_start if start is None else int(start)
-    end = settings.quiet_end if end is None else int(end)
-    if not is_quiet_time(now, start, end, settings.timezone):
-        return False
-    try:
-        event_date = date_cls.fromisoformat(event.showtime.date)
-    except (TypeError, ValueError):
-        return True
-    return (event_date - local_date(now, settings.timezone)).days > 1
 
 
 def _is_snoozed(watch: dict[str, Any], now: float) -> bool:
@@ -811,12 +786,6 @@ class Watcher:
             if event.kind == SEATS_AVAILABLE and not int(watch.get("notify_cancellations", 1) or 0):
                 continue
             if _is_snoozed(watch, now):
-                deferred.add(watch_key)
-                continue
-            if in_quiet_hours(watch, event, now, self.settings):
-                logger.debug(
-                    "Quiet hours: skipping %s alert for watch %s", event.kind, watch.get("id")
-                )
                 deferred.add(watch_key)
                 continue
             if self._on_cooldown(watch, now):

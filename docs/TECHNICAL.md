@@ -45,7 +45,7 @@ cinema-radar/
 ├── scheduler.py            # per-target heap with adaptive jittered intervals
 ├── watcher.py              # coalescing, diff, confirm, alert dispatch
 ├── discovery.py            # baseline, diff, flap window, exactly-once events
-├── broadcaster.py          # grouped fan-out queue, quiet hours, daily cap
+├── broadcaster.py          # grouped fan-out queue, daily cap
 ├── notifier.py             # Telegram sender (global + per-chat limits)
 ├── imax.py                 # local IMAX-film matcher (Wikipedia snapshot)
 ├── tmdb.py                 # TMDB title/year lookup, posters and localised copy
@@ -58,7 +58,7 @@ cinema-radar/
 ├── deeplinks.py            # parks ?start= payloads until a language is chosen
 ├── keyboards.py            # inline keyboards
 ├── middleware.py           # language gate + per-user anti-spam rate limit
-├── timeutil.py             # timezone and quiet-hour helpers
+├── timeutil.py             # timezone helpers
 ├── utils.py                # small dependency-free shared helpers
 ├── handlers/               # /start, language, watches, settings, support, admin
 ├── ui/                     # screen model, classic + rich renderers, fallback
@@ -779,17 +779,11 @@ from `.env`. Secrets are only read from the environment.
 | `MAINTENANCE_INTERVAL_HOURS` | `6` | Hours between database maintenance passes |
 | `DISCOVERY_ALERT_DAYS` | `30` | Days of per-user discovery counters kept |
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
-| `QUIET_START` / `QUIET_END` | `23` / `8` | Default quiet hours |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
 | `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |
 | `BACKOFF_GLOBAL_MAX` | `8.0` | Maximum AIMD multiplier |
 | `CACHE_*_TTL` | see `.env.example` | Static/listings/showtimes/stale TTLs |
-
-Per-user quiet hours can be changed from Settings; `NULL` means "use the global
-values from config". Watch alerts honour quiet hours by default (today/tomorrow
-screenings always bypass them) and each user can turn that off from the quiet
-hours screen.
 
 Discovery alerts are opt-in and their filters are stored on the same
 `subscriptions` row. Saving branch, type or hall filters copies the existing

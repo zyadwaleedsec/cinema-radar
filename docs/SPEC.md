@@ -154,8 +154,6 @@ Sending:
 - One queue with a sender worker limited to 25 messages/second globally and 1
   message/second per chat. Retry on `RetryAfter`; deactivate subscriptions of
   users who blocked the bot.
-- Respect quiet hours (`QUIET_START`/`QUIET_END`, default 23–8), except for
-  events whose date is today or tomorrow.
 - Group multiple events from the same cycle into one message per user.
 - Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 10).
 - Optional public channel: when `CHANNEL_ID` is set, post every confirmed event
@@ -164,7 +162,7 @@ Sending:
 ## Database (SQLite)
 
 - `users(id, telegram_id, is_supporter, watch_limit, notify_cancellations,
-  quiet_start, quiet_end, quiet_watches, onboarded, created_at)`
+  onboarded, created_at)`
 - `watches(id, user_id, provider, branch_id, branch_name, date, movie_id,
   movie_name, poster_url, duration_minutes, rating, language, synopsis,
   trailer_url, scope, showtime, hall_type, booking_url, alert_mode,
@@ -212,10 +210,10 @@ Inline keyboards only, minimal typing, three short onboarding screens on first
   button are available before confirming.
 - **Search**: typo-tolerant Arabic/English movie search that jumps straight to
   the matching movie.
-- **My watches**: paged list with per-watch management (format filter, quiet
-  behaviour, remove), "remove all" with confirmation, and a clear empty state.
-- **Settings**: quiet hours, cancellation alerts, discovery subscription and its
-  filters, data controls.
+- **My watches**: paged list with per-watch management (format filter, alert
+  mode, remove), "remove all" with confirmation, and a clear empty state.
+- **Settings**: cancellation alerts, discovery subscription and its filters,
+  data controls.
 - **Support**: the manual donation flow.
 - **Feedback**: one free-text message forwarded to the admin.
 - Every screen keeps Back/Home navigation and breadcrumbs.

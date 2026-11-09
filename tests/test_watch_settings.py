@@ -1,11 +1,9 @@
-"""Per-watch alert modes, snooze and quiet-hour behaviour."""
+"""Per-watch alert modes and snooze behaviour."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from config import Settings
 from models import AVAILABLE, Showtime, WatchEvent
 from watcher import (
     BOOKING_OPENED,
@@ -17,7 +15,6 @@ from watcher import (
     NEW_SHOWTIMES,
     SEATS_AVAILABLE,
     alert_allowed,
-    in_quiet_hours,
 )
 
 
@@ -36,10 +33,6 @@ def _event(date: str = "2026-01-06", kind: str = BOOKING_OPENED) -> WatchEvent:
             seats_available=4,
         ),
     )
-
-
-def _quiet_settings() -> Settings:
-    return replace(Settings(), timezone="UTC", quiet_start=23, quiet_end=8)
 
 
 def test_alert_mode_filters_event_kinds():
@@ -62,27 +55,6 @@ def test_alert_mode_filters_event_kinds():
     assert not alert_allowed(MODE_NEW_DATE, BOOKING_OPENED)
     assert not alert_allowed(MODE_NEW_DATE, SEATS_AVAILABLE)
     assert not alert_allowed(MODE_NEW_DATE, NEW_SHOWTIMES)
-
-
-def test_quiet_hours_apply_to_watches_by_default():
-    # 02:00 UTC is inside 23:00 -> 08:00.
-    now = datetime(2026, 1, 1, 2, 0, tzinfo=UTC).timestamp()
-    watch = {"quiet_watches": 1, "quiet_start": None, "quiet_end": None}
-    assert in_quiet_hours(watch, _event("2026-01-06"), now, _quiet_settings())
-
-
-def test_urgent_screenings_bypass_quiet_hours():
-    now = datetime(2026, 1, 1, 2, 0, tzinfo=UTC).timestamp()
-    watch = {"quiet_watches": 1, "quiet_start": None, "quiet_end": None}
-    settings = _quiet_settings()
-    assert not in_quiet_hours(watch, _event("2026-01-01"), now, settings)
-    assert not in_quiet_hours(watch, _event("2026-01-02"), now, settings)
-
-
-def test_user_can_opt_out_of_watch_quiet_hours():
-    now = datetime(2026, 1, 1, 2, 0, tzinfo=UTC).timestamp()
-    watch = {"quiet_watches": 0, "quiet_start": None, "quiet_end": None}
-    assert not in_quiet_hours(watch, _event("2026-01-06"), now, _quiet_settings())
 
 
 async def test_watch_stores_mode_booking_url_and_snooze(db):
@@ -116,17 +88,9 @@ async def test_watch_stores_mode_booking_url_and_snooze(db):
     due = await db.list_due_snoozes(until)
     assert [item["id"] for item in due] == [watch_id]
     assert due[0]["telegram_id"] == 900
-    assert due[0]["quiet_watches"] == 1
 
     await db.clear_watch_snooze(watch_id)
     assert await db.list_due_snoozes(until) == []
-
-
-async def test_quiet_watches_can_be_disabled_per_user(db):
-    user = await db.get_or_create_user(901)
-    await db.update_user_settings(int(user["id"]), quiet_watches=0)
-    row = await db.get_user(901)
-    assert row is not None and row["quiet_watches"] == 0
 
 
 async def test_required_seats_default_and_owner_only_update(db):

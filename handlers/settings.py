@@ -1,4 +1,4 @@
-"""Notification preferences: quiet hours, branches, event types and halls."""
+"""Notification preferences: branches, event types and halls."""
 
 from __future__ import annotations
 
@@ -22,8 +22,6 @@ from keyboards import (
     branches_filter_keyboard,
     event_types_keyboard,
     hall_keyboard,
-    quiet_custom_keyboard,
-    quiet_keyboard,
     settings_keyboard,
 )
 from models import format_key
@@ -45,7 +43,6 @@ _EVENT_TYPE_CALLBACK = re.compile(
 
 class SettingsFlow(StatesGroup):
     filters = State()
-    quiet = State()
 
 
 async def _user_and_sub(
@@ -73,17 +70,6 @@ def _subscription_values(sub: dict[str, Any] | None, **overrides: Any) -> dict[s
     return values
 
 
-def _quiet_bounds(user: dict[str, Any], settings: Settings) -> tuple[int, int]:
-    """Per-user override, falling back to the configured global quiet hours."""
-
-    start = user.get("quiet_start")
-    end = user.get("quiet_end")
-    return (
-        settings.quiet_start if start is None else int(start),
-        settings.quiet_end if end is None else int(end),
-    )
-
-
 async def _render(
     callback: CallbackQuery, user: dict[str, Any], sub: dict[str, Any] | None, settings: Settings
 ) -> None:
@@ -96,16 +82,12 @@ def _settings_view(
 ) -> tuple[str, Any]:
     branches = json_list(sub.get("branch_ids")) if sub else []
     types = json_list(sub.get("event_types")) if sub else ALL_EVENT_TYPES
-    quiet_start, quiet_end = _quiet_bounds(user, settings)
     text = strings.settings_text(
         bool(user.get("notify_cancellations", 1)),
-        quiet_start,
-        quiet_end,
         bool(sub and sub.get("active")),
         len(branches),
         types or ALL_EVENT_TYPES,
         sub.get("hall_type") if sub else None,
-        bool(user.get("quiet_watches", 1)),
         i18n.get_language(),
     )
     return text, settings_keyboard(user, sub)
@@ -140,91 +122,6 @@ async def toggle_cancel(callback: CallbackQuery, db: Database, settings: Setting
     user, sub = await _user_and_sub(db, callback.from_user.id, settings)
     await _render(callback, user, sub, settings)
     await answer(callback, strings.setting_saved())
-
-
-@router.callback_query(F.data == "set:quiet")
-async def quiet_menu(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    user, _ = await _user_and_sub(db, callback.from_user.id, settings)
-    start, end = _quiet_bounds(user, settings)
-    quiet_watches = bool(user.get("quiet_watches", 1))
-    await edit(
-        callback,
-        strings.quiet_hours_text(start, end, quiet_watches),
-        quiet_keyboard(start, end, quiet_watches),
-    )
-    await answer(callback)
-
-
-@router.callback_query(F.data == "q:watch")
-async def toggle_quiet_watches(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    user, _ = await _user_and_sub(db, callback.from_user.id, settings)
-    value = 0 if user.get("quiet_watches", 1) else 1
-    await db.update_user_settings(int(user["id"]), quiet_watches=value)
-    user, _ = await _user_and_sub(db, callback.from_user.id, settings)
-    start, end = _quiet_bounds(user, settings)
-    quiet_watches = bool(user.get("quiet_watches", 1))
-    await edit(
-        callback,
-        strings.quiet_hours_text(start, end, quiet_watches),
-        quiet_keyboard(start, end, quiet_watches),
-    )
-    await answer(callback, strings.setting_saved())
-
-
-@router.callback_query(F.data.regexp(r"^q:\d{1,2}:\d{1,2}$"))
-async def set_quiet(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    start = int_part(callback.data, 1, 3)
-    end = int_part(callback.data, 2, 3)
-    if start is None or end is None:
-        await answer(callback, strings.error_generic(), alert=True)
-        return
-    if not (0 <= start <= 23 and 0 <= end <= 23):
-        await answer(callback, strings.error_generic(), alert=True)
-        return
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await db.update_user_settings(int(user["id"]), quiet_start=start, quiet_end=end)
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
-    await answer(callback, strings.quiet_hours_set(start, end))
-
-
-@router.callback_query(F.data == "q:cust")
-async def quiet_custom(callback: CallbackQuery, state: FSMContext) -> None:
-    await state.set_state(SettingsFlow.quiet)
-    await edit(callback, strings.quiet_custom_prompt(), quiet_custom_keyboard())
-    await answer(callback)
-
-
-_QUIET_CUSTOM = re.compile(r"^\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*$")
-
-
-def parse_quiet_range(value: str) -> tuple[int, int] | None:
-    """Parse ``23-8`` into ``(23, 8)``; reject hours outside 0–23."""
-
-    match = _QUIET_CUSTOM.match(value or "")
-    if not match:
-        return None
-    start, end = int(match.group(1)), int(match.group(2))
-    if not (0 <= start <= 23 and 0 <= end <= 23):
-        return None
-    return start, end
-
-
-@router.message(SettingsFlow.quiet, F.text)
-async def quiet_custom_received(
-    message: Message, state: FSMContext, db: Database, settings: Settings
-) -> None:
-    parsed = parse_quiet_range(message.text or "")
-    if parsed is None:
-        await message.answer(strings.quiet_custom_invalid(), reply_markup=quiet_custom_keyboard())
-        return
-    start, end = parsed
-    user, sub = await _user_and_sub(db, message.from_user.id, settings)
-    await db.update_user_settings(int(user["id"]), quiet_start=start, quiet_end=end)
-    await state.clear()
-    user, sub = await _user_and_sub(db, message.from_user.id, settings)
-    text, keyboard = _settings_view(user, sub, settings)
-    await send(message, text, keyboard)
 
 
 @router.callback_query(F.data == "set:disc")

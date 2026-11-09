@@ -537,8 +537,7 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                 _btn(
                     f"{'✅' if cancellations else '⛔'} {strings.BTN_CANCELLATIONS}",
                     "set:cancel",
-                ),
-                _btn(strings.BTN_QUIET_HOURS, "set:quiet"),
+                )
             ],
             [
                 _btn(
@@ -559,44 +558,6 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                 )
             ],
             [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
-            [_btn(strings.BTN_HOME, "menu:home")],
-        ]
-    )
-
-
-def quiet_keyboard(
-    current_start: int = 23, current_end: int = 8, quiet_watches: bool = True
-) -> Any:
-    presets = [(23, 8), (22, 8), (0, 7), (1, 9)]
-    rows = [
-        [
-            _btn(
-                ("✅ " if quiet_watches else "⛔ ") + strings.BTN_QUIET_WATCHES,
-                "q:watch",
-                style="success" if quiet_watches else None,
-            )
-        ]
-    ]
-    rows += [
-        [
-            _btn(
-                f"{strings.format_time(f'{s}:00')} → {strings.format_time(f'{e}:00')}"
-                + (" ✅" if (s, e) == (current_start, current_end) else ""),
-                f"q:{s}:{e}",
-                style="success" if (s, e) == (current_start, current_end) else None,
-            )
-        ]
-        for s, e in presets
-    ]
-    rows.append([_btn(strings.BTN_QUIET_CUSTOM, "q:cust")])
-    rows.append([_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")])
-    return _markup(rows)
-
-
-def quiet_custom_keyboard() -> Any:
-    return _markup(
-        [
-            [_btn(strings.BTN_CANCEL, "set:quiet")],
             [_btn(strings.BTN_HOME, "menu:home")],
         ]
     )

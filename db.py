@@ -23,9 +23,6 @@ CREATE TABLE IF NOT EXISTS users (
     is_supporter INTEGER NOT NULL DEFAULT 0,
     watch_limit INTEGER NOT NULL DEFAULT 2,
     notify_cancellations INTEGER NOT NULL DEFAULT 1,
-    quiet_start INTEGER,
-    quiet_end INTEGER,
-    quiet_watches INTEGER NOT NULL DEFAULT 1,
     onboarded INTEGER NOT NULL DEFAULT 0,
     lang TEXT,
     consent_at TEXT,
@@ -217,7 +214,6 @@ class Database:
         await self._conn.commit()
         # ``CREATE TABLE IF NOT EXISTS`` never adds columns to an existing
         # database, so upgrade older installs in place.
-        await self._ensure_column("users", "quiet_watches", "INTEGER NOT NULL DEFAULT 1")
         await self._ensure_column("users", "lang", "TEXT")
         await self._ensure_column("users", "consent_at", "TEXT")
         await self._ensure_column("users", "consent_version", "INTEGER NOT NULL DEFAULT 0")
@@ -454,9 +450,6 @@ class Database:
     async def update_user_settings(self, user_id: int, **fields: Any) -> None:
         allowed = {
             "notify_cancellations",
-            "quiet_start",
-            "quiet_end",
-            "quiet_watches",
         }
         clean = {k: v for k, v in fields.items() if k in allowed}
         if not clean:
@@ -937,8 +930,8 @@ class Database:
     ) -> list[dict[str, Any]]:
         return await self.fetchall(
             """
-            SELECT w.*, u.telegram_id, u.quiet_start, u.quiet_end,
-                   u.notify_cancellations, u.quiet_watches, u.lang
+            SELECT w.*, u.telegram_id,
+                   u.notify_cancellations, u.lang
             FROM watches w JOIN users u ON u.id = w.user_id
             WHERE w.active = 1 AND w.provider = ?
               AND (w.branch_id = ? OR w.branch_id = '*')
@@ -1048,7 +1041,7 @@ class Database:
     async def list_due_snoozes(self, now_iso: str) -> list[dict[str, Any]]:
         return await self.fetchall(
             """
-            SELECT w.*, u.telegram_id, u.quiet_start, u.quiet_end, u.quiet_watches, u.lang
+            SELECT w.*, u.telegram_id, u.lang
             FROM watches w JOIN users u ON u.id = w.user_id
             WHERE w.active = 1 AND w.snoozed_until IS NOT NULL AND w.snoozed_until <= ?
             ORDER BY w.id
@@ -1106,7 +1099,7 @@ class Database:
     async def list_active_subscriptions(self) -> list[dict[str, Any]]:
         return await self.fetchall(
             """
-            SELECT s.*, u.telegram_id, u.quiet_start, u.quiet_end, u.is_supporter, u.lang
+            SELECT s.*, u.telegram_id, u.is_supporter, u.lang
             FROM subscriptions s JOIN users u ON u.id = s.user_id
             WHERE s.active = 1
             """

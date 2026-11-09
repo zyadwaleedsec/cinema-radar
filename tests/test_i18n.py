@@ -337,30 +337,6 @@ async def test_picker_always_leads_to_onboarding_even_for_existing_users(db, tes
     assert answers == [i18n.for_language("en").language_saved()]
 
 
-def test_quiet_hours_show_am_pm_in_both_languages():
-    from keyboards import quiet_keyboard
-
-    def texts(markup):
-        return [button.text for row in markup.inline_keyboard for button in row]
-
-    i18n.set_language("ar")
-    arabic = strings.quiet_hours_text(23, 8)
-    assert "11:00 م" in arabic and "8:00 ص" in arabic
-    assert any("11:00 م → 8:00 ص" in text for text in texts(quiet_keyboard(23, 8)))
-    assert "11:00 م" in strings.quiet_hours_set(23, 8)
-
-    i18n.set_language("en")
-    english = strings.quiet_hours_text(23, 8)
-    assert "11:00 PM" in english and "8:00 AM" in english
-    assert any("11:00 PM → 8:00 AM" in text for text in texts(quiet_keyboard(23, 8)))
-    assert "11:00 PM" in strings.quiet_hours_set(23, 8)
-
-    i18n.set_language("ar")
-
-
-# ---------------------------------------------------------------------- render
-
-
 def test_freshness_state_is_rendered_in_the_current_language():
     try:
         i18n.set_language("en")
@@ -460,7 +436,7 @@ def test_version_is_shown_to_users():
     try:
         assert version.__version__ in strings.version_line()
         assert version.__version__ in strings.settings_text(
-            True, 0, 0, False, 0, [], None, True, "en"
+            True, False, 0, [], None, "en"
         )
     finally:
         i18n.set_language("ar")

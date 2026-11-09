@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.15] - 2026-11-09
+
+### Removed
+
+- Quiet hours are gone completely: the Settings button and screen, the per-user
+  start/end hours, the "watch alerts respect quiet hours" toggle, the
+  `QUIET_START` / `QUIET_END` configuration, and the send-time check for both
+  watch and discovery alerts. Alerts now arrive whenever an event is detected.
+
 ## [3.7.14] - 2026-11-09
 
 ### Added

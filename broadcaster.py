@@ -10,7 +10,6 @@ import secrets
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from datetime import date as date_cls
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +21,7 @@ from links import cinema_page_url, movie_page_url
 from metadata import display_language
 from models import DiscoveryEvent, format_key
 from notifier import TelegramSender, UserBlocked
-from timeutil import is_quiet_time, local_date, today_iso
+from timeutil import local_date, today_iso
 from utils import json_list
 from watcher import BOOKING_OPENED, NEW_DATE_OPENED, NEW_SHOWTIMES, alert_allowed
 
@@ -195,8 +194,6 @@ class Broadcaster:
         hall = format_key(sub.get("hall_type")) if sub.get("hall_type") else "*"
         if hall != "*":
             matching = [_event_for_hall(event, hall) for event in matching]
-        if self._is_quiet(sub, matching, now):
-            return 0
         day = self._local_day(now)
         count = await self.db.get_discovery_count(int(sub["user_id"]), day)
         if count >= self.settings.discovery_daily_cap:
@@ -265,29 +262,6 @@ class Broadcaster:
                 continue
             result.append(event)
         return result
-
-    def _is_quiet(self, sub: dict[str, Any], events: list[DiscoveryEvent], now: float) -> bool:
-        start = int(
-            sub.get("quiet_start")
-            if sub.get("quiet_start") is not None
-            else self.settings.quiet_start
-        )
-        end = int(
-            sub.get("quiet_end") if sub.get("quiet_end") is not None else self.settings.quiet_end
-        )
-        if not is_quiet_time(now, start, end, self.settings.timezone):
-            return False
-        today = local_date(now, self.settings.timezone)
-        for event in events:
-            if not event.date:
-                continue
-            try:
-                event_date = date_cls.fromisoformat(event.date)
-            except (TypeError, ValueError):
-                continue
-            if 0 <= (event_date - today).days <= 1:
-                return False
-        return True
 
     def _local_day(self, now: float) -> str:
         return local_date(now, self.settings.timezone).isoformat()

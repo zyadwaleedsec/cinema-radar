@@ -280,10 +280,9 @@ def test_destructive_actions_need_confirmation():
     assert "w:del:9" in _callbacks(keyboards.watch_detail_keyboard({"id": 9}))
 
 
-def test_settings_has_delete_data_and_custom_quiet_time():
+def test_settings_has_delete_data():
     settings = keyboards.settings_keyboard({"notify_cancellations": 1}, {"active": True})
     assert "del:ask" in _callbacks(settings)
-    assert "q:cust" in _callbacks(keyboards.quiet_keyboard(23, 8))
 
 
 def test_manual_payment_has_copy_button():
@@ -367,7 +366,6 @@ def test_arabic_counts_use_dual_and_plural_forms():
     assert "5 فروع" in ar.confirm_window("Film", "2026-11-06", "morning", 5)
     assert "4 كراسي" in ar.watch_row("Branch", "2026-11-06", "Film", "18:30", "MAX", "AVAILABLE", 4)
     assert "3 أفلام" in ar.search_results("x", 3, 3)
-    assert "8 صباحاً" in ar.quiet_custom_prompt()
 
 
 @pytest.mark.asyncio
@@ -423,16 +421,6 @@ def test_command_scopes_keep_admin_commands_private():
     assert {"start", "add", "search", "watches", "settings"} <= public
     assert public.isdisjoint(admin)
     assert {"admin", "grant", "revoke", "imax"} <= admin
-
-
-def test_custom_quiet_range_parsing():
-    from handlers.settings import parse_quiet_range
-
-    assert parse_quiet_range("23-8") == (23, 8)
-    assert parse_quiet_range(" 0 – 7 ") == (0, 7)
-    assert parse_quiet_range("24-8") is None
-    assert parse_quiet_range("23:30-8:30") is None
-    assert parse_quiet_range("night") is None
 
 
 def test_truncate_does_not_split_html_tags_or_entities():

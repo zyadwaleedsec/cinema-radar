@@ -250,13 +250,10 @@ BTN_BACK_TO_SHOWTIMES = "⬅️ رجوع للحفلات"
 BTN_VODAFONE_CASH = "فودافون كاش"
 BTN_INSTAPAY = "إنستاباي"
 BTN_CANCELLATIONS = "🪑 رجوع الكراسي"
-BTN_QUIET_HOURS = "🕰️ ساعات الهدوء"
-BTN_QUIET_CUSTOM = "🕰️ وقت مخصص"
 BTN_DISCOVERY_ALERTS = "🎬 تنبيهات الأفلام والمواعيد"
 BTN_BRANCHES_FILTER = "🎯 الفروع"
 BTN_TYPES_FILTER = "📌 الأنواع"
 BTN_HALL_FILTER = "🎭 القاعة"
-BTN_QUIET_WATCHES = "تنبيهات المراقبات بتحترم الهدوء"
 BTN_DELETE_MY_DATA = "🗑️ امسح بياناتي"
 BTN_SECTION_ALERTS = "🔔 التنبيهات"
 BTN_SECTION_FILTERS = "🎯 فلاتر الأفلام"
@@ -1506,19 +1503,15 @@ def alert_footer() -> str:
 # ------------------------------------------------------------------- settings
 def settings_text(
     notify_cancellations: bool,
-    quiet_start: int,
-    quiet_end: int,
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
     hall_type: str | None,
-    quiet_watches: bool = True,
     language: str | None = None,
 ) -> str:
     types = "، ".join(event_type_label(t) for t in event_types) or "كل الأنواع"
     branches = "كل الفروع" if branch_count == 0 else _branches(branch_count)
     hall = hall_type or "كل القاعات"
-    watch_quiet = "وبتشمل المراقبات ✅" if quiet_watches else "والمراقبات شغالة دايماً 🔔"
     hint = (
         ""
         if discovery_enabled
@@ -1529,8 +1522,6 @@ def settings_text(
         "<b>🔔 التنبيهات</b>\n"
         "<i>إيه اللي يوصلك، وإمتى.</i>\n"
         f"• رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}\n"
-        f"• ساعات الهدوء: {format_time(f'{quiet_start}:00')} → {format_time(f'{quiet_end}:00')}\n"
-        f"  <i>{watch_quiet}</i>\n"
         f"• الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
         hint,
         "<b>🎯 فلاتر تنبيهات الأفلام</b>\n"
@@ -1542,33 +1533,6 @@ def settings_text(
         f"• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         version_line(),
     )
-
-
-def quiet_hours_text(start: int, end: int, quiet_watches: bool = True) -> str:
-    watches = (
-        "وتنبيهات المراقبات بتحترم الوقت ده كمان ✅"
-        if quiet_watches
-        else "لكن تنبيهات المراقبات شغالة حتى في الوقت ده 🔔"
-    )
-    return _blocks(
-        f"🕰️ <b>ساعات الهدوء</b>\n{DIVIDER}",
-        f"من <b>{format_time(f'{start}:00')}</b> لـ <b>{format_time(f'{end}:00')}</b>.",
-        "مش هنبعت تنبيهات في الوقت ده،\nإلا لو الحفلة النهاردة أو بكرة.",
-        watches,
-        "اختار وقت جاهز، أو اضغط <b>وقت مخصص</b> وابعت مثلًا <code>23-8</code>.",
-    )
-
-
-def quiet_custom_prompt() -> str:
-    return _blocks(
-        f"🕰️ <b>وقت مخصص</b>\n{DIVIDER}",
-        "ابعت البداية والنهاية بالساعات فقط،\nمثلًا: <code>23-8</code> (من 11 مساءً لـ 8 صباحاً).",
-        "الساعة بنظام 24 ساعة (0 = 12 بالليل).",
-    )
-
-
-def quiet_custom_invalid() -> str:
-    return "مش فاهم الوقت ده 🤔 ابعت مثلًا <code>23-8</code> (من 11 مساءً لـ 8 صباحاً)."
 
 
 def choose_branches_text() -> str:
@@ -2298,13 +2262,6 @@ def delete_me_done() -> str:
     return _blocks(
         "✅ <b>مسحنا كل بياناتك</b>",
         "لو حابب ترجع، استخدم /start في أي وقت.",
-    )
-
-
-def quiet_hours_set(start: int, end: int) -> str:
-    return (
-        f"✅ <b>ساعات الهدوء اتظبطت</b>\n"
-        f"من {format_time(f'{start}:00')} لـ {format_time(f'{end}:00')}"
     )
 
 

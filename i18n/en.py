@@ -253,13 +253,10 @@ BTN_BACK_TO_SHOWTIMES = "⬅️ Back to showtimes"
 BTN_VODAFONE_CASH = "Vodafone Cash"
 BTN_INSTAPAY = "InstaPay"
 BTN_CANCELLATIONS = "🪑 Seats back"
-BTN_QUIET_HOURS = "🕰️ Quiet hours"
-BTN_QUIET_CUSTOM = "🕰️ Custom time"
 BTN_DISCOVERY_ALERTS = "🎬 Movie and showtime alerts"
 BTN_BRANCHES_FILTER = "🎯 Branches"
 BTN_TYPES_FILTER = "📌 Types"
 BTN_HALL_FILTER = "🎭 Hall"
-BTN_QUIET_WATCHES = "Watch alerts respect quiet hours"
 BTN_DELETE_MY_DATA = "🗑️ Erase my data"
 BTN_SECTION_ALERTS = "🔔 Alerts"
 BTN_SECTION_FILTERS = "🎯 Movie filters"
@@ -1491,19 +1488,15 @@ def alert_footer() -> str:
 # ------------------------------------------------------------------- settings
 def settings_text(
     notify_cancellations: bool,
-    quiet_start: int,
-    quiet_end: int,
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
     hall_type: str | None,
-    quiet_watches: bool = True,
     language: str | None = None,
 ) -> str:
     types = ", ".join(event_type_label(t) for t in event_types) or "All types"
     branches = "All branches" if branch_count == 0 else _count(branch_count, "branch", "branches")
     hall = hall_type or "All halls"
-    watch_quiet = "and watches are included ✅" if quiet_watches else "watches always alert 🔔"
     hint = (
         ""
         if discovery_enabled
@@ -1515,8 +1508,6 @@ def settings_text(
         "<b>🔔 Alerts</b>\n"
         "<i>What reaches you, and when.</i>\n"
         f"• Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}\n"
-        f"• Quiet hours: {format_time(f'{quiet_start}:00')} → {format_time(f'{quiet_end}:00')}\n"
-        f"  <i>{watch_quiet}</i>\n"
         f"• New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
         hint,
         "<b>🎯 Movie-alert filters</b>\n"
@@ -1528,33 +1519,6 @@ def settings_text(
         f"• Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
         version_line(),
     )
-
-
-def quiet_hours_text(start: int, end: int, quiet_watches: bool = True) -> str:
-    watches = (
-        "Watch alerts respect these hours too ✅"
-        if quiet_watches
-        else "Watch alerts still arrive during these hours 🔔"
-    )
-    return _blocks(
-        f"🕰️ <b>Quiet hours</b>\n{DIVIDER}",
-        f"From <b>{format_time(f'{start}:00')}</b> to <b>{format_time(f'{end}:00')}</b>.",
-        "No alerts during these hours,\nunless the show is today or tomorrow.",
-        watches,
-        "Pick a preset, or tap <b>Custom time</b> and send something like <code>23-8</code>.",
-    )
-
-
-def quiet_custom_prompt() -> str:
-    return _blocks(
-        f"🕰️ <b>Custom time</b>\n{DIVIDER}",
-        "Send the start and end hours only,\nfor example: <code>23-8</code> (11 PM to 8 AM).",
-        "24-hour clock (0 = midnight).",
-    )
-
-
-def quiet_custom_invalid() -> str:
-    return "I didn't catch that time 🤔 Send something like <code>23-8</code> (11 PM to 8 AM)."
 
 
 def choose_branches_text() -> str:
@@ -2248,13 +2212,6 @@ def delete_me_done() -> str:
     return _blocks(
         "✅ <b>All your data is deleted</b>",
         "You can come back anytime with /start.",
-    )
-
-
-def quiet_hours_set(start: int, end: int) -> str:
-    return (
-        f"✅ <b>Quiet hours set</b>\n"
-        f"From {format_time(f'{start}:00')} to {format_time(f'{end}:00')}"
     )
 
 

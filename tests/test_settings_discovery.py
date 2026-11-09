@@ -37,8 +37,8 @@ def test_filters_chosen_while_off_are_remembered():
 def test_settings_explains_how_to_turn_alerts_on():
     i18n.set_language("ar")
     try:
-        off = strings.settings_text(True, 0, 0, False, 0, [], None)
-        on = strings.settings_text(True, 0, 0, True, 0, [], None)
+        off = strings.settings_text(True, False, 0, [], None)
+        on = strings.settings_text(True, True, 0, [], None)
 
         assert "فعّل تنبيهات الأفلام والمواعيد" in off
         assert "فعّل تنبيهات الأفلام والمواعيد" not in on
@@ -64,7 +64,7 @@ def test_english_copy_uses_the_same_wording():
         assert "Movie and showtime alerts" in strings.onboard_alerts()
         assert "showtime" in strings.BTN_DISCOVERY_ALERTS.lower()
         assert "New movies and showtimes" in strings.settings_text(
-            True, 0, 0, True, 0, [], None, True, "en"
+            True, True, 0, [], None, "en"
         )
     finally:
         i18n.set_language("ar")

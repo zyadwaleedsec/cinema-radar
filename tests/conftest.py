@@ -53,8 +53,6 @@ def test_settings(tmp_path) -> Settings:
         discovery_flap_window=300,
         discovery_confirm_network=False,
         discovery_daily_cap=10,
-        quiet_start=0,
-        quiet_end=0,
         telegram_rate_per_second=25.0,
         telegram_per_chat_per_second=1.0,
         free_watch_limit=2,
