@@ -10,7 +10,7 @@ import strings
 from broadcaster import (
     DIGEST_LOGO_PATH,
     MAX_DIGEST_CHARS,
-    MAX_DIGEST_LINES,
+    MAX_DIGEST_EVENTS,
     Broadcaster,
     _digest_page,
     _event_line,
@@ -158,17 +158,21 @@ def test_booking_opened_card_has_its_own_copy():
     )
 
     i18n.set_language("en")
-    english = _event_text(event)
+    english = _event_text(event, opened_date="2026-11-09")
     assert "Booking just opened" in english
+    assert "Booking opened:" in english and "Nov 9" in english
     assert "9:30 PM" in english and "11:45 PM" in english
 
     i18n.set_language("ar")
-    arabic = _event_text(event)
+    arabic = _event_text(event, opened_date="2026-11-09")
     assert "الحجز فتح" in arabic
+    assert "09/11" in arabic
     assert "9:30 م" in arabic
 
-    line = _event_line(event)
+    line = _event_line(event, opened_date="2026-11-09", multiline=True)
     assert "الحجز فتح" in line
+    assert "09/11" in line
+    assert "12/16" in line or "16/12" in line
 
 
 async def test_new_showtimes_subscribers_also_hear_when_booking_opens(db, test_settings):
@@ -202,10 +206,10 @@ async def test_one_broken_subscriber_does_not_block_the_rest(db, test_settings):
     broadcaster = Broadcaster(test_settings, db, sender)
     original = broadcaster._build_message
 
-    async def flaky(telegram_id, events, titles=None):
+    async def flaky(telegram_id, events, titles=None, now=None):
         if telegram_id == 961:
             raise RuntimeError("broken preference row")
-        return await original(telegram_id, events, titles=titles)
+        return await original(telegram_id, events, titles=titles, now=now)
 
     broadcaster._build_message = flaky
     event = DiscoveryEvent(
@@ -573,12 +577,14 @@ async def test_digest_caps_lines_and_summarises_the_rest(db, test_settings):
 
     text, keyboard = await broadcaster._build_message(12345, events)
 
-    assert len([line for line in text.splitlines() if "• " in line]) == MAX_DIGEST_LINES
-    assert "3 تحديثات جديدة" in text
+    assert "15 تحديث جديد" in text
+    assert f"و{len(events) - MAX_DIGEST_EVENTS} تحديثات جديدة كمان" in text
+    assert "Movie 0" in text
+    assert f"Movie {MAX_DIGEST_EVENTS}" not in text
     token = next(cb for cb in _callbacks(keyboard) if cb.startswith("dw:")).split(":", 1)[1]
     action = await db.get_discovery_action(token)
     assert action is not None
-    assert len(json.loads(action["payload"])) == MAX_DIGEST_LINES
+    assert len(json.loads(action["payload"])) == MAX_DIGEST_EVENTS
 
 
 def test_showtime_lines_cap_the_visible_times():
@@ -647,5 +653,5 @@ def test_digest_stops_before_the_photo_caption_limit():
 
     visible, lines = _digest_page(events, {})
 
-    assert 0 < len(visible) < MAX_DIGEST_LINES
+    assert 0 < len(visible) <= MAX_DIGEST_EVENTS
     assert sum(len(line) + 3 for line in lines) <= MAX_DIGEST_CHARS

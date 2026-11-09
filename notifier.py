@@ -19,6 +19,7 @@ from http_client import TokenBucket
 from keyboards import watch_alert_keyboard, watch_expired_keyboard
 from links import watch_cinema_url, watch_movie_url
 from metadata import display_language
+from timeutil import today_iso
 
 logger = logging.getLogger(__name__)
 
@@ -285,6 +286,7 @@ class Notifier:
         ).strip()
         movie_scope = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
         times = list(event.times or ())
+        opened_date = today_iso(self.settings.timezone)
         if event.kind == "NEW_DATE_OPENED":
             text = strings.alert_new_date(
                 movie_title,
@@ -302,6 +304,7 @@ class Notifier:
                     showtime.date,
                     times,
                     event.seats_available,
+                    opened_date,
                 )
             else:
                 text = strings.alert_booking_opened(
@@ -311,6 +314,7 @@ class Notifier:
                     watch["branch_name"],
                     event.seats_available,
                     showtime.date,
+                    opened_date,
                 )
         elif event.kind == "SEATS_AVAILABLE":
             if movie_scope and len(times) > 1:

@@ -198,6 +198,13 @@ def relative_date(value: str, today: date_cls | None = None) -> str:
     return f"{_WEEKDAYS_EN[d.weekday()]} {d.day}/{d.month:02d}"
 
 
+def _opened_day(value: str | None) -> str:
+    """The day booking actually opened, with a relative and a short date."""
+
+    day = value or date_cls.today().isoformat()
+    return f"{relative_date(day)} · {format_date(day)}"
+
+
 # --------------------------------------------------------------------- buttons
 BTN_ADD_WATCH = "➕ Add a watch"
 BTN_SEARCH = "🔎 Find a movie"
@@ -1332,14 +1339,21 @@ def watch_expired_row(movie: str, branch: str, date: str, showtime: str) -> str:
 
 # --------------------------------------------------------------------- alerts
 def alert_booking_opened(
-    movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
+    movie: str,
+    hall: str,
+    time: str,
+    branch: str,
+    seats: int | None,
+    date: str,
+    opened_date: str | None = None,
 ) -> str:
     return _blocks(
         f"🎟️ <b>Booking opened</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
+            f"🗓️ Booking opened: {_opened_day(opened_date)}",
+            f"📅 Screening: {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
@@ -1369,6 +1383,7 @@ def alert_movie_booking_opened(
     date: str,
     times: list[str],
     seats: int | None = None,
+    opened_date: str | None = None,
 ) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
@@ -1377,7 +1392,8 @@ def alert_movie_booking_opened(
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
+            f"🗓️ Booking opened: {_opened_day(opened_date)}",
+            f"📅 Screening: {relative_date(date)}",
             f"🕘 {joined}{more}" if joined else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
@@ -1856,6 +1872,7 @@ def discovery_booking_opened(
     times: list[str],
     provider: str | None = None,
     hall: str | None = None,
+    opened_date: str | None = None,
 ) -> str:
     joined = " · ".join(format_time(t) for t in times[:6])
     more = " and more" if len(times) > 6 else ""
@@ -1863,7 +1880,8 @@ def discovery_booking_opened(
         "🎟️ <b>Booking just opened</b>",
         DIVIDER,
         _place(movie, branch, provider),
-        f"📅 {relative_date(date)}",
+        f"🗓️ Booking opened: {_opened_day(opened_date)}",
+        f"📅 Screening: {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}{more}",
         "🏁 <i>Seats are on sale now — book before they go.</i>",
@@ -1896,7 +1914,7 @@ def discovery_digest(
     provider: str | None = None,
     hidden: int = 0,
 ) -> str:
-    body = "\n".join(f"• {line}" for line in lines)
+    body = "\n\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     return _blocks(
         f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>",
@@ -2141,46 +2159,114 @@ def _hall_chip(hall: str | None) -> str:
     return f"🎭 {esc(hall)}" if hall else ""
 
 
-def _event_line_text(icon: str, name: object, *details: str) -> str:
+def _event_line_text(
+    icon: str, name: object, *details: str, multiline: bool = False
+) -> str:
     """One scannable update: the movie first, then its facts."""
 
-    meta = " · ".join(part for part in details if part)
+    parts = [part for part in details if part]
     head = f"{icon} <b>{esc(name)}</b>"
+    if multiline:
+        return _blocks(head, _stack(*parts))
+    meta = " · ".join(parts)
     return f"{head} — {meta}" if meta else head
 
 
-def discovery_line_upcoming(name: object, hall: str | None = None) -> str:
+def discovery_line_upcoming(
+    name: object, hall: str | None = None, *, multiline: bool = False
+) -> str:
+    if multiline:
+        return _event_line_text(
+            "🏁", name, "🎬 just released", _hall_chip(hall), multiline=True
+        )
     return _event_line_text("🏁", name, "just released", _hall_chip(hall))
 
 
-def discovery_line_new_movie(name: object, hall: str | None = None) -> str:
+def discovery_line_new_movie(
+    name: object, hall: str | None = None, *, multiline: bool = False
+) -> str:
+    if multiline:
+        return _event_line_text(
+            "🆕", name, "🎬 new movie", _hall_chip(hall), multiline=True
+        )
     return _event_line_text("🆕", name, "new movie", _hall_chip(hall))
 
 
 def discovery_line_new_date(
-    name: object, date_text: str, hall: str | None = None
+    name: object, date_text: str, hall: str | None = None, *, multiline: bool = False
 ) -> str:
+    if multiline:
+        return _event_line_text(
+            "📅",
+            name,
+            f"🗓️ New day: {relative_date(date_text)}",
+            _hall_chip(hall),
+            multiline=True,
+        )
     return _event_line_text("📅", name, "new day", relative_date(date_text), _hall_chip(hall))
 
 
 def discovery_line_new_showtimes(
-    name: object, times: tuple[str, ...], hall: str | None = None
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    multiline: bool = False,
 ) -> str:
     shown = times[:6]
     formatted = ", ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += ", and more"
-    return _event_line_text("🕐", name, formatted, _hall_chip(hall))
+    if multiline:
+        return _event_line_text(
+            "🕐",
+            name,
+            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🕐",
+        name,
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
 
 
 def discovery_line_booking_opened(
-    name: object, times: tuple[str, ...], hall: str | None = None
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    opened_date: str | None = None,
+    multiline: bool = False,
 ) -> str:
     shown = times[:6]
     formatted = ", ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += ", and more"
-    return _event_line_text("🎟️", name, "booking opened", formatted, _hall_chip(hall))
+    if multiline:
+        return _event_line_text(
+            "🎟️",
+            name,
+            f"🗓️ Booking opened: {_opened_day(opened_date)}",
+            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🎟️",
+        name,
+        "booking opened",
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
 
 
 # ---------------------------------------------------------------------- errors

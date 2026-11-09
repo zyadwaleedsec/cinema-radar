@@ -27,13 +27,12 @@ from watcher import BOOKING_OPENED, NEW_DATE_OPENED, NEW_SHOWTIMES, alert_allowe
 
 logger = logging.getLogger(__name__)
 
-#: A digest bigger than this is cut off and the rest is summarised.  Telegram
-#: rejects captions over 1024 characters, and twelve bullet lines already fill
-#: most of that budget on a phone.
-MAX_DIGEST_LINES = 12
+#: A digest is capped at this many update cards.  Each card spans several
+#: lines now, so a large count would overflow the photo caption.
+MAX_DIGEST_EVENTS = 5
 
 #: Photo captions are capped at 1024 characters by Telegram.  Stop adding
-#: lines at this budget so the header, divider and footer still fit and the
+#: cards at this budget so the header, divider and footer still fit and the
 #: digest arrives as one photo card instead of being rejected.
 MAX_DIGEST_CHARS = 800
 
@@ -208,7 +207,7 @@ class Broadcaster:
             titles = await self._localized_titles(branch_events, sub.get("lang"))
             with i18n.use(sub.get("lang")):
                 text, keyboard = await self._build_message(
-                    int(sub["telegram_id"]), branch_events, titles=titles
+                    int(sub["telegram_id"]), branch_events, titles=titles, now=now
                 )
             # The overview strips cinema-scraped artwork, so every alert
             # resolves official artwork from TMDB (cached for a month).  A
@@ -319,6 +318,7 @@ class Broadcaster:
         telegram_id: int,
         events: list[DiscoveryEvent],
         titles: dict[str, str] | None = None,
+        now: float | None = None,
     ) -> tuple[str, Any]:
         from keyboards import discovery_keyboard
 
@@ -326,9 +326,14 @@ class Broadcaster:
         first = events[0]
         branch_name = first.branch.name
         first_title = titles.get(first.movie.name) or first.movie.name
-        visible, lines = _digest_page(events, titles)
+        opened_date = (
+            local_date(now, self.settings.timezone).isoformat()
+            if now is not None
+            else today_iso(self.settings.timezone)
+        )
+        visible, lines = _digest_page(events, titles, opened_date)
         if len(events) == 1:
-            text = _event_text(first, first_title)
+            text = _event_text(first, first_title, opened_date)
         else:
             hidden = len(events) - len(visible)
             text = strings.discovery_digest(
@@ -394,9 +399,12 @@ class Broadcaster:
         if not channel:
             return
         titles = await self._localized_titles(events, i18n.DEFAULT_LANGUAGE)
+        opened_date = today_iso(self.settings.timezone)
         for event in events:
             with i18n.use(i18n.DEFAULT_LANGUAGE):
-                text = strings.discovery_channel(_event_text(event, titles.get(event.movie.name)))
+                text = strings.discovery_channel(
+                    _event_text(event, titles.get(event.movie.name), opened_date)
+                )
             photo = await self._poster(event.movie)
             try:
                 await self.sender.send(channel, text, photo_url=photo)
@@ -547,7 +555,11 @@ def _event_seats(event: DiscoveryEvent) -> int | None:
     return seats if seats and seats > 0 else None
 
 
-def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str:
+def _event_text(
+    event: DiscoveryEvent,
+    title_override: str | None = None,
+    opened_date: str | None = None,
+) -> str:
     provider = event.branch.provider
     movie_name = (title_override or event.movie.name or "").strip()
     hall = _event_formats(event)
@@ -572,6 +584,7 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
             list(event.times or ((event.showtime.time,) if event.showtime else ())),
             provider,
             hall,
+            opened_date,
         )
     else:
         text = strings.discovery_new_showtimes(
@@ -591,31 +604,59 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
     return text
 
 
-def _event_line(event: DiscoveryEvent, title_override: str | None = None) -> str:
+def _event_line(
+    event: DiscoveryEvent,
+    title_override: str | None = None,
+    opened_date: str | None = None,
+    *,
+    multiline: bool = False,
+) -> str:
     name = title_override or event.movie.name
     hall = _event_formats(event)
     if event.kind == "UPCOMING_MOVIE":
-        return strings.discovery_line_upcoming(name, hall)
+        return strings.discovery_line_upcoming(name, hall, multiline=multiline)
     if event.kind == "NEW_MOVIE":
-        return strings.discovery_line_new_movie(name, hall)
+        return strings.discovery_line_new_movie(name, hall, multiline=multiline)
     if event.kind == "NEW_DATE_OPENED":
-        return strings.discovery_line_new_date(name, event.date or "", hall)
+        return strings.discovery_line_new_date(
+            name, event.date or "", hall, multiline=multiline
+        )
     if event.kind == BOOKING_OPENED:
-        return strings.discovery_line_booking_opened(name, event.times or (), hall)
-    return strings.discovery_line_new_showtimes(name, event.times or (), hall)
+        return strings.discovery_line_booking_opened(
+            name,
+            event.times or (),
+            hall,
+            date_text=event.date,
+            opened_date=opened_date,
+            multiline=multiline,
+        )
+    return strings.discovery_line_new_showtimes(
+        name,
+        event.times or (),
+        hall,
+        date_text=event.date,
+        multiline=multiline,
+    )
 
 
 def _digest_page(
-    events: list[DiscoveryEvent], titles: dict[str, str]
+    events: list[DiscoveryEvent],
+    titles: dict[str, str],
+    opened_date: str | None = None,
 ) -> tuple[list[DiscoveryEvent], list[str]]:
-    """Pick the updates that fit both the line and photo-caption budgets."""
+    """Pick the update cards that fit the photo-caption budget."""
 
     visible: list[DiscoveryEvent] = []
     lines: list[str] = []
     used = 0
-    for event in events[:MAX_DIGEST_LINES]:
-        line = _event_line(event, titles.get(event.movie.name))
-        cost = len(line) + 3  # the bullet and its newline
+    for event in events[:MAX_DIGEST_EVENTS]:
+        line = _event_line(
+            event,
+            titles.get(event.movie.name),
+            opened_date,
+            multiline=True,
+        )
+        cost = len(line) + 3  # the gap between two cards
         if lines and used + cost > MAX_DIGEST_CHARS:
             break
         visible.append(event)

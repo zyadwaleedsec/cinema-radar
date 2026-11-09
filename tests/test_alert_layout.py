@@ -96,6 +96,7 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     assert lines[title_row + 2] == ""
     assert "Madinaty" in lines[title_row + 3]
     assert any("📅" in line and "🕐" not in line for line in lines)
+    assert any("الحجز فتح:" in line for line in lines)
     assert any("🕐" in line and "MAX" in line for line in lines)
     i18n.set_language("ar")
 

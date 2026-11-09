@@ -154,7 +154,9 @@ Sending:
 - One queue with a sender worker limited to 25 messages/second globally and 1
   message/second per chat. Retry on `RetryAfter`; deactivate subscriptions of
   users who blocked the bot.
-- Group multiple events from the same cycle into one message per user.
+- Group multiple events from the same cycle into one message per user. A digest
+  stacks one airy card per update, with the opened day, screening day, times and
+  format on separate lines.
 - Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 10).
 - Optional public channel: when `CHANNEL_ID` is set, post every confirmed event
   there too (one post per event, no user data).

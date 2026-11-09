@@ -195,6 +195,13 @@ def relative_date(value: str, today: date_cls | None = None) -> str:
     return f"{_WEEKDAYS_AR[d.weekday()]} {d.day}/{d.month:02d}"
 
 
+def _opened_day(value: str | None) -> str:
+    """The day booking actually opened, with a relative and a short date."""
+
+    day = value or date_cls.today().isoformat()
+    return f"{relative_date(day)} · {format_date(day)}"
+
+
 # --------------------------------------------------------------------- buttons
 BTN_ADD_WATCH = "➕ ضيف مراقبة"
 BTN_SEARCH = "🔎 دوّر على فيلم"
@@ -1343,14 +1350,21 @@ def watch_expired_row(movie: str, branch: str, date: str, showtime: str) -> str:
 
 # --------------------------------------------------------------------- alerts
 def alert_booking_opened(
-    movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
+    movie: str,
+    hall: str,
+    time: str,
+    branch: str,
+    seats: int | None,
+    date: str,
+    opened_date: str | None = None,
 ) -> str:
     return _blocks(
         f"🎟️ <b>الحجز فتح</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
+            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
+            f"📅 العرض: {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
@@ -1380,6 +1394,7 @@ def alert_movie_booking_opened(
     date: str,
     times: list[str],
     seats: int | None = None,
+    opened_date: str | None = None,
 ) -> str:
     joined = "، ".join(format_time(t) for t in times[:8])
     more = " وغيرها" if len(times) > 8 else ""
@@ -1388,7 +1403,8 @@ def alert_movie_booking_opened(
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
+            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
+            f"📅 العرض: {relative_date(date)}",
             f"🕘 {joined}{more}" if joined else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
@@ -1777,7 +1793,9 @@ _PDI = "\u2069"
 
 
 def _rtl(line: str) -> str:
-    return f"{_RLM}{line}" if line else line
+    if not line or line.startswith(_RLM):
+        return line
+    return f"{_RLM}{line}"
 
 
 def _ltr(value: str) -> str:
@@ -1884,6 +1902,7 @@ def discovery_booking_opened(
     times: list[str],
     provider: str | None = None,
     hall: str | None = None,
+    opened_date: str | None = None,
 ) -> str:
     joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
     more = " وغيرها" if len(times) > 6 else ""
@@ -1891,7 +1910,8 @@ def discovery_booking_opened(
         _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
-        _rtl(f"📅 {relative_date(date)}"),
+        _rtl(f"🗓️ الحجز فتح: {_opened_day(opened_date)}"),
+        _rtl(f"📅 العرض: {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}{more}"),
         _rtl("🏁 <i>الكراسي بقت على البيع… احجز قبل ما يخلص.</i>"),
@@ -1924,7 +1944,9 @@ def discovery_digest(
     provider: str | None = None,
     hidden: int = 0,
 ) -> str:
-    body = "\n".join(_rtl(f"• {line}") for line in lines)
+    body = "\n\n\n".join(
+        "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
+    )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     return _blocks(
         _rtl(f"🍿 <b>عندك {_updates(count)}</b>"),
@@ -2189,48 +2211,116 @@ def _hall_chip(hall: str | None) -> str:
     return f"🎭 {esc(hall)}" if hall else ""
 
 
-def _event_line_text(icon: str, name: object, *details: str) -> str:
+def _event_line_text(
+    icon: str, name: object, *details: str, multiline: bool = False
+) -> str:
     """One scannable update: the movie first, then its facts."""
 
-    meta = f" {_RLM}·{_RLM} ".join(part for part in details if part)
+    parts = [part for part in details if part]
     head = f"{icon} <b>{esc(name)}</b>"
+    if multiline:
+        return _blocks(head, _stack(*parts))
+    meta = f" {_RLM}·{_RLM} ".join(parts)
     return f"{head} — {meta}" if meta else head
 
 
-def discovery_line_upcoming(name: object, hall: str | None = None) -> str:
+def discovery_line_upcoming(
+    name: object, hall: str | None = None, *, multiline: bool = False
+) -> str:
+    if multiline:
+        return _event_line_text(
+            "🏁", name, "🎬 نزل أخيراً", _hall_chip(hall), multiline=True
+        )
     return _event_line_text("🏁", name, "نزل أخيراً", _hall_chip(hall))
 
 
-def discovery_line_new_movie(name: object, hall: str | None = None) -> str:
+def discovery_line_new_movie(
+    name: object, hall: str | None = None, *, multiline: bool = False
+) -> str:
+    if multiline:
+        return _event_line_text(
+            "🆕", name, "🎬 فيلم جديد", _hall_chip(hall), multiline=True
+        )
     return _event_line_text("🆕", name, "فيلم جديد", _hall_chip(hall))
 
 
 def discovery_line_new_date(
-    name: object, date_text: str, hall: str | None = None
+    name: object, date_text: str, hall: str | None = None, *, multiline: bool = False
 ) -> str:
+    if multiline:
+        return _event_line_text(
+            "📅",
+            name,
+            f"🗓️ يوم جديد: {relative_date(date_text)}",
+            _hall_chip(hall),
+            multiline=True,
+        )
     return _event_line_text(
         "📅", name, "يوم جديد", relative_date(date_text), _hall_chip(hall)
     )
 
 
 def discovery_line_new_showtimes(
-    name: object, times: tuple[str, ...], hall: str | None = None
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    multiline: bool = False,
 ) -> str:
     shown = times[:6]
     formatted = "، ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += " وغيرها"
-    return _event_line_text("🕐", name, formatted, _hall_chip(hall))
+    if multiline:
+        return _event_line_text(
+            "🕐",
+            name,
+            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🕐",
+        name,
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
 
 
 def discovery_line_booking_opened(
-    name: object, times: tuple[str, ...], hall: str | None = None
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    opened_date: str | None = None,
+    multiline: bool = False,
 ) -> str:
     shown = times[:6]
     formatted = "، ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += " وغيرها"
-    return _event_line_text("🎟️", name, "الحجز فتح", formatted, _hall_chip(hall))
+    if multiline:
+        return _event_line_text(
+            "🎟️",
+            name,
+            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
+            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🎟️",
+        name,
+        "الحجز فتح",
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
 
 
 # ---------------------------------------------------------------------- errors

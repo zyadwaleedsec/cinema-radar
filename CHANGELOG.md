@@ -11,6 +11,20 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-11-09
+
+### Added
+
+- Booking alerts now state the day the booking opened, alongside the screening
+  day, so a late alert never looks like it just happened.
+
+### Changed
+
+- Discovery digests are now a stack of airy update cards instead of dense
+  bullet lines. Each card gives the movie its own title line, then the opened
+  day, screening day, showtimes and format below, with blank lines between
+  cards so the whole digest is easy to scan on a phone.
+
 ## [3.8.0] - 2026-11-09
 
 ### Changed
