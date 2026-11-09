@@ -2121,11 +2121,11 @@ def stale_notice(minutes: int, degraded: bool) -> str:
         return ""
     if degraded:
         return (
-            f"\n\n\n⚠️ <i>The cinema is unavailable right now. Last update {minutes} min ago — "
+            f"\n\n⚠️ <i>The cinema is unavailable right now. Last update {minutes} min ago — "
             "data may be stale.</i>"
         )
     if minutes >= 10:
-        return f"\n\n\n<i>Last update {minutes} min ago.</i>"
+        return f"\n\n<i>Last update {minutes} min ago.</i>"
     return ""
 
 
@@ -2174,11 +2174,11 @@ def _short_error(error: object) -> str:
 
 
 def admin_discovery_branches_failed(error: object) -> str:
-    return f"⚠️ <b>Discovery couldn't load branches</b>\n\n\n<i>{_short_error(error)}</i>"
+    return f"⚠️ <b>Discovery couldn't load branches</b>\n\n<i>{_short_error(error)}</i>"
 
 
 def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return f"⚠️ <b>Discovery failed at {esc(branch)}</b>\n\n\n<i>{_short_error(error)}</i>"
+    return f"⚠️ <b>Discovery failed at {esc(branch)}</b>\n\n<i>{_short_error(error)}</i>"
 
 
 # ------------------------------------------------------------------ discovery

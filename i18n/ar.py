@@ -2142,7 +2142,7 @@ def admin_upstream_down(
     else:
         blocks.append(f"🔁 هجرب تاني خلال {retry_seconds} ثانية.")
         blocks.append("<i>لو المشكلة كملت، هوقف التنبيهات المؤقتة وأبلغك.</i>")
-    return "\n\n\n".join(_rtl(block) for block in blocks)
+    return "\n\n".join(_rtl(block) for block in blocks)
 
 
 def admin_upstream_recovered(minutes: int, provider: str | None = None) -> str:
@@ -2159,11 +2159,11 @@ def stale_notice(minutes: int, degraded: bool) -> str:
         return ""
     if degraded:
         return (
-            f"\n\n\n⚠️ <i>السينما مش متاحة دلوقتي. آخر تحديث قبل {minutes} دقيقة — "
+            f"\n\n⚠️ <i>السينما مش متاحة دلوقتي. آخر تحديث قبل {minutes} دقيقة — "
             "البيانات ممكن تكون قديمة.</i>"
         )
     if minutes >= 10:
-        return f"\n\n\n<i>آخر تحديث قبل {minutes} دقيقة.</i>"
+        return f"\n\n<i>آخر تحديث قبل {minutes} دقيقة.</i>"
     return ""
 
 
@@ -2212,7 +2212,7 @@ def _short_error(error: object) -> str:
 
 
 def admin_discovery_branches_failed(error: object) -> str:
-    return "\n\n\n".join(
+    return "\n\n".join(
         [
             _rtl("⚠️ <b>الاكتشاف مش قادر يجيب الفروع</b>"),
             _rtl(f"<i>{_short_error(error)}</i>"),
@@ -2221,7 +2221,7 @@ def admin_discovery_branches_failed(error: object) -> str:
 
 
 def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return "\n\n\n".join(
+    return "\n\n".join(
         [
             _rtl(f"⚠️ <b>الاكتشاف فشل في فرع {esc(branch)}</b>"),
             _rtl(f"<i>{_short_error(error)}</i>"),
