@@ -13,6 +13,7 @@ import deeplinks
 import strings
 from config import Settings
 from db import Database
+from handlers.settings import ALL_EVENT_TYPES
 from handlers.utils import edit, send
 from keyboards import (
     back_home_keyboard,
@@ -25,6 +26,13 @@ router = Router(name="common")
 
 # Resolve the copy at call time so onboarding follows the chosen language.
 ONBOARD_SCREENS = ("onboard_intro", "onboard_alerts", "onboard_safety")
+
+
+async def ensure_default_subscription(db: Database, user_id: int) -> None:
+    """Opt a new user into movie/showtime alerts, unless they already set one."""
+
+    if await db.get_subscription(user_id) is None:
+        await db.upsert_subscription(user_id, [], list(ALL_EVENT_TYPES), None, True)
 
 
 async def dashboard_text(
@@ -161,6 +169,9 @@ async def onboarding_step(
         user = await db.get_or_create_user(
             callback.from_user.id, watch_limit=settings.free_watch_limit
         )
+        # Movie/showtime alerts are on by default for new users, so a fresh
+        # account hears about every cinema from day one without extra taps.
+        await ensure_default_subscription(db, int(user["id"]))
         payload = deeplinks.take(callback.from_user.id)
         if (
             payload

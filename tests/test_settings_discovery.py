@@ -1,10 +1,13 @@
-"""Discovery must stay opt-in, and the feature must be discoverable."""
+"""New users get discovery by default; filter edits must not flip activation."""
 
 from __future__ import annotations
 
+import json
+
 import i18n
 import strings
-from handlers.settings import _subscription_values
+from handlers.common import ensure_default_subscription
+from handlers.settings import ALL_EVENT_TYPES, _subscription_values
 
 
 def test_filter_edits_never_activate_alerts():
@@ -32,6 +35,28 @@ def test_filters_chosen_while_off_are_remembered():
     assert values["active"] is False
     assert values["branch_ids"] == ["vox:madina"]
     assert values["event_types"] == ["NEW_MOVIE"]
+
+
+async def test_new_user_gets_an_active_default_subscription(db):
+    user = await db.get_or_create_user(555, watch_limit=2)
+
+    await ensure_default_subscription(db, int(user["id"]))
+
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None and sub["active"] == 1
+    assert json.loads(sub["branch_ids"]) == []
+    assert json.loads(sub["event_types"]) == list(ALL_EVENT_TYPES)
+
+
+async def test_default_subscription_never_overrides_an_existing_choice(db):
+    user = await db.get_or_create_user(556, watch_limit=2)
+    await db.upsert_subscription(int(user["id"]), ["vox:x"], ["NEW_MOVIE"], None, False)
+
+    await ensure_default_subscription(db, int(user["id"]))
+
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub["active"] == 0
+    assert json.loads(sub["event_types"]) == ["NEW_MOVIE"]
 
 
 def test_settings_explains_how_to_turn_alerts_on():

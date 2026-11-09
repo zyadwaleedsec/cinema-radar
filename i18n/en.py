@@ -440,7 +440,7 @@ def onboard_alerts() -> str:
         "🎟️ <b>Booking opened</b> — the moment a showtime goes on sale.",
         "🪑 <b>Seats came back</b> — when a sold-out show frees up.",
         "📅 <b>New date</b> — when a movie opens another day.",
-        "🍿 <b>A new movie or showtime</b> — if you turn on <b>Movie and showtime alerts</b>.",
+        "🍿 <b>A new movie or showtime</b> — <b>Movie and showtime alerts</b> are on by default; you can turn them off in Settings.",
         "⚙️ Set each type in <b>Settings</b>.",
     )
 

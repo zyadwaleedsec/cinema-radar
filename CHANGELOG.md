@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-11-09
+
+### Changed
+
+- Movie and showtime alerts are now enabled automatically for every new user
+  once onboarding finishes, instead of waiting for them to toggle it on in
+  Settings. Anyone can still turn it off, and an existing choice is never
+  overwritten.
+
 ## [3.11.3] - 2026-11-09
 
 ### Changed

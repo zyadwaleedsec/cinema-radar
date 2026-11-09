@@ -38,7 +38,8 @@ page.
   confirms that monitoring keeps running for new seats and bookings.
 - 🌍 **All-cinemas watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across VOX, Renaissance and Premiere at once.
-- 🆕 **Optional release alerts** for new movies, new dates and Coming Soon titles.
+- 🆕 **Release alerts on by default** for new movies, new dates and Coming Soon
+  titles.
 - 🔎 **Search in Arabic or English**, typos included — an Arabic name finds the
   English title the cinema actually lists, and Arabic queries fall back to TMDB.
 - 🎬 **Movie cards** with a TMDB poster, duration, rating, language, synopsis and
@@ -55,7 +56,7 @@ English**. Almost every step is an inline button; you only type a movie name whe
 searching. You choose the language before anything
 else, and Settings (`/language`) changes it later.
 
-  Current release: **v3.11.3** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v3.12.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

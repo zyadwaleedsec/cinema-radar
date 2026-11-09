@@ -13,7 +13,7 @@ Cinema Radar is a **public** Telegram bot that monitors VOX Cinemas and
 Renaissance Cinemas showtimes and tells users when booking opens or when a
 sold-out session frees up seats. Anyone with the link can use it; there is no
 invitation or allowlist. It also announces new movies, newly opened dates and
-new showtimes to users who opt in.
+new showtimes to users (on by default for new accounts).
 
 Users pick a branch, date, movie, showtime and optional screening format. The
 bot watches that target and sends an alert with a button that opens the cinema's
@@ -144,10 +144,12 @@ Detection:
 - Broadcast each event once only (idempotency key: event type + branch + movie +
   date).
 
-Subscriptions (opt-in, in Settings):
+Subscriptions (in Settings):
 
 - Toggle plus filters: branches (multi-select), event types, optional format.
-- Default: OFF. Nobody is auto-subscribed.
+- Default: ON for new users — the subscription is created automatically when
+  onboarding finishes, so every cinema is covered from day one. Anyone can turn
+  it off in Settings.
 
 Sending:
 
