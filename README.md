@@ -28,8 +28,8 @@ page.
   when every listed date is already full.
 - 🪑 **Seat threshold** — ask for 1–4 seats or a custom count (1–10) and only
   get the seat alert once that many are free.
-- 🎭 **Filter by format** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever the
-  selected cinemas actually sell; changing branches never leaves a dead filter.
+- 🎭 **Every format included** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever
+  the selected cinemas sell; alerts never skip a hall type.
 - 🏢 **Three cinemas** — VOX, Renaissance and Premiere run together; pick one
   in-app, or limit to a single cinema with `PROVIDERS` in `.env`.
 - 🔔 **Instant alerts** when booking opens, seats come back, or new showtimes appear.
@@ -43,7 +43,8 @@ page.
 - 🔎 **Search in Arabic or English**, typos included — an Arabic name finds the
   English title the cinema actually lists, and Arabic queries fall back to TMDB.
 - 🎬 **Movie cards** with a TMDB poster, duration, rating, language, synopsis and
-  trailer. In Arabic, alerts and cards use the Arabic title and overview.
+  trailer. Foreign films keep their English name; Arabic films and synopses use
+  Arabic.
 - 🌙 **Per-watch alert modes**, and a clean paged watch list.
 - 🔐 **Privacy first** — an explicit consent screen appears before anything is
   stored, `/delete_me` clears the bot's data, no card details are requested and
