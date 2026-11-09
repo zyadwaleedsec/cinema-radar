@@ -38,6 +38,7 @@ class TmdbMovie:
     tmdb_id: int | None = None
     original_title: str | None = None
     overview: str | None = None
+    original_language: str | None = None
 
 
 class TmdbClient:
@@ -166,6 +167,7 @@ def _parse_movie(raw: Any) -> TmdbMovie | None:
         tmdb_id = None
     original = str(raw.get("original_title") or "").strip() or None
     overview = str(raw.get("overview") or "").strip() or None
+    original_language = str(raw.get("original_language") or "").strip().lower() or None
     return TmdbMovie(
         name,
         release_year,
@@ -173,4 +175,5 @@ def _parse_movie(raw: Any) -> TmdbMovie | None:
         tmdb_id=tmdb_id,
         original_title=original,
         overview=overview,
+        original_language=original_language,
     )

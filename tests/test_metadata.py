@@ -9,19 +9,30 @@ from tmdb import ARABIC_LANGUAGE, ENGLISH_LANGUAGE, TmdbMovie
 class FakeClient:
     enabled = True
 
-    def __init__(self) -> None:
+    def __init__(self, original_language: str | None = "ar") -> None:
+        self.original_language = original_language
         self.details_calls: list[tuple[int, str]] = []
         self.search_calls: list[tuple[str, str]] = []
         self.fail_details = False
 
     async def resolve(self, title: str, year: int | None = None) -> TmdbMovie | None:
-        return TmdbMovie(title, year, "/poster.jpg", 42, title, "An English overview")
+        return TmdbMovie(
+            title, year, "/poster.jpg", 42, title, "An English overview", self.original_language
+        )
 
     async def details(self, tmdb_id: int, language: str = ARABIC_LANGUAGE) -> TmdbMovie | None:
         self.details_calls.append((tmdb_id, language))
         if self.fail_details:
             raise RuntimeError("tmdb down")
-        return TmdbMovie("فيلم عربي", 2026, "/ar.jpg", tmdb_id, "Original", "ملخص عربي")
+        return TmdbMovie(
+            "فيلم عربي",
+            2026,
+            "/ar.jpg",
+            tmdb_id,
+            "Original",
+            "ملخص عربي",
+            self.original_language,
+        )
 
     async def search(
         self, query: str, language: str = ENGLISH_LANGUAGE, limit: int = 20
@@ -49,7 +60,31 @@ async def test_localize_returns_arabic_title_and_overview():
     assert movie is not None
     assert movie.title == "فيلم عربي"
     assert movie.overview == "ملخص عربي"
+    assert movie.original_language == "ar"
     assert client.details_calls == [(42, ARABIC_LANGUAGE)]
+
+
+async def test_foreign_film_keeps_its_english_title_on_an_arabic_screen():
+    client = FakeClient(original_language="en")
+    service = TmdbMetadataService(client)
+
+    movie = await service.localize("English Title", language=ARABIC_LANGUAGE)
+
+    assert movie is not None
+    assert movie.title == "English Title"
+    # The synopsis can still be Arabic; only the name stays international.
+    assert movie.overview == "ملخص عربي"
+    assert movie.original_language == "en"
+
+
+async def test_unknown_original_language_keeps_the_arabic_title():
+    client = FakeClient(original_language=None)
+    service = TmdbMetadataService(client)
+
+    movie = await service.localize("English Title", language=ARABIC_LANGUAGE)
+
+    assert movie is not None
+    assert movie.title == "فيلم عربي"
 
 
 async def test_localize_falls_back_when_details_fail():

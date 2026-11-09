@@ -34,12 +34,21 @@ class LocalizedMovie:
     original_title: str | None = None
     year: int | None = None
     poster_path: str | None = None
+    original_language: str | None = None
+
+
+def _is_foreign(original_language: str | None) -> bool:
+    """True when a title is not originally Arabic and should keep its English name."""
+
+    return bool(original_language) and not original_language.startswith("ar")
 
 
 def _key(title: str, year: int | None, language: str) -> str:
     raw = f"{language}:{year or ''}:{title.strip().casefold()}"
     digest = hashlib.sha256(raw.encode("utf-8", "ignore")).hexdigest()[:32]
-    return f"meta:tmdb:{digest}"
+    # v2 entries also store the original language, which decides whether a
+    # foreign film keeps its English name.
+    return f"meta:tmdb:v2:{digest}"
 
 
 def display_language(code: object) -> str | None:
@@ -152,7 +161,14 @@ class TmdbMetadataService:
                 localized = None
             if localized is not None:
                 details = localized
+        original_language = (
+            details.original_language or found.original_language or ""
+        ).lower() or None
         title = (details.title or found.title or name).strip()
+        if _is_foreign(original_language):
+            # Egyptian audiences know a foreign film by its English name; the
+            # Arabic interface should not rename it (Dune, not كثيب).
+            title = (found.title or details.original_title or name).strip()
         if not title:
             return None
         return LocalizedMovie(
@@ -162,6 +178,7 @@ class TmdbMetadataService:
             original_title=details.original_title or found.original_title,
             year=details.year or found.year,
             poster_path=details.poster_path or found.poster_path,
+            original_language=original_language,
         )
 
 
@@ -173,6 +190,7 @@ def _to_dict(movie: LocalizedMovie) -> dict[str, Any]:
         "original_title": movie.original_title,
         "year": movie.year,
         "poster_path": movie.poster_path,
+        "original_language": movie.original_language,
     }
 
 
@@ -192,4 +210,6 @@ def _from_dict(data: dict[str, Any]) -> LocalizedMovie | None:
         original_title=str(data.get("original_title") or "").strip() or None,
         year=data.get("year"),
         poster_path=str(data.get("poster_path") or "").strip() or None,
+        original_language=str(data.get("original_language") or "").strip().lower()
+        or None,
     )

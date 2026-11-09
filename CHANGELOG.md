@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-11-09
+
+### Changed
+
+- Foreign films keep their English name in the Arabic interface. Only films
+  whose original language is Arabic get an Arabic title; the synopsis stays
+  translated either way. Older cached titles are refetched once.
+
 ## [3.14.0] - 2026-11-09
 
 ### Added
