@@ -1902,6 +1902,14 @@ def _ltr_time(value: str) -> str:
     return f"{_LRI}{format_time(value)}{_PDI}"
 
 
+def _more_showtimes(value: int) -> str:
+    """The tail of a capped time list, in natural Egyptian Arabic."""
+
+    if value == 1:
+        return "وحفلة كمان"
+    return f"و{_count(value, 'حفلة', 'حفلتين', 'حفلات', 'حفلة')} كمان"
+
+
 def _times_list(times: list[str] | tuple[str, ...], limit: int = 4) -> str:
     """Show a few showtimes and say exactly how many are left.
 
@@ -1914,8 +1922,7 @@ def _times_list(times: list[str] | tuple[str, ...], limit: int = 4) -> str:
     formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     hidden = max(0, len(values) - len(shown))
     if hidden:
-        more = _count(hidden, "حفلة", "حفلتين", "حفلات", "حفلة")
-        formatted += f"\n{_RLM}و{more} كمان"
+        formatted += f"\n{_RLM}{_more_showtimes(hidden)}"
     return formatted
 
 
@@ -2314,8 +2321,7 @@ def discovery_line_new_showtimes(
     shown = times[:6]
     formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
-        more = _count(len(times) - len(shown), "حفلة", "حفلتين", "حفلات", "حفلة")
-        formatted += f" و{more} كمان"
+        formatted += f" {_more_showtimes(len(times) - len(shown))}"
     if multiline:
         return _event_line_text(
             "🕐",
@@ -2346,8 +2352,7 @@ def discovery_line_booking_opened(
     shown = times[:6]
     formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
-        more = _count(len(times) - len(shown), "حفلة", "حفلتين", "حفلات", "حفلة")
-        formatted += f" و{more} كمان"
+        formatted += f" {_more_showtimes(len(times) - len(shown))}"
     if multiline:
         return _event_line_text(
             "🎟️",
