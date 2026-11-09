@@ -199,7 +199,7 @@ async def watch_movie_chosen(
             movie_id=movie_id,
         ),
         status=None,
-        expected_open_at=expected_opening_for(date),
+        expected_open_at=expected_opening_for(date, timezone=settings.timezone),
     )
     await answer(callback, strings.setting_saved(), alert=False)
     count = len(choice.get("times") or ()) or 1

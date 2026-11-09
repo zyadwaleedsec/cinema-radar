@@ -355,7 +355,10 @@ state remembers which dates were already recorded:
   silent baseline, so deploying the feature cannot re-announce months of
   pre-sales;
 - every later pass rescans a rotating pair of recorded dates, so
-  `NEW_MOVIE`/`NEW_SHOWTIMES` on a future date are still discovered.
+  `NEW_MOVIE`/`NEW_SHOWTIMES` on a future date are still discovered;
+- dates whose sessions are listed but still have no booking link are rescanned
+  first, because that is where a booking opening is most likely. One slot per
+  pass is reserved for a fully bookable date so normal rescans never starve.
 
 The date set comes from the overview request discovery already makes; each
 selected day costs one day-page request, and `DISCOVERY_FUTURE_DATES=0` turns
@@ -545,8 +548,11 @@ firing a whole-day fan-out; every bot call path supplies the movie.
    jitter.
 2. **Adaptive intervals** — screenings today and tomorrow use a 30 s fast lane
    (`POLL_SOON`) regardless of status, so a last-minute cancellation is caught.
-   Beyond that: 45 s open-with-seats, 45 s waiting, 60 s sold out, 180–300 s
-   for dates more than 7 days away, and 10 s burst near opening.
+   Beyond that: 45 s open-with-seats, 45 s waiting, 60 s sold out, and 180–300 s
+   for dates more than 7 days away. A far date whose sessions are listed but
+   not bookable yet uses `POLL_FAR_WAITING` (90 s) instead, and the 10 s burst
+   (`POLL_BURST`) takes precedence for any unbookable date inside the opening
+   window. Both pieces of state survive reschedules, not just the first run.
 3. **Request coalescing** — one in-flight fetch per
    `provider:branch:date`, or `provider:date:movie` for per-movie providers
    such as Premiere; all watchers of that target await the same future.
@@ -729,6 +735,7 @@ from `.env`. Secrets are only read from the environment.
 | `POLL_WAITING_FOR_OPEN` | `45` | Poll interval while waiting for booking |
 | `POLL_SOLD_OUT` | `60` | Poll interval when sold out |
 | `POLL_FAR_MIN` / `POLL_FAR_MAX` | `180` / `300` | Far-date interval range |
+| `POLL_FAR_WAITING` | `90` | Far-date interval when sessions have no booking link yet |
 | `POLL_BURST` | `10` | Burst interval near expected opening |
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
 | `WATCH_CONFIRM_DELAY` | `3` | Seconds before confirmation read |
@@ -760,6 +767,9 @@ from `.env`. Secrets are only read from the environment.
 | `TELEGRAM_RATE_PER_SECOND` | `25` | Global Telegram send rate |
 | `TELEGRAM_PER_CHAT_PER_SECOND` | `1` | Per-chat send rate |
 | `BROADCAST_LOG_DAYS` | `90` | Days of broadcast keys kept for duplicate suppression |
+| `MAINTENANCE_INTERVAL_HOURS` | `6` | Hours between database maintenance passes |
+| `DISCOVERY_ALERT_DAYS` | `30` | Days of per-user discovery counters kept |
+| `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
 | `QUIET_START` / `QUIET_END` | `23` / `8` | Default quiet hours |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
 | `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
@@ -1011,7 +1021,10 @@ if you rely on alerts overnight.
 - Menus read parsed JSON from the two-level cache. The watcher force-refreshes
   on its own schedule, so alert detection is never served from stale data.
 - SQLite runs in WAL mode with a 20 MB page cache, memory temp storage and a
-  5-second busy timeout.
+  5-second busy timeout. A maintenance task runs every
+  `MAINTENANCE_INTERVAL_HOURS`: it prunes discovery alert counters older than
+  `DISCOVERY_ALERT_DAYS`, checkpoints the WAL, and vacuums at most once every
+  `VACUUM_DAYS` (the last vacuum date is stored in `bot_meta`).
 - Top-level menu callbacks are acknowledged before any rendering, so a slow
   cache build cannot leave the button spinning.
 

@@ -291,6 +291,21 @@ async def run() -> None:
             # loop itself is a cheap no-op while nothing is due.
             await asyncio.sleep(10)
 
+    async def maintenance_loop() -> None:
+        while True:
+            try:
+                result = await db.run_maintenance(
+                    discovery_alert_days=settings.discovery_alert_days,
+                    vacuum_days=settings.vacuum_days,
+                )
+                if result["discovery_alerts_deleted"] or result["vacuumed"]:
+                    logger.info("Database maintenance: %s", result)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Database maintenance error")
+            await asyncio.sleep(max(1, int(settings.maintenance_interval_hours)) * 3600)
+
     async def stats_loop() -> None:
         last_day = None
         while True:
@@ -339,6 +354,7 @@ async def run() -> None:
         tasks.append(asyncio.create_task(watcher_loop(), name="watcher-loop"))
         tasks.append(asyncio.create_task(discovery_loop(), name="discovery-loop"))
         tasks.append(asyncio.create_task(stats_loop(), name="stats-loop"))
+        tasks.append(asyncio.create_task(maintenance_loop(), name="maintenance-loop"))
         tasks.append(asyncio.create_task(freshness_loop(), name="freshness-loop"))
         tasks.append(asyncio.create_task(health_loop(), name="health-loop"))
         await watcher.sync_targets()

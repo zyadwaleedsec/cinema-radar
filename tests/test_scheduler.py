@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 
 from models import AVAILABLE, SOLD_OUT, Showtime, TargetKey
-from scheduler import Scheduler
+from scheduler import Scheduler, expected_opening_for
 from timeutil import today_iso
 from watcher import Watcher
 
@@ -216,3 +216,66 @@ def test_soon_dates_get_the_fast_lane(test_settings):
     # Dates beyond the far horizon slow down to the 3-5 minute band.
     far = scheduler.compute_interval(target(8), AVAILABLE)
     assert 180.0 <= far <= 300.0
+
+def test_far_unbookable_dates_poll_faster(test_settings):
+    settings = replace(
+        test_settings,
+        poll_soon_days=1,
+        poll_far_min=180,
+        poll_far_max=300,
+        poll_far_waiting=90,
+        poll_burst=10,
+        poll_jitter=0.0,
+        far_date_days=7,
+    )
+    scheduler = Scheduler(settings, lambda: 0.0, random.Random(0))
+    today = date_cls.fromisoformat(today_iso(settings.timezone))
+    far = TargetKey(
+        provider="vox",
+        branch_id="b",
+        date=(today + timedelta(days=10)).isoformat(),
+        movie_id="m",
+    )
+
+    # Sessions exist but cannot be booked yet: the far band is too slow.
+    assert scheduler.compute_interval(far, AVAILABLE, bookable=False) == 90.0
+    # A bookable far date keeps the normal 3-5 minute band.
+    assert 180.0 <= scheduler.compute_interval(far, AVAILABLE, bookable=True) <= 300.0
+    # Unknown bookability stays conservative.
+    assert 180.0 <= scheduler.compute_interval(far, AVAILABLE) <= 300.0
+
+
+def test_opening_window_burst_applies_to_far_dates(test_settings):
+    settings = replace(
+        test_settings,
+        poll_soon_days=1,
+        poll_far_min=180,
+        poll_far_max=300,
+        poll_burst=10,
+        poll_opening_window_minutes=90,
+        poll_jitter=0.0,
+        far_date_days=7,
+    )
+    scheduler = Scheduler(settings, lambda: 0.0, random.Random(0))
+    today = date_cls.fromisoformat(today_iso(settings.timezone))
+    date = (today + timedelta(days=10)).isoformat()
+    far = TargetKey(provider="vox", branch_id="b", date=date, movie_id="m")
+    expected = expected_opening_for(date, timezone=settings.timezone)
+    now = expected.timestamp()
+
+    assert scheduler.compute_interval(
+        far, AVAILABLE, now=now, bookable=False, expected_open_at=expected
+    ) == 10.0
+
+    # Outside the window the faster-but-still-safe far-waiting cadence is used.
+    outside = now + 3 * 3600
+    assert scheduler.compute_interval(
+        far, AVAILABLE, now=outside, bookable=False, expected_open_at=expected
+    ) == 90.0
+
+
+def test_expected_opening_for_uses_local_midnight():
+    expected = expected_opening_for("2026-12-16", timezone="Africa/Cairo")
+    assert expected.hour == 0
+    assert expected.year == 2026 and expected.month == 12 and expected.day == 16
+    assert expected.utcoffset() == timedelta(hours=2)

@@ -17,7 +17,7 @@ from datetime import date as date_cls
 
 from config import Settings
 from models import AVAILABLE, NOT_AVAILABLE, SOLD_OUT, UNKNOWN, TargetKey
-from timeutil import today_iso
+from timeutil import resolve_timezone, today_iso
 
 
 @dataclass
@@ -27,6 +27,10 @@ class ScheduledTarget:
     interval: float
     status: str | None = None
     expected_open_at: datetime | None = None
+    #: Whether this date already exposes a booking link.  ``False`` means the
+    #: sessions are listed but nobody can book yet, so the date is polled more
+    #: often even when it is far away.
+    bookable: bool | None = None
     seq: int = 0
 
 
@@ -70,6 +74,7 @@ class Scheduler:
         expected_open_at: datetime | None = None,
         interval: float | None = None,
         now: float | None = None,
+        bookable: bool | None = None,
     ) -> ScheduledTarget:
         now = self._clock() if now is None else now
         if interval is None:
@@ -78,6 +83,7 @@ class Scheduler:
                 status=status,
                 now=now,
                 expected_open_at=expected_open_at,
+                bookable=bookable,
             )
         seq = next(self._counter)
         item = ScheduledTarget(
@@ -86,6 +92,7 @@ class Scheduler:
             interval=interval,
             status=status,
             expected_open_at=expected_open_at,
+            bookable=bookable,
             seq=seq,
         )
         self._targets[target.key] = item
@@ -100,6 +107,7 @@ class Scheduler:
         expected_open_at: datetime | None = None,
         interval: float | None = None,
         now: float | None = None,
+        bookable: bool | None = None,
     ) -> ScheduledTarget:
         now = self._clock() if now is None else now
         if interval is None:
@@ -109,6 +117,7 @@ class Scheduler:
                 now=now,
                 slowdown=slowdown,
                 expected_open_at=expected_open_at,
+                bookable=bookable,
             )
         return self.add(
             target,
@@ -116,6 +125,7 @@ class Scheduler:
             expected_open_at=expected_open_at,
             interval=interval,
             now=now,
+            bookable=bookable,
         )
 
     def remove(self, key: str) -> bool:
@@ -159,6 +169,7 @@ class Scheduler:
         now: float | None = None,
         slowdown: float = 1.0,
         expected_open_at: datetime | None = None,
+        bookable: bool | None = None,
     ) -> float:
         s = self.settings
         now = self._clock() if now is None else now
@@ -168,25 +179,38 @@ class Scheduler:
         except (TypeError, ValueError):
             days_away = 0
 
+        waiting = status in {NOT_AVAILABLE, UNKNOWN, None}
+        in_opening_window = False
+        if expected_open_at is not None:
+            expected = _as_aware(expected_open_at)
+            window = timedelta(minutes=s.poll_opening_window_minutes)
+            now_dt = datetime.fromtimestamp(now, tz=UTC)
+            in_opening_window = expected - window <= now_dt <= expected + window
+
         if days_away <= s.poll_soon_days:
             # A screening today or tomorrow gets the fast lane even when it is
             # already sold out: the last-minute cancellation is exactly what
             # the user is waiting for.
             base = float(s.poll_soon)
+        elif in_opening_window and (waiting or bookable is False):
+            # A listed-but-unbookable date must not be slowed down by the far
+            # horizon: the burst is how we catch the booking link the moment
+            # it appears.
+            base = float(s.poll_burst)
         elif days_away > s.far_date_days:
-            base = self._rng.uniform(s.poll_far_min, s.poll_far_max)
+            if bookable is False:
+                # Sessions exist but nobody can book yet.  Poll these far dates
+                # faster than the normal far band so an opening is noticed
+                # within a couple of minutes instead of five.
+                base = float(s.poll_far_waiting)
+            else:
+                base = self._rng.uniform(s.poll_far_min, s.poll_far_max)
         elif status == AVAILABLE:
             base = float(s.poll_open_with_seats)
         elif status == SOLD_OUT:
             base = float(s.poll_sold_out)
-        elif status in {NOT_AVAILABLE, UNKNOWN, None}:
+        elif waiting:
             base = float(s.poll_waiting_for_open)
-            if expected_open_at is not None:
-                now_dt = datetime.fromtimestamp(now, tz=UTC)
-                expected = _as_aware(expected_open_at)
-                window = timedelta(minutes=s.poll_opening_window_minutes)
-                if expected - window <= now_dt <= expected + window:
-                    base = float(s.poll_burst)
         else:
             base = float(s.poll_waiting_for_open)
 
@@ -195,11 +219,13 @@ class Scheduler:
         return max(5.0, interval)
 
 
-def expected_opening_for(date_str: str, hour: int = 0) -> datetime:
+def expected_opening_for(
+    date_str: str, hour: int = 0, timezone: str = "Africa/Cairo"
+) -> datetime:
     """Rough opening time used for the burst window (midnight local date)."""
 
     try:
         d = date_cls.fromisoformat(date_str)
     except (TypeError, ValueError):
-        d = date_cls.today()
-    return datetime(d.year, d.month, d.day, hour, tzinfo=UTC)
+        d = date_cls.fromisoformat(today_iso(timezone))
+    return datetime(d.year, d.month, d.day, hour, tzinfo=resolve_timezone(timezone))

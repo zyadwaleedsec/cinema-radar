@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
 from broadcaster import Broadcaster
 from db import utc_now_iso
-from discovery import DiscoveryJob
+from discovery import DiscoveryJob, _State
 from models import (
     AVAILABLE,
     SOLD_OUT,
@@ -766,3 +767,41 @@ async def test_legacy_state_baselines_bookability_silently(db, cache, test_setti
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 1
     assert broadcaster.events[-1].kind == "BOOKING_OPENED"
+
+@pytest.mark.asyncio
+async def test_future_scan_prefers_unbookable_dates(db, cache, test_settings, clock):
+    settings = replace(test_settings, discovery_future_dates=2)
+    job = DiscoveryJob(
+        settings,
+        db,
+        cache,
+        FakeProviders(FakeProvider(make_overview([]))),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    movie = Movie("HO1", "Movie A", "movie-a")
+    primary = "2026-12-16"
+    ready = "2026-12-17"
+    waiting = ("2026-12-18", "2026-12-19", "2026-12-20")
+    overview = _overview_with_dates([movie], (primary, ready, *waiting), primary)
+    previous = _State(
+        movies={movie.id},
+        dates={primary, ready, *waiting},
+        pairs=set(),
+        showtimes=set(),
+        flap={},
+        scanned={primary, ready, *waiting},
+        cursor=0,
+        bookable={f"{movie.id}|{ready}|10:45|MAX"},
+        bookable_dates={ready, *waiting},
+    )
+
+    now = datetime(2026, 12, 16, 9, tzinfo=UTC).timestamp()
+    plan = job._future_scan_plan(overview, previous, now)
+
+    # One slot is reserved for a fully bookable date so normal rescans do not
+    # starve while unbookable dates are prioritised.
+    assert len(plan.dates) == 2
+    assert plan.dates[0] in waiting
+    assert ready in plan.dates
+    assert plan.baseline_dates == frozenset()

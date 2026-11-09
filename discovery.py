@@ -709,10 +709,39 @@ class DiscoveryJob:
         ]
         rescan = [day for day in listed if day in previous.scanned and day not in pending]
 
-        ordered = sorted(pending) + new_dates + unseen
+        # Dates whose sessions are listed but still have no booking link are
+        # the most likely to produce a booking-opening alert, so read them
+        # first.  Keep one slot for a fully bookable date so a busy branch
+        # cannot starve normal rescans.
+        known_days = previous.bookable_dates or set()
+        bookable_days = {
+            _showtime_date(key) for key in (previous.bookable or set())
+        }
+        waiting = [
+            day for day in rescan if day in known_days and day not in bookable_days
+        ]
+        ready = [day for day in rescan if day not in waiting]
+
         cursor = previous.cursor % len(rescan) if rescan else 0
-        rotated = rescan[cursor:] + rescan[:cursor]
-        ordered += rotated
+
+        def _rotate(days: list[str]) -> list[str]:
+            start = cursor % len(days) if days else 0
+            return days[start:] + days[:start]
+
+        rotated_waiting = _rotate(waiting)
+        rotated_ready = _rotate(ready)
+        if rotated_waiting and rotated_ready and limit > 1:
+            rescan_order = (
+                rotated_waiting[: limit - 1]
+                + rotated_ready[:1]
+                + rotated_waiting[limit - 1 :]
+                + rotated_ready[1:]
+            )
+        else:
+            rescan_order = rotated_waiting + rotated_ready
+
+        ordered = sorted(pending) + new_dates + unseen
+        ordered += rescan_order
         selected = tuple(dict.fromkeys(ordered))[:limit]
 
         baseline = frozenset(day for day in selected if day in unseen)

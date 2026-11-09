@@ -558,7 +558,12 @@ class Watcher:
     async def _process_target(self, item: ScheduledTarget, now: float) -> int:
         target = item.target
         try:
-            return await self._process_target_inner(target, now)
+            return await self._process_target_inner(
+                target,
+                now,
+                expected_open_at=item.expected_open_at,
+                bookable=item.bookable,
+            )
         except Exception as exc:  # keep the target alive even on bugs
             logger.exception("Watcher error for %s", target.key)
             self.last_error = f"{type(exc).__name__}: {exc}"
@@ -568,10 +573,19 @@ class Watcher:
                 status=item.status or UNKNOWN,
                 slowdown=self.http.slowdown_factor * self.http.target_multiplier(target.key),
                 now=now,
+                expected_open_at=item.expected_open_at,
+                bookable=item.bookable,
             )
             return 0
 
-    async def _process_target_inner(self, target: TargetKey, now: float) -> int:
+    async def _process_target_inner(
+        self,
+        target: TargetKey,
+        now: float,
+        *,
+        expected_open_at: datetime | None = None,
+        bookable: bool | None = None,
+    ) -> int:
         watches = await self.db.active_watches_for_target(
             target.provider, target.branch_id, target.date, target.movie_id
         )
@@ -610,10 +624,16 @@ class Watcher:
                 status=watches[0].get("last_status") or UNKNOWN,
                 slowdown=self.http.slowdown_factor * self.http.target_multiplier(target.key),
                 now=now,
+                expected_open_at=expected_open_at,
+                bookable=bookable,
             )
             return 0
 
         movie_showtimes = [s for s in showtimes if s.movie_id == target.movie_id]
+        # A listed session without a booking link can open at any moment; keep
+        # that state across reschedules so far dates use the faster cadence.
+        if movie_showtimes:
+            bookable = any(s.booking_url for s in movie_showtimes)
         current_map = showtime_map(movie_showtimes)
         normal_watches = [w for w in watches if (w.get("date") or "") != "*"]
         all_dates_watches = [w for w in watches if (w.get("date") or "") == "*"]
@@ -632,7 +652,13 @@ class Watcher:
             await self._commit_baselines(updates, deferred)
             await self._store_snapshot(target, movie_showtimes)
             await self._update_watch_states(normal_watches, current_map, target.date)
-            self._reschedule(target, movie_showtimes, now)
+            self._reschedule(
+                target,
+                movie_showtimes,
+                now,
+                expected_open_at=expected_open_at,
+                bookable=bookable,
+            )
             return sent
 
         normal_events = compute_watch_events(
@@ -647,7 +673,13 @@ class Watcher:
             if confirmed is None:
                 # Upstream changed again or failed: keep the old snapshot and
                 # try next cycle; no half-confirmed alert.
-                self._reschedule(target, movie_showtimes, now)
+                self._reschedule(
+                    target,
+                    movie_showtimes,
+                    now,
+                    expected_open_at=expected_open_at,
+                    bookable=bookable,
+                )
                 return 0
             movie_showtimes = confirmed
             normal_events = compute_watch_events(
@@ -662,7 +694,13 @@ class Watcher:
         await self._commit_baselines(updates, deferred)
         await self._store_snapshot(target, movie_showtimes)
         await self._update_watch_states(normal_watches, showtime_map(movie_showtimes), target.date)
-        self._reschedule(target, movie_showtimes, now)
+        self._reschedule(
+            target,
+            movie_showtimes,
+            now,
+            expected_open_at=expected_open_at,
+            bookable=bookable,
+        )
         return sent
 
     async def _all_dates_candidates(
@@ -865,10 +903,25 @@ class Watcher:
             if watch.get("last_status") != status or watch.get("last_seats") != seats:
                 await self.db.update_watch_state(int(watch["id"]), status, seats)
 
-    def _reschedule(self, target: TargetKey, showtimes: list[Showtime], now: float) -> None:
+    def _reschedule(
+        self,
+        target: TargetKey,
+        showtimes: list[Showtime],
+        now: float,
+        *,
+        expected_open_at: datetime | None = None,
+        bookable: bool | None = None,
+    ) -> None:
         status = aggregate_status(showtimes)
         slowdown = self.http.slowdown_factor * self.http.target_multiplier(target.key)
-        self.scheduler.schedule(target, status=status, slowdown=slowdown, now=now)
+        self.scheduler.schedule(
+            target,
+            status=status,
+            slowdown=slowdown,
+            now=now,
+            expected_open_at=expected_open_at,
+            bookable=bookable,
+        )
 
 
 def aggregate_status(showtimes: Iterable[Showtime]) -> str:

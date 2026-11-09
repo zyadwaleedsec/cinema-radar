@@ -1804,7 +1804,7 @@ async def confirm_add(
     )
     if not all_dates:
         scheduler.add(
-            target, status=showtime.get("status"), expected_open_at=expected_opening_for(date)
+            target, status=showtime.get("status"), expected_open_at=expected_opening_for(date, timezone=settings.timezone)
         )
     await state.clear()
     if all_dates and new_day:

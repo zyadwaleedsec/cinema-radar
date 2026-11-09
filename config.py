@@ -164,6 +164,9 @@ class Settings:
     poll_sold_out: int = 60
     poll_far_min: int = 180
     poll_far_max: int = 300
+    #: Far dates whose sessions are listed but still have no booking link.  A
+    #: booking can open at any moment, so they skip the 3-5 minute far band.
+    poll_far_waiting: int = 90
     poll_burst: int = 10
     poll_opening_window_minutes: int = 90
     poll_jitter: float = 0.20
@@ -254,6 +257,11 @@ class Settings:
     stats_update_hour: int = 0
     daily_stats_days: int = 30
     broadcast_log_days: int = 90
+    #: How often the background maintenance task runs (hours), how long to keep
+    #: per-user discovery alerts, and how often a full VACUUM may run (days).
+    maintenance_interval_hours: int = 6
+    discovery_alert_days: int = 30
+    vacuum_days: int = 7
     # Cross-cinema watch: showtimes before this hour are "morning", at/after are
     # "evening".
     morning_end_hour: int = 17
@@ -307,6 +315,7 @@ class Settings:
             poll_sold_out=_env_int("POLL_SOLD_OUT", 60),
             poll_far_min=_env_int("POLL_FAR_MIN", 180),
             poll_far_max=_env_int("POLL_FAR_MAX", 300),
+            poll_far_waiting=_env_int("POLL_FAR_WAITING", 90),
             poll_burst=_env_int("POLL_BURST", 10),
             poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 90),
             poll_jitter=_env_float("POLL_JITTER", 0.20),
@@ -348,6 +357,9 @@ class Settings:
             stats_update_hour=_env_int("STATS_UPDATE_HOUR", 0),
             daily_stats_days=_env_int("DAILY_STATS_DAYS", 30),
             broadcast_log_days=_env_int("BROADCAST_LOG_DAYS", 90),
+            maintenance_interval_hours=_env_int("MAINTENANCE_INTERVAL_HOURS", 6),
+            discovery_alert_days=_env_int("DISCOVERY_ALERT_DAYS", 30),
+            vacuum_days=_env_int("VACUUM_DAYS", 7),
             morning_end_hour=_env_int("MORNING_END_HOUR", 17),
         )
 

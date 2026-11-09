@@ -566,21 +566,29 @@ def _watch_choices(events: list[DiscoveryEvent], titles: dict[str, str]) -> list
     return choices
 
 
+def _event_seats(event: DiscoveryEvent) -> int | None:
+    """Seat count of the display session, when the provider exposes one."""
+
+    seats = event.showtime.seats_available if event.showtime is not None else None
+    return seats if seats and seats > 0 else None
+
+
 def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str:
     provider = event.branch.provider
     movie_name = (title_override or event.movie.name or "").strip()
     hall = _event_formats(event)
+    seats = _event_seats(event)
     if event.kind == "UPCOMING_MOVIE":
         text = strings.discovery_upcoming_released(
-            movie_name, event.branch.name, event.date, hall, provider
+            movie_name, event.branch.name, event.date, hall, provider, seats
         )
     elif event.kind == "NEW_MOVIE":
         text = strings.discovery_new_movie(
-            movie_name, event.branch.name, event.date, hall, provider
+            movie_name, event.branch.name, event.date, hall, provider, seats
         )
     elif event.kind == "NEW_DATE_OPENED":
         text = strings.discovery_new_date(
-            movie_name, event.branch.name, event.date or "", provider, hall
+            movie_name, event.branch.name, event.date or "", provider, hall, seats
         )
     elif event.kind == BOOKING_OPENED:
         text = strings.discovery_booking_opened(
@@ -599,6 +607,7 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
             list(event.times or ((event.showtime.time,) if event.showtime else ())),
             provider,
             hall,
+            seats,
         )
     facts = strings.movie_facts(
         event.movie.duration_minutes, event.movie.rating, event.movie.language

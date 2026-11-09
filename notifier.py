@@ -252,6 +252,7 @@ class Notifier:
                 showtime.date,
                 times,
                 showtime.hall_type,
+                event.seats_available,
             )
         elif event.kind == "BOOKING_OPENED":
             if movie_scope and len(times) > 1:
@@ -295,6 +296,7 @@ class Notifier:
                 watch["branch_name"],
                 showtime.date,
                 list(event.times or (showtime.time,)),
+                event.seats_available,
             )
         facts = strings.movie_facts(
             watch.get("duration_minutes"), watch.get("rating"), watch.get("language")

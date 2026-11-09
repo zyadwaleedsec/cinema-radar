@@ -11,6 +11,40 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.13] - 2026-11-09
+
+### Changed
+
+- Unbookable future dates now skip the slow far-date band. When a branch lists
+  sessions but the booking link is still missing, the date is polled every
+  ~90 seconds instead of 3-5 minutes, and the 10-second opening burst now
+  applies before the far-date rule. Discovery also rescans those dates first,
+  while keeping one slot per pass for fully bookable dates.
+- The expected opening time is now built from the configured timezone, so the
+  burst window starts at local midnight rather than UTC midnight.
+- Available seat counts appear on new-date and new-showtime watch alerts and on
+  discovery cards whenever the provider exposes them. Cards that cover several
+  showtimes label the count as the earliest show.
+
+### Fixed
+
+- The scheduler no longer forgets a target's expected opening time or booking
+  state after its first run, so a booking opening is detected at the fast
+  cadence throughout the whole waiting period.
+
+### Added
+
+- Background database maintenance every six hours: per-user discovery alert
+  counters older than 30 days are pruned, the WAL is checkpointed, and a full
+  `VACUUM` runs at most once a week (tracked in `bot_meta`, so restarts do not
+  retrigger it). All values are configurable.
+
+### Tests
+
+- Added regressions for the faster far-date cadence, the opening burst on far
+  dates, the local-midnight opening time, unbookable-date scan priority,
+  database maintenance and the new seat lines in both languages.
+
 ## [3.7.12] - 2026-11-09
 
 ### Fixed

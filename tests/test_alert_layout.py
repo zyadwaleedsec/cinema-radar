@@ -98,6 +98,29 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     i18n.set_language("ar")
 
 
+def test_new_date_and_showtime_alerts_include_seats_when_known():
+    i18n.set_language("en")
+    date_text = strings.alert_new_date(
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX", 12
+    )
+    assert "🪑 12 seats available" in date_text
+
+    show_text = strings.alert_new_showtimes(
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], 3
+    )
+    assert "🪑 3 seats available" in show_text
+    assert "🪑" not in strings.alert_new_showtimes(
+        "Dune", "Madinaty", "2026-12-16", ["18:00"]
+    )
+
+    i18n.set_language("ar")
+    arabic = strings.alert_new_date(
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX", 12
+    )
+    assert "🪑 12 كرسي متاح" in arabic
+    i18n.set_language("ar")
+
+
 def test_showtime_alerts_leave_a_blank_line_between_sections():
     i18n.set_language("ar")
     text = strings.alert_new_showtimes("Dune", "Madinaty", "2026-12-16", ["18:00", "21:30"])

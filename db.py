@@ -1270,6 +1270,59 @@ class Database:
             (key, value),
         )
 
+    async def run_maintenance(
+        self,
+        *,
+        discovery_alert_days: int = 30,
+        vacuum_days: int = 7,
+        now: datetime | None = None,
+    ) -> dict[str, int | bool]:
+        """Housekeeping that keeps the SQLite file from growing forever.
+
+        Runs a passive WAL checkpoint every time, prunes per-user discovery
+        counters and performs a ``VACUUM`` at most once every ``vacuum_days``.
+        The vacuum date is tracked in ``bot_meta`` so a process restart does
+        not trigger it again.
+        """
+
+        now = now or datetime.now(UTC)
+        cutoff = (now - timedelta(days=max(1, int(discovery_alert_days)))).date().isoformat()
+
+        async with self._write_lock:
+            cur = await self.conn.execute(
+                "DELETE FROM discovery_alerts WHERE date < ?", (cutoff,)
+            )
+            deleted = max(0, int(cur.rowcount or 0))
+            await cur.close()
+            await self.conn.commit()
+            await self.conn.execute("PRAGMA optimize")
+            checkpoint = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            await checkpoint.close()
+
+        vacuumed = False
+        last_vacuum = await self.get_meta("last_vacuum_at")
+        due = True
+        if last_vacuum:
+            try:
+                due = now - datetime.fromisoformat(last_vacuum) >= timedelta(
+                    days=max(1, int(vacuum_days))
+                )
+            except ValueError:
+                due = True
+        if due:
+            async with self._write_lock:
+                await self.conn.execute("VACUUM")
+                checkpoint = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                await checkpoint.close()
+            await self.set_meta("last_vacuum_at", now.isoformat(timespec="seconds"))
+            vacuumed = True
+
+        return {
+            "discovery_alerts_deleted": deleted,
+            "vacuumed": vacuumed,
+            "checkpointed": True,
+        }
+
     # ----------------------------------------------------------------- feedback
     async def add_feedback(self, user_id: int, username: str | None, text: str) -> int:
         cur = await self.execute(

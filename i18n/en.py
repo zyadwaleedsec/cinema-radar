@@ -1411,6 +1411,7 @@ def alert_new_date(
     date: str,
     times: list[str],
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
@@ -1422,12 +1423,19 @@ def alert_new_date(
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
             f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats(seats)} available" if seats else "",
         ),
         "Open the page and see what's available.",
     )
 
 
-def alert_new_showtimes(movie: str, branch: str, date: str, times: list[str]) -> str:
+def alert_new_showtimes(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    seats: int | None = None,
+) -> str:
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
     return _blocks(
@@ -1437,6 +1445,7 @@ def alert_new_showtimes(movie: str, branch: str, date: str, times: list[str]) ->
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats(seats)} available" if seats else "",
         ),
         "Open the page and see what's available.",
     )
@@ -1812,6 +1821,7 @@ def discovery_new_movie(
     date: str | None,
     hall: str | None,
     provider: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         "🍿 <b>A new movie just opened</b>",
@@ -1819,6 +1829,7 @@ def discovery_new_movie(
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}" if date else "",
         f"🎭 {esc(hall)}" if hall else "",
+        f"🪑 {_seats(seats)} available" if seats else "",
         "✨ <i>First showtimes are live — book early.</i>",
     )
 
@@ -1829,6 +1840,7 @@ def discovery_new_date(
     date: str,
     provider: str | None = None,
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         "📅 <b>A new date just opened</b>",
@@ -1836,6 +1848,7 @@ def discovery_new_date(
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
+        f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🗓️ <i>The new dates are bookable now — pick your slot.</i>",
     )
 
@@ -1847,6 +1860,7 @@ def discovery_new_showtimes(
     times: list[str],
     provider: str | None = None,
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     joined = " · ".join(format_time(t) for t in times[:6])
     more = " and more" if len(times) > 6 else ""
@@ -1857,6 +1871,7 @@ def discovery_new_showtimes(
         f"📅 {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}{more}",
+        f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🍿 <i>Pick your show and go — before the good seats go.</i>",
     )
 
@@ -1888,6 +1903,7 @@ def discovery_upcoming_released(
     date: str | None,
     hall: str | None = None,
     provider: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         "🍿 <b>Finally — the movie you were waiting for is here</b>",
@@ -1895,6 +1911,7 @@ def discovery_upcoming_released(
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}" if date else "",
         f"🎭 {esc(hall)}" if hall else "",
+        f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🎬 <i>Book before it fills up.</i>",
     )
 

@@ -106,6 +106,35 @@ def test_english_card_uses_the_same_structure():
     i18n.set_language("ar")
 
 
+def test_event_text_shows_known_seat_counts():
+    i18n.set_language("en")
+    show = Showtime(
+        provider="vox",
+        branch_id="city-stars",
+        date="2026-11-05",
+        movie_id="m1",
+        movie_name="Dune",
+        time="21:30",
+        hall_type="MAX",
+        status="AVAILABLE",
+        seats_available=42,
+        booking_url="https://example/booking/1",
+    )
+    event = DiscoveryEvent(
+        kind="NEW_SHOWTIMES",
+        branch=Branch("city-stars", "City Stars", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-11-05",
+        showtime=show,
+        times=("21:30",),
+    )
+
+    text = _event_text(event)
+    assert "🪑 42 seats available at the earliest show" in text
+    assert "🪑" not in _event_text(replace(event, showtime=replace(show, seats_available=None)))
+    i18n.set_language("ar")
+
+
 def test_event_text_uses_the_branch_provider():
     i18n.set_language("ar")
     event = DiscoveryEvent(

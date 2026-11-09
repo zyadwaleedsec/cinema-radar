@@ -1422,6 +1422,7 @@ def alert_new_date(
     date: str,
     times: list[str],
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     joined = "، ".join(format_time(t) for t in times[:8])
     more = " وغيرها" if len(times) > 8 else ""
@@ -1433,12 +1434,19 @@ def alert_new_date(
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
             f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("افتح الصفحة وشوف المتاح."),
     )
 
 
-def alert_new_showtimes(movie: str, branch: str, date: str, times: list[str]) -> str:
+def alert_new_showtimes(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    seats: int | None = None,
+) -> str:
     joined = "، ".join(format_time(t) for t in times[:8])
     more = " وغيرها" if len(times) > 8 else ""
     return _blocks(
@@ -1448,6 +1456,7 @@ def alert_new_showtimes(movie: str, branch: str, date: str, times: list[str]) ->
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🕘 {joined}{more}" if joined else "",
+            f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("افتح الصفحة وشوف المتاح."),
     )
@@ -1836,6 +1845,7 @@ def discovery_new_movie(
     date: str | None,
     hall: str | None,
     provider: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         _rtl("🍿 <b>فيلم جديد فتح حجزه</b>"),
@@ -1843,6 +1853,7 @@ def discovery_new_movie(
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}") if date else "",
         _rtl(f"🎭 {esc(hall)}") if hall else "",
+        _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
         _rtl("✨ <i>أول حفلاته نزلت… خد مكانك من بدري.</i>"),
     )
 
@@ -1853,6 +1864,7 @@ def discovery_new_date(
     date: str,
     provider: str | None = None,
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         _rtl("📅 <b>يوم جديد فتح للحجز</b>"),
@@ -1860,6 +1872,7 @@ def discovery_new_date(
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
+        _rtl(f"🪑 {_seats_state(seats)} في أقرب حفلة") if seats else "",
         _rtl("🗓️ <i>المواعيد الجديدة بقت متاحة… شوف اللي يناسبك.</i>"),
     )
 
@@ -1871,6 +1884,7 @@ def discovery_new_showtimes(
     times: list[str],
     provider: str | None = None,
     hall: str | None = None,
+    seats: int | None = None,
 ) -> str:
     joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
     more = " وغيرها" if len(times) > 6 else ""
@@ -1881,6 +1895,7 @@ def discovery_new_showtimes(
         _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}{more}"),
+        _rtl(f"🪑 {_seats_state(seats)} في أقرب حفلة") if seats else "",
         _rtl("🍿 <i>اختار حفلتك ويلا بينا… قبل ما الكراسي تطير.</i>"),
     )
 
@@ -1916,6 +1931,7 @@ def discovery_upcoming_released(
     date: str | None,
     hall: str | None = None,
     provider: str | None = None,
+    seats: int | None = None,
 ) -> str:
     return _blocks(
         _rtl("🍿 <b>أخيرًا… الفيلم اللي مستنيه وصل</b>"),
@@ -1923,6 +1939,7 @@ def discovery_upcoming_released(
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}") if date else "",
         _rtl(f"🎭 {esc(hall)}") if hall else "",
+        _rtl(f"🪑 {_seats_state(seats)} في أقرب حفلة") if seats else "",
         _rtl("🎬 <i>احجز قبل ما يتكمل.</i>"),
     )
 
