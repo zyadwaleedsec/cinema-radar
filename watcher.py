@@ -37,19 +37,29 @@ SEATS_AVAILABLE = "SEATS_AVAILABLE"
 NEW_SHOWTIMES = "NEW_SHOWTIMES"
 NEW_DATE_OPENED = "NEW_DATE_OPENED"
 
-# Per-watch notification modes.
+# Per-watch notification modes.  Each one answers a different question, so a
+# user can ask for a new free seat without also hearing about a new day.
 MODE_ALL = "all"
 MODE_SEATS = "seats"
+MODE_SHOWTIMES = "showtimes"
 MODE_OPENING = "opening"
 MODE_NEW_DATE = "new_date"
-VALID_MODES = frozenset({MODE_ALL, MODE_SEATS, MODE_OPENING, MODE_NEW_DATE})
+VALID_MODES = frozenset({MODE_ALL, MODE_SEATS, MODE_SHOWTIMES, MODE_OPENING, MODE_NEW_DATE})
 
 
 def alert_allowed(mode: str | None, kind: str) -> bool:
-    """Return True when *kind* should be sent for this watch's alert mode."""
+    """Return True when *kind* should be sent for this watch's alert mode.
+
+    ``opening`` keeps its historical meaning (a session or a whole new day
+    becoming bookable) so watches saved by older versions keep working;
+    ``showtimes`` is the narrower "a new time appeared on a day already on
+    sale" choice.
+    """
 
     if mode == MODE_NEW_DATE:
         return kind == NEW_DATE_OPENED
+    if mode == MODE_SHOWTIMES:
+        return kind == NEW_SHOWTIMES
     if mode == MODE_OPENING:
         return kind in {BOOKING_OPENED, NEW_DATE_OPENED}
     if mode == MODE_SEATS:

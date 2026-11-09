@@ -232,6 +232,9 @@ def test_new_day_mode_button_is_only_for_every_date_watches():
     showtime = keyboards.watch_modes_keyboard({"id": 5, "scope": "showtime"})
     assert "w:mode:5:new_date" in _callbacks(all_dates)
     assert "w:mode:5:new_date" not in _callbacks(showtime)
+    # The same-day "new showtime" mode makes sense for every watch scope.
+    assert "w:mode:5:showtimes" in _callbacks(all_dates)
+    assert "w:mode:5:showtimes" in _callbacks(showtime)
 
 
 def test_new_day_watch_hides_the_seat_threshold():

@@ -11,6 +11,7 @@ from watcher import (
     MODE_NEW_DATE,
     MODE_OPENING,
     MODE_SEATS,
+    MODE_SHOWTIMES,
     NEW_DATE_OPENED,
     NEW_SHOWTIMES,
     SEATS_AVAILABLE,
@@ -45,6 +46,11 @@ def test_alert_mode_filters_event_kinds():
     assert not alert_allowed(MODE_SEATS, BOOKING_OPENED)
     assert not alert_allowed(MODE_SEATS, NEW_SHOWTIMES)
     assert not alert_allowed(MODE_SEATS, NEW_DATE_OPENED)
+
+    assert alert_allowed(MODE_SHOWTIMES, NEW_SHOWTIMES)
+    assert not alert_allowed(MODE_SHOWTIMES, BOOKING_OPENED)
+    assert not alert_allowed(MODE_SHOWTIMES, SEATS_AVAILABLE)
+    assert not alert_allowed(MODE_SHOWTIMES, NEW_DATE_OPENED)
 
     assert alert_allowed(MODE_OPENING, BOOKING_OPENED)
     assert alert_allowed(MODE_OPENING, NEW_DATE_OPENED)

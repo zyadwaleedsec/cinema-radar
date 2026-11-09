@@ -241,6 +241,7 @@ BTN_SNOOZE = "😴 فكّرني بعد ساعة"
 BTN_UNSNOOZE = "⏰ رجّع التنبيه"
 BTN_MODE_ALL = "🔔 كل التنبيهات"
 BTN_MODE_SEATS = "🪑 لما كراسي ترجع"
+BTN_MODE_SHOWTIMES = "🕐 لما حفلة جديدة تنزل"
 BTN_MODE_OPENING = "🎫 لما الحجز يفتح"
 BTN_MODE_NEW_DATE = "📅 لما يوم جديد ينزل"
 BTN_ALERT_TYPE = "🔔 نوع التنبيه"
@@ -1157,6 +1158,7 @@ def watches_page_title(count: int) -> str:
 def watch_mode_label(mode: str | None) -> str:
     return {
         "seats": "لما كراسي ترجع",
+        "showtimes": "لما حفلة جديدة تنزل",
         "opening": "لما الحجز يفتح",
         "new_date": "لما يوم جديد ينزل",
     }.get(mode or "all", "كل التنبيهات")
@@ -1164,9 +1166,10 @@ def watch_mode_label(mode: str | None) -> str:
 
 def watch_mode_hint(mode: str | None) -> str:
     return {
-        "seats": "أول ما كرسي يتفضى.",
-        "opening": "أول ما الحفلة تنزل للحجز.",
-        "new_date": "أول ما يوم جديد يفتح للحجز.",
+        "seats": "أول ما كرسي يتفضى في حفلة شغالة.",
+        "showtimes": "أول ما يتضاف وقت جديد ليوم معروض بالفعل.",
+        "opening": "أول ما حفلة متقفلة تبقى قابلة للحجز.",
+        "new_date": "أول ما يوم كامل جديد يفتح للحجز.",
     }.get(mode or "all", "كل اللي فوق.")
 
 
@@ -1198,8 +1201,8 @@ def watch_row(
     else:
         ticket = f"🕐 {format_time(time)}{format_text} · {esc(state)}"
     mode_text = watch_mode_label(mode)
-    # A new-day watch never alerts about seats, so the threshold is noise.
-    if (mode or "all") != "new_date" and int(required_seats) > 1:
+    # Only seat alerts use the threshold; other modes would show noise.
+    if (mode or "all") in {"all", "seats"} and int(required_seats) > 1:
         mode_text += f" · 🪑 {_needed_seats(required_seats)}"
     lines = [
         f"🎬 <b>{esc(movie)}</b> — {mode_text}",
@@ -1244,7 +1247,7 @@ def watch_detail(
         _stack(
             f"التنبيهات: <b>{watch_mode_label(mode)}</b>",
             f"بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
-            if (mode or "all") != "new_date"
+            if (mode or "all") in {"all", "seats"}
             else "",
             snooze,
         ),
@@ -1264,8 +1267,9 @@ def watch_modes(
         f"🔔 <b>نوع التنبيه</b>\n{DIVIDER}",
         _stack(f"<b>{esc(movie)}</b>", f"{esc(branch)} · {relative_date(date)}"),
         "اختار إيه اللي يوصلك:",
-        f"🎟️ <b>لما الحجز يفتح</b> — {watch_mode_hint('opening')}",
         f"🪑 <b>لما كراسي ترجع</b> — {watch_mode_hint('seats')}",
+        f"🕐 <b>لما حفلة جديدة تنزل</b> — {watch_mode_hint('showtimes')}",
+        f"🎫 <b>لما الحجز يفتح</b> — {watch_mode_hint('opening')}",
     ]
     if (scope or "showtime") == "movie_all_dates":
         lines.append(f"📅 <b>لما يوم جديد ينزل</b> — {watch_mode_hint('new_date')}")
@@ -1385,7 +1389,7 @@ def alert_seats_available(
 ) -> str:
     seat_text = _seats_state(seats) if seats else "كرسي"
     return _blocks(
-        f"🪑 <b>رجعت كراسي</b>\n{DIVIDER}",
+        f"🪑 <b>فيه كراسي فاضية</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
@@ -1430,7 +1434,7 @@ def alert_movie_seats_available(
     joined = "، ".join(format_time(t) for t in times[:8])
     more = " وغيرها" if len(times) > 8 else ""
     return _blocks(
-        f"🪑 <b>رجعت كراسي في حفلات الفيلم</b>\n{DIVIDER}",
+        f"🪑 <b>فيه كراسي فاضية في حفلات الفيلم</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",

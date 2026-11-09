@@ -11,6 +11,28 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-11-09
+
+### Added
+
+- A fifth per-watch alert mode, "when a new showtime appears". It fires only
+  when a new time is added to a day that is already on sale, without also
+  reporting a whole new day or a new free seat.
+
+### Changed
+
+- The three situations now each have their own mode and wording:
+  - **Seats** - the show is already on sale and more seats became free.
+  - **New showtime** - a new time appeared on a day already on sale.
+  - **Booking opened** - a listed show became bookable.
+  - **New day** - a whole new day opened for booking.
+- Seat alerts are titled "seats are available" instead of "seats came back",
+  because they also cover an increase on a show that was already live.
+- The seat threshold is only shown for the "all" and "seats" modes, where it
+  actually applies.
+- Old watches keep working unchanged: "booking opened" still includes a newly
+  opened day.
+
 ## [3.13.0] - 2026-11-09
 
 ### Changed

@@ -197,7 +197,12 @@ def test_watch_detail_keyboard_marks_mode_and_snooze():
     assert "w:del:7" in callbacks
     mode_buttons = [button for row in watch_modes_keyboard(watch).inline_keyboard for button in row]
     mode_callbacks = {button.callback_data for button in mode_buttons}
-    assert {"w:mode:7:seats", "w:mode:7:opening", "w:mode:7:all"} <= mode_callbacks
+    assert {
+        "w:mode:7:seats",
+        "w:mode:7:showtimes",
+        "w:mode:7:opening",
+        "w:mode:7:all",
+    } <= mode_callbacks
     assert any(button.text.startswith("✅") and "كراسي" in button.text for button in mode_buttons)
 
 

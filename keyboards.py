@@ -435,8 +435,9 @@ def watch_modes_keyboard(watch: dict[str, Any]) -> Any:
     mode = watch.get("alert_mode") or "all"
     marked = lambda value: "✅ " if mode == value else ""  # noqa: E731
     rows = [
-        [_btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening")],
         [_btn(marked("seats") + strings.BTN_MODE_SEATS, f"w:mode:{watch_id}:seats")],
+        [_btn(marked("showtimes") + strings.BTN_MODE_SHOWTIMES, f"w:mode:{watch_id}:showtimes")],
+        [_btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening")],
     ]
     if (watch.get("scope") or "showtime") == "movie_all_dates":
         rows.append(

@@ -244,6 +244,7 @@ BTN_SNOOZE = "😴 Remind me in an hour"
 BTN_UNSNOOZE = "⏰ Turn the alert back on"
 BTN_MODE_ALL = "🔔 All alerts"
 BTN_MODE_SEATS = "🪑 When seats come back"
+BTN_MODE_SHOWTIMES = "🕐 When a new showtime appears"
 BTN_MODE_OPENING = "🎫 When booking opens"
 BTN_MODE_NEW_DATE = "📅 When a new day opens"
 BTN_ALERT_TYPE = "🔔 Alert type"
@@ -1146,6 +1147,7 @@ def watches_page_title(count: int) -> str:
 def watch_mode_label(mode: str | None) -> str:
     return {
         "seats": "When seats come back",
+        "showtimes": "When a new showtime appears",
         "opening": "When booking opens",
         "new_date": "When a new day opens",
     }.get(mode or "all", "All alerts")
@@ -1153,9 +1155,10 @@ def watch_mode_label(mode: str | None) -> str:
 
 def watch_mode_hint(mode: str | None) -> str:
     return {
-        "seats": "the moment a seat frees up.",
-        "opening": "the moment a showtime goes on sale.",
-        "new_date": "the moment a new day opens for booking.",
+        "seats": "the moment a seat frees up on a live show.",
+        "showtimes": "the moment a new time is added to a day already on sale.",
+        "opening": "the moment a listed show becomes bookable.",
+        "new_date": "the moment a whole new day opens for booking.",
     }.get(mode or "all", "everything above.")
 
 
@@ -1187,8 +1190,8 @@ def watch_row(
     else:
         ticket = f"🕐 {format_time(time)}{format_text} · {esc(state)}"
     mode_text = watch_mode_label(mode)
-    # A new-day watch never alerts about seats, so the threshold is noise.
-    if (mode or "all") != "new_date" and int(required_seats) > 1:
+    # Only seat alerts use the threshold; other modes would show noise.
+    if (mode or "all") in {"all", "seats"} and int(required_seats) > 1:
         mode_text += f" · 🪑 {_needed_seats(required_seats)}"
     lines = [
         f"🎬 <b>{esc(movie)}</b> — {mode_text}",
@@ -1233,7 +1236,7 @@ def watch_detail(
         _stack(
             f"Alerts: <b>{watch_mode_label(mode)}</b>",
             f"Alert me at: <b>{_needed_seats(required_seats)} or more</b>"
-            if (mode or "all") != "new_date"
+            if (mode or "all") in {"all", "seats"}
             else "",
             snooze,
         ),
@@ -1253,8 +1256,9 @@ def watch_modes(
         f"🔔 <b>Alert type</b>\n{DIVIDER}",
         _stack(f"<b>{esc(movie)}</b>", f"{esc(branch)} · {relative_date(date)}"),
         "Pick what you want to hear about:",
-        f"🎟️ <b>When booking opens</b> — {watch_mode_hint('opening')}",
         f"🪑 <b>When seats come back</b> — {watch_mode_hint('seats')}",
+        f"🕐 <b>When a new showtime appears</b> — {watch_mode_hint('showtimes')}",
+        f"🎫 <b>When booking opens</b> — {watch_mode_hint('opening')}",
     ]
     if (scope or "showtime") == "movie_all_dates":
         lines.append(f"📅 <b>When a new day opens</b> — {watch_mode_hint('new_date')}")
@@ -1374,7 +1378,7 @@ def alert_seats_available(
 ) -> str:
     seat_text = f"<b>{_seats(seats)}</b> available now" if seats else "Seats are available now"
     return _blocks(
-        f"🪑 <b>Seats are back</b>\n{DIVIDER}",
+        f"🪑 <b>Seats are available</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
@@ -1419,7 +1423,7 @@ def alert_movie_seats_available(
     joined = ", ".join(format_time(t) for t in times[:8])
     more = " and more" if len(times) > 8 else ""
     return _blocks(
-        f"🪑 <b>Seats are back for this movie</b>\n{DIVIDER}",
+        f"🪑 <b>Seats are available for this movie</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
