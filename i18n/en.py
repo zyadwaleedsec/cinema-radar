@@ -359,7 +359,7 @@ def version_line() -> str:
 
 def language_screen() -> str:
     return (
-        f"🌐 <b>Choose your language</b> · <b>اختار لغتك</b>\n{DIVIDER}\n\n"
+        f"🌐 <b>Choose your language</b> · <b>اختار لغتك</b>\n{DIVIDER}\n\n\n"
         "You can change it anytime from Settings.\n"
         "تقدر تغيّرها في أي وقت من الإعدادات."
     )
@@ -454,8 +454,8 @@ def onboard_progress(step: int) -> str:
 
 
 def help_text() -> str:
-    return (
-        f"🎬 <b>How to use Cinema Radar</b>\n{DIVIDER}\n"
+    text = (
+        f"🎬 <b>How to use Cinema Radar</b>\n{DIVIDER}\n\n"
         "<b>1 · Add a watch</b>\n"
         "Pick the cinema, branch, date, movie and showtime.\n"
         "Or watch every showtime that day, or every available date.\n\n"
@@ -485,10 +485,11 @@ def help_text() -> str:
         "and booking happens on the cinema's own site.</i>\n\n"
         f"{version_line()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def privacy_text() -> str:
-    return (
+    text = (
         f"🔐 <b>Privacy in short</b>\n{DIVIDER}\n\n"
         "The bot knows you by your Telegram ID only,\n"
         "and never asks for your name or email.\n\n"
@@ -516,6 +517,7 @@ def privacy_text() -> str:
         "zyad.waleed.sec@gmail.com\n\n"
         f"{version_line()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def tmdb_attribution() -> str:
@@ -526,7 +528,7 @@ def tmdb_attribution() -> str:
 
 
 def consent_text() -> str:
-    return (
+    text = (
         f"🔐 <b>Consent to store your data</b>\n{DIVIDER}\n\n"
         "Before we start, we need your explicit consent.\n"
         "If you decline, nothing about you is stored.\n\n"
@@ -550,13 +552,13 @@ def consent_text() -> str:
         f"<b>Contact:</b> zyad.waleed.sec@gmail.com\n\n"
         f"{tmdb_attribution()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def consent_declined() -> str:
-    return (
-        "Understood — nothing was stored ✅\n\n"
-        "Without consent we cannot send you alerts.\n"
-        "If you change your mind, use the button below."
+    return _blocks(
+        "Understood — nothing was stored ✅",
+        "Without consent we cannot send you alerts.\nIf you change your mind, use the button below.",
     )
 
 
@@ -636,10 +638,10 @@ def watch_created_window(
 
 
 def no_showtimes_window(movie: str, date: str) -> str:
-    return (
-        f"🍿 <b>No shows</b>\n\n"
-        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} at any cinema.\n"
-        "Try another day or period."
+    return _blocks(
+        "🍿 <b>No shows</b>",
+        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} at any cinema.",
+        "Try another day or period.",
     )
 
 
@@ -1008,18 +1010,18 @@ def availability_now(
     that the watcher keeps running for new seats.
     """
 
-    lines = ["📊 <b>Available right now</b>"]
+    session_lines: list[str] = []
     if sessions:
         for time, hall, state, count in sessions[:6]:
-            lines.append(
+            session_lines.append(
                 f"🕐 {format_time(time)} · {esc(hall)} — {_session_state(state, count, required_seats)}"
             )
         if len(sessions) > 6:
-            lines.append(f"…and {_showtimes(len(sessions) - 6)} more")
+            session_lines.append(f"…and {_showtimes(len(sessions) - 6)} more")
     elif status:
-        lines.append(_session_state(status, seats, required_seats))
+        session_lines.append(_session_state(status, seats, required_seats))
     else:
-        lines.append("I couldn't read the current availability.")
+        session_lines.append("I couldn't read the current availability.")
     if scope == "movie_all_dates":
         promise = (
             "I'll keep watching this movie on every available date.\n"
@@ -1035,8 +1037,11 @@ def availability_now(
             "I'll keep watching this showtime.\n"
             "As soon as new seats open up or booking opens, you'll get a message right away."
         )
-    lines.append(promise)
-    return "\n".join(lines)
+    return _blocks(
+        "📊 <b>Available right now</b>",
+        _stack(*session_lines),
+        _stack(promise),
+    )
 
 
 def all_dates_unavailable() -> str:
@@ -1750,14 +1755,18 @@ def feedback_admin(
     else:
         who = f"<code>{user_id}</code>"
     reference = f"\n\n<i>ID: <code>{user_id}</code></i>" if username or first_name else ""
-    return f"<b>✍️ New feedback</b>\n{DIVIDER}\n\nFrom {who}:\n\n{esc(text)}{reference}"
+    return _blocks(
+        f"<b>✍️ New feedback</b>\n{DIVIDER}",
+        f"From {who}:",
+        f"{esc(text)}{reference}",
+    )
 
 
 # ------------------------------------------------------------------ discovery
 def _blocks(*blocks: str) -> str:
-    """Join non-empty blocks with a blank line so every fact can breathe."""
+    """Join non-empty blocks with two blank lines so sections breathe."""
 
-    return "\n\n".join(block for block in blocks if block)
+    return "\n\n\n".join(block for block in blocks if block)
 
 
 def _stack(*lines: str) -> str:
@@ -2065,11 +2074,11 @@ def stale_notice(minutes: int, degraded: bool) -> str:
         return ""
     if degraded:
         return (
-            f"\n\n⚠️ <i>The cinema is unavailable right now. Last update {minutes} min ago — "
+            f"\n\n\n⚠️ <i>The cinema is unavailable right now. Last update {minutes} min ago — "
             "data may be stale.</i>"
         )
     if minutes >= 10:
-        return f"\n\n<i>Last update {minutes} min ago.</i>"
+        return f"\n\n\n<i>Last update {minutes} min ago.</i>"
     return ""
 
 
@@ -2118,11 +2127,11 @@ def _short_error(error: object) -> str:
 
 
 def admin_discovery_branches_failed(error: object) -> str:
-    return f"⚠️ <b>Discovery couldn't load branches</b>\n\n<i>{_short_error(error)}</i>"
+    return f"⚠️ <b>Discovery couldn't load branches</b>\n\n\n<i>{_short_error(error)}</i>"
 
 
 def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return f"⚠️ <b>Discovery failed at {esc(branch)}</b>\n\n<i>{_short_error(error)}</i>"
+    return f"⚠️ <b>Discovery failed at {esc(branch)}</b>\n\n\n<i>{_short_error(error)}</i>"
 
 
 # ------------------------------------------------------------------ discovery

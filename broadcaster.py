@@ -587,7 +587,7 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
         event.movie.duration_minutes, event.movie.rating, event.movie.language
     )
     if facts:
-        text += f"\n\n{facts}"
+        text += f"\n\n\n{facts}"
     return text
 
 

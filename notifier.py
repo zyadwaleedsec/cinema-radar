@@ -261,7 +261,7 @@ class Notifier:
             text, keyboard = self._watch_alert_payload(watch, event, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n\n{text}"
+                text = f"🎬 ({brand})\n\n\n{text}"
         if poster:
             text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
@@ -342,11 +342,11 @@ class Notifier:
             watch.get("duration_minutes"), watch.get("rating"), watch.get("language")
         )
         if facts:
-            text += f"\n\n{facts}"
+            text += f"\n\n\n{facts}"
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
-            text += f"\n\n{imax}"
-        text += f"\n\n<i>{strings.alert_footer()}</i>"
+            text += f"\n\n\n{imax}"
+        text += f"\n\n\n<i>{strings.alert_footer()}</i>"
         # One link per alert.  When several screenings are covered, a single
         # showtime's booking link would hide the rest, so open the movie page
         # and let the reader pick the session themselves.
@@ -369,7 +369,7 @@ class Notifier:
             text = self._watch_reminder_text(watch, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n\n{text}"
+                text = f"🎬 ({brand})\n\n\n{text}"
             multiple = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
             booking_url, booking_label = _alert_link(
                 watch, watch.get("booking_url"), multiple
@@ -411,10 +411,10 @@ class Notifier:
             watch.get("duration_minutes"), watch.get("rating"), watch.get("language")
         )
         if facts:
-            text += f"\n\n{facts}"
+            text += f"\n\n\n{facts}"
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
-            text += f"\n\n{imax}"
+            text += f"\n\n\n{imax}"
         return text
 
     async def send_watch_expired(self, telegram_id: int, watches: list[dict[str, Any]]) -> None:

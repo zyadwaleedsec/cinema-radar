@@ -1837,7 +1837,7 @@ async def confirm_add(
         )
     if not new_day:
         availability = await _availability_block(selected, data, required_seats)
-        text = f"{text}\n\n{availability}"
+        text = f"{text}\n\n\n{availability}"
     if details.get("poster_url"):
         text = strings.truncate(text, 1000)
     await edit(
@@ -1864,11 +1864,15 @@ def _watches_view(
     current_group = None
     for index, watch in enumerate(visible):
         group = strings.watches_group(str(watch.get("date") or ""))
-        if index:
-            lines.append("")
         if group != current_group:
-            lines += ["", group]
+            if index:
+                lines.extend(["", ""])
+            else:
+                lines.append("")
+            lines.append(group)
             current_group = group
+        elif index:
+            lines.extend(["", ""])
         branch_label = watch["branch_name"]
         if watch.get("time_window"):
             branch_label += (
@@ -1890,7 +1894,7 @@ def _watches_view(
                 watch.get("required_seats") or 1,
             )
         )
-    lines += ["", strings.watches_retention_note(settings.watch_retention_days)]
+    lines += ["", "", strings.watches_retention_note(settings.watch_retention_days)]
     return "\n".join(lines), watches_keyboard(watches, page)
 
 

@@ -131,7 +131,7 @@ async def amount_typed(message: Message, state: FSMContext, settings: Settings) 
     data = await state.get_data()
     warning = ""
     if amount < settings.donation_min_amount:
-        warning = "\n\n" + strings.support_below_minimum_warning()
+        warning = "\n\n\n" + strings.support_below_minimum_warning()
     await send(
         message,
         strings.support_ask_proof(_method(data)) + warning,

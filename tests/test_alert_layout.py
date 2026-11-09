@@ -88,11 +88,13 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     lines = text.splitlines()
 
     assert "" in lines
-    # The movie title is followed by a blank line, then the details block.
+    # Sections are separated by two blank lines so each block can breathe.
     title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
     assert lines[title_row - 1] == ""
+    assert lines[title_row - 2] == ""
     assert lines[title_row + 1] == ""
-    assert "Madinaty" in lines[title_row + 2]
+    assert lines[title_row + 2] == ""
+    assert "Madinaty" in lines[title_row + 3]
     assert any("📅" in line and "🕐" not in line for line in lines)
     assert any("🕐" in line and "MAX" in line for line in lines)
     i18n.set_language("ar")
@@ -129,8 +131,10 @@ def test_showtime_alerts_leave_a_blank_line_between_sections():
     assert "" in lines
     title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
     assert lines[title_row - 1] == ""
+    assert lines[title_row - 2] == ""
     assert lines[title_row + 1] == ""
-    assert "Madinaty" in lines[title_row + 2]
+    assert lines[title_row + 2] == ""
+    assert "Madinaty" in lines[title_row + 3]
     assert any("📅" in line for line in lines)
     assert any("🕘" in line and "9:30 م" in line for line in lines)
 

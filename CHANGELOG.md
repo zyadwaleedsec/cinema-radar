@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-11-09
+
+### Changed
+
+- Every message and screen now leaves two blank lines between sections, so
+  titles, facts, availability, warnings and footers read as distinct blocks
+  instead of one dense wall of text. Related lines inside a section keep their
+  single line breaks.
+
 ## [3.7.15] - 2026-11-09
 
 ### Removed

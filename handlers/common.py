@@ -134,7 +134,7 @@ async def start(
         deeplinks.remember(message.from_user.id, payload)
     await send(
         message,
-        f"{strings.onboard_progress(0)}\n\n{strings.onboard_intro(_telegram_name(message))}",
+        f"{strings.onboard_progress(0)}\n\n\n{strings.onboard_intro(_telegram_name(message))}",
         onboarding_keyboard(0),
     )
 
@@ -195,7 +195,7 @@ async def onboarding_step(
     text = screen(_telegram_name_callback(callback)) if index == 0 else screen()
     await edit(
         callback,
-        f"{strings.onboard_progress(index)}\n\n{text}",
+        f"{strings.onboard_progress(index)}\n\n\n{text}",
         onboarding_keyboard(index),
     )
     await callback.answer()

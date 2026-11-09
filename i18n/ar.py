@@ -356,7 +356,7 @@ def version_line() -> str:
 
 def language_screen() -> str:
     return (
-        f"🌐 <b>اختار لغتك</b> · <b>Choose your language</b>\n{DIVIDER}\n\n"
+        f"🌐 <b>اختار لغتك</b> · <b>Choose your language</b>\n{DIVIDER}\n\n\n"
         "تقدر تغيّرها في أي وقت من الإعدادات.\n"
         "You can change it anytime from Settings."
     )
@@ -451,8 +451,8 @@ def onboard_progress(step: int) -> str:
 
 
 def help_text() -> str:
-    return (
-        f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}\n"
+    text = (
+        f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}\n\n"
         "<b>1 · ضيف مراقبة</b>\n"
         "اختار السينما والفرع واليوم والفيلم والحفلة.\n"
         "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.\n\n"
@@ -482,10 +482,11 @@ def help_text() -> str:
         "والحجز بيتم على موقع السينما نفسه.</i>\n\n"
         f"{version_line()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def privacy_text() -> str:
-    return (
+    text = (
         f"🔐 <b>الخصوصية باختصار</b>\n{DIVIDER}\n\n"
         "البوت بيعرفك برقم تليجرام بس،\n"
         "ومش بيطلب منك اسمك ولا إيميلك.\n\n"
@@ -513,6 +514,7 @@ def privacy_text() -> str:
         "zyad.waleed.sec@gmail.com\n\n"
         f"{version_line()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def tmdb_attribution() -> str:
@@ -520,7 +522,7 @@ def tmdb_attribution() -> str:
 
 
 def consent_text() -> str:
-    return (
+    text = (
         f"🔐 <b>الموافقة على حفظ البيانات</b>\n{DIVIDER}\n\n"
         "قبل ما نبدأ، محتاجين موافقتك الصريحة.\n"
         "لو مش موافق، مش هنحفظ أي حاجة عنك.\n\n"
@@ -544,13 +546,13 @@ def consent_text() -> str:
         f"<b>التواصل:</b> zyad.waleed.sec@gmail.com\n\n"
         f"{tmdb_attribution()}"
     )
+    return text.replace("\n\n", "\n\n\n")
 
 
 def consent_declined() -> str:
-    return (
-        "تمام، مفيش أي حاجة اتحفظت ✅\n\n"
-        "مش هنقدر نبعتلك تنبيهات من غير الموافقة.\n"
-        "لو غيرت رأيك، اضغط الزرار تحت."
+    return _blocks(
+        "تمام، مفيش أي حاجة اتحفظت ✅",
+        "مش هنقدر نبعتلك تنبيهات من غير الموافقة.\nلو غيرت رأيك، اضغط الزرار تحت.",
     )
 
 
@@ -659,10 +661,10 @@ def watch_created_window(
 
 
 def no_showtimes_window(movie: str, date: str) -> str:
-    return (
-        f"🍿 <b>مفيش حفلات</b>\n\n"
-        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في أي سينما.\n"
-        "جرّب يوم تاني أو فترة تانية."
+    return _blocks(
+        "🍿 <b>مفيش حفلات</b>",
+        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في أي سينما.",
+        "جرّب يوم تاني أو فترة تانية.",
     )
 
 
@@ -1025,18 +1027,18 @@ def availability_now(
     that the watcher keeps running for new seats.
     """
 
-    lines = ["📊 <b>المتاح دلوقتي</b>"]
+    session_lines: list[str] = []
     if sessions:
         for time, hall, state, count in sessions[:6]:
-            lines.append(
+            session_lines.append(
                 f"🕐 {format_time(time)} · {esc(hall)} — {_session_state(state, count, required_seats)}"
             )
         if len(sessions) > 6:
-            lines.append(f"…و{_showtimes(len(sessions) - 6)} كمان")
+            session_lines.append(f"…و{_showtimes(len(sessions) - 6)} كمان")
     elif status:
-        lines.append(_session_state(status, seats, required_seats))
+        session_lines.append(_session_state(status, seats, required_seats))
     else:
-        lines.append("مش قادرين نقرأ المتاح دلوقتي.")
+        session_lines.append("مش قادرين نقرأ المتاح دلوقتي.")
     if scope == "movie_all_dates":
         promise = (
             "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
@@ -1051,8 +1053,11 @@ def availability_now(
         promise = (
             "هنفضل مراقبين الحفلة دي.\nأول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
         )
-    lines.append(promise)
-    return "\n".join(lines)
+    return _blocks(
+        "📊 <b>المتاح دلوقتي</b>",
+        _stack(*session_lines),
+        _stack(promise),
+    )
 
 
 def all_dates_unavailable() -> str:
@@ -1754,7 +1759,11 @@ def feedback_admin(
     else:
         who = f"<code>{user_id}</code>"
     reference = f"\n\n<i>ID: <code>{user_id}</code></i>" if username or first_name else ""
-    return f"<b>✍️ فيدباك جديد</b>\n{DIVIDER}\n\nمن {who}:\n\n{esc(text)}{reference}"
+    return _blocks(
+        f"<b>✍️ فيدباك جديد</b>\n{DIVIDER}",
+        f"من {who}:",
+        f"{esc(text)}{reference}",
+    )
 
 
 # ------------------------------------------------------------------ discovery
@@ -1779,9 +1788,9 @@ def _ltr(value: str) -> str:
 
 
 def _blocks(*blocks: str) -> str:
-    """Join non-empty blocks with a blank line so every fact can breathe."""
+    """Join non-empty blocks with two blank lines so sections breathe."""
 
-    return "\n\n".join(block for block in blocks if block)
+    return "\n\n\n".join(block for block in blocks if block)
 
 
 def _stack(*lines: str) -> str:
@@ -2086,7 +2095,7 @@ def admin_upstream_down(
     else:
         blocks.append(f"🔁 هجرب تاني خلال {retry_seconds} ثانية.")
         blocks.append("<i>لو المشكلة كملت، هوقف التنبيهات المؤقتة وأبلغك.</i>")
-    return "\n\n".join(_rtl(block) for block in blocks)
+    return "\n\n\n".join(_rtl(block) for block in blocks)
 
 
 def admin_upstream_recovered(minutes: int, provider: str | None = None) -> str:
@@ -2103,11 +2112,11 @@ def stale_notice(minutes: int, degraded: bool) -> str:
         return ""
     if degraded:
         return (
-            f"\n\n⚠️ <i>السينما مش متاحة دلوقتي. آخر تحديث قبل {minutes} دقيقة — "
+            f"\n\n\n⚠️ <i>السينما مش متاحة دلوقتي. آخر تحديث قبل {minutes} دقيقة — "
             "البيانات ممكن تكون قديمة.</i>"
         )
     if minutes >= 10:
-        return f"\n\n<i>آخر تحديث قبل {minutes} دقيقة.</i>"
+        return f"\n\n\n<i>آخر تحديث قبل {minutes} دقيقة.</i>"
     return ""
 
 
@@ -2156,7 +2165,7 @@ def _short_error(error: object) -> str:
 
 
 def admin_discovery_branches_failed(error: object) -> str:
-    return "\n\n".join(
+    return "\n\n\n".join(
         [
             _rtl("⚠️ <b>الاكتشاف مش قادر يجيب الفروع</b>"),
             _rtl(f"<i>{_short_error(error)}</i>"),
@@ -2165,7 +2174,7 @@ def admin_discovery_branches_failed(error: object) -> str:
 
 
 def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return "\n\n".join(
+    return "\n\n\n".join(
         [
             _rtl(f"⚠️ <b>الاكتشاف فشل في فرع {esc(branch)}</b>"),
             _rtl(f"<i>{_short_error(error)}</i>"),

@@ -155,10 +155,11 @@ limitation; the screens themselves always follow the stored choice.
 Copy uses one editorial shape everywhere:
 
 - **Title** — one emoji and a bold headline, followed by the light `DIVIDER`.
-- **Blocks** — facts on their own lines, separated by blank lines. Emoji are
+- **Blocks** — facts on their own lines, separated by two blank lines so every
+  section can breathe. Emoji are
   reserved for titles, buttons and list items, not for every fact row. Use the
   private `_blocks(...)` helper instead of manual
-  `"\n\n".join(...)`; it drops empty blocks. Inside one block, use
+  `"\n\n\n".join(...)`; it drops empty blocks. Inside one block, use
   `_stack(...)` for closely related rows (cinema, date, time/format, seats) so
   the group reads as one unit without losing its line breaks.
 - **Close** — one short, human line, with no emoji except the `👇` hint on

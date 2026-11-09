@@ -80,6 +80,6 @@ async def language_chosen(
     name = (callback.from_user.first_name or "") if callback.from_user else ""
     await edit(
         callback,
-        f"{strings.onboard_progress(0)}\n\n{strings.onboard_intro(name)}",
+        f"{strings.onboard_progress(0)}\n\n\n{strings.onboard_intro(name)}",
         onboarding_keyboard(0),
     )
