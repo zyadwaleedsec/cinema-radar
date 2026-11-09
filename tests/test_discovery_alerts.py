@@ -481,6 +481,34 @@ async def test_active_watch_suppresses_the_duplicate_discovery_card(db, test_set
     assert await broadcaster.process([event]) == 0
 
 
+async def test_a_watch_does_not_hide_a_booking_opened_card(db, test_settings):
+    user = await _subscribe(db, test_settings, 975, ["NEW_SHOWTIMES"])
+    await db.add_watch(
+        user_id=int(user["id"]),
+        provider="vox",
+        branch_id="madina",
+        branch_name="Madinaty",
+        date="*",
+        movie_id="m1",
+        movie_name="Dune",
+        showtime="*",
+        hall_type="*",
+        watch_limit=10,
+        scope="movie_all_dates",
+    )
+    broadcaster = Broadcaster(test_settings, db, _Sender())
+    event = DiscoveryEvent(
+        kind="BOOKING_OPENED",
+        branch=Branch("madina", "Madinaty", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-12-23",
+        times=("22:00",),
+        event_key="BOOKING_OPENED:madina:m1:2026-12-23:22:00",
+    )
+
+    assert await broadcaster.process([event]) == 1
+
+
 async def test_a_seats_only_watch_does_not_hide_new_movie_news(db, test_settings):
     user = await _subscribe(db, test_settings, 972, ["NEW_SHOWTIMES"])
     await db.add_watch(

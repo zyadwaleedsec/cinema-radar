@@ -519,9 +519,13 @@ def _watch_covers(watch: dict[str, Any], event: DiscoveryEvent) -> bool:
     The watcher and discovery can report the same booking from two directions.
     Suppressing the discovery copy keeps one clear message per user, but only
     when the watch's alert mode would actually deliver it (a seats-only watch
-    must not hide new-movie news).
+    must not hide new-movie news).  A booking-open alert is never suppressed:
+    the per-movie endpoint can already call a session live while the branch
+    overview still calls it closed, so the watcher may have nothing to send.
     """
 
+    if event.kind == BOOKING_OPENED:
+        return False
     kind = _DEDUPE_KIND.get(event.kind)
     if kind is None or not alert_allowed(watch.get("alert_mode"), kind):
         return False

@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.12.2] - 2026-11-09
+
+### Fixed
+
+- A watch on a movie no longer hides the discovery "booking just opened"
+  card. The watch's per-movie endpoint can mark a session as live before the
+  cinema overview calls it bookable, so the watcher may have nothing to send;
+  the discovery card is now always delivered for that signal.
+
 ## [3.12.1] - 2026-11-09
 
 ### Changed

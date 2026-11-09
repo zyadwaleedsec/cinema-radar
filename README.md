@@ -56,7 +56,7 @@ English**. Almost every step is an inline button; you only type a movie name whe
 searching. You choose the language before anything
 else, and Settings (`/language`) changes it later.
 
-  Current release: **v3.12.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v3.12.2** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
