@@ -362,6 +362,16 @@ async def run() -> None:
         tasks.append(asyncio.create_task(health_loop(), name="health-loop"))
         await watcher.sync_targets()
         logger.info("Cinema Radar started with %s active targets", len(scheduler))
+        logger.info(
+            "Scan budget: %.1f req/s over %s connections; fast lane %ss; "
+            "discovery %ss; caps %s/user, %s/cinema",
+            settings.global_rate_limit,
+            settings.max_connections,
+            settings.poll_soon,
+            settings.discovery_interval,
+            settings.discovery_daily_cap,
+            settings.discovery_provider_cap,
+        )
         await notifier.send_admin(lambda: strings.admin_started())
 
     async def on_shutdown() -> None:

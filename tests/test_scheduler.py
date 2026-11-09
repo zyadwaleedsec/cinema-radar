@@ -251,6 +251,7 @@ def test_opening_window_burst_applies_to_far_dates(test_settings):
         poll_soon_days=1,
         poll_far_min=180,
         poll_far_max=300,
+        poll_far_waiting=90,
         poll_burst=10,
         poll_opening_window_minutes=90,
         poll_jitter=0.0,

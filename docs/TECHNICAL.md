@@ -349,8 +349,8 @@ cannot be read.
 ### Future dates
 
 VOX returns one day per showtimes request. Discovery reads the default day
-page once per branch per interval (default three minutes), then rotates through
-a bounded number of future dates (`DISCOVERY_FUTURE_DATES`, default 2). The
+page once per branch per interval (default one minute), then rotates through
+a bounded number of future dates (`DISCOVERY_FUTURE_DATES`, default 4). The
 state remembers which dates were already recorded:
 
 - a newly listed date is scanned immediately and alerts on its first scan;
@@ -602,11 +602,11 @@ Parser and provider tests live in `tests/test_scene.py`.
 1. **Per-target heap scheduler** — no global polling cycle. Each
    `(provider, branch, date, movie)` target has its own `next_run` with ±20%
    jitter.
-2. **Adaptive intervals** — screenings today and tomorrow use a 30 s fast lane
+2. **Adaptive intervals** — screenings today and tomorrow use a 15 s fast lane
    (`POLL_SOON`) regardless of status, so a last-minute cancellation is caught.
-   Beyond that: 45 s open-with-seats, 45 s waiting, 60 s sold out, and 180–300 s
+   Beyond that: 25 s open-with-seats, 25 s waiting, 30 s sold out, and 90–150 s
    for dates more than 7 days away. A far date whose sessions are listed but
-   not bookable yet uses `POLL_FAR_WAITING` (90 s) instead, and the 10 s burst
+   not bookable yet uses `POLL_FAR_WAITING` (45 s) instead, and the 8 s burst
    (`POLL_BURST`) takes precedence for any unbookable date inside the opening
    window. Both pieces of state survive reschedules, not just the first run.
 3. **Request coalescing** — one in-flight fetch per
@@ -670,9 +670,9 @@ at most six update cards; any remainder is summarised as "and N more updates"
 card gives the movie its own title line, then the opened day, screening day,
 showtimes and format on separate lines, with a blank line between facts and a
 wider gap between cards.
-Discovery gives each branch a fresh overview plus a rotating pair of future
-days every three minutes (10% jitter), so a listing appears within a few
-minutes rather than waiting on a five-minute cycle. Confirmation re-reads the
+Discovery gives each branch a fresh overview plus a rotating set of four future
+days every minute (10% jitter), so a listing appears within seconds to a minute
+rather than waiting on a five-minute cycle. Confirmation re-reads the
 provider cache by default, so it adds neither an upstream request nor a wait;
 `DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
 settling delay. Movie details for a batch are fetched concurrently, one page
@@ -681,8 +681,8 @@ per distinct film, so a digest is not held back by one detail page at a time.
 long, so the header and footer always fit a 1024-character photo caption. Each
 showtime line also caps at six visible times, and every line names the screen
 format (`_event_formats`: the two most premium formats the day covers, with an
-ellipsis when more exist). The per-user daily cap is 100 messages, with a
-per-cinema share of 50 so one chain cannot starve the others. Before sending
+ellipsis when more exist). The per-user daily cap is 300 messages, with a
+per-cinema share of 150 so one chain cannot starve the others. Before sending
 a batch, branches are interleaved by provider, starting with the cinema that has
 sent the fewest messages to that user today. A digest that covers several movies uses the bot
 logo (`assets/logo-1024.png`, the only artwork shipped in the image) as its
@@ -796,39 +796,39 @@ from `.env`. Secrets are only read from the environment.
 | `HTTP_USER_AGENT` | browser UA ending in `CinemaRadar/<version>` | Cinema UA; never put an email, URL or "bot" in it (VOX resets those) |
 | `HTTP_IMPERSONATE` | empty | e.g. `chrome124` (needs `curl_cffi`) |
 | `TMDB_USER_AGENT` | fully identified bot UA | API UA; names the bot and contact address |
-| `GLOBAL_RATE_LIMIT` | `1.0` | Upstream requests/second |
-| `MAX_CONNECTIONS` | `2` | Max concurrent upstream connections |
-| `REQUEST_TIMEOUT` | `12` | Upstream request timeout (seconds) |
-| `MAX_RETRIES` | `1` | Extra attempts after a failed request |
-| `POLL_SOON` | `30` | Fast-lane interval for screenings today/tomorrow, any status |
+| `GLOBAL_RATE_LIMIT` | `4.0` | Upstream requests/second |
+| `MAX_CONNECTIONS` | `6` | Max concurrent upstream connections |
+| `REQUEST_TIMEOUT` | `15` | Upstream request timeout (seconds) |
+| `MAX_RETRIES` | `2` | Extra attempts after a failed request |
+| `POLL_SOON` | `15` | Fast-lane interval for screenings today/tomorrow, any status |
 | `POLL_SOON_DAYS` | `1` | Days ahead that use the fast lane (`1` = today and tomorrow) |
-| `POLL_OPEN_WITH_SEATS` | `45` | Poll interval when seats are open |
-| `POLL_WAITING_FOR_OPEN` | `45` | Poll interval while waiting for booking |
-| `POLL_SOLD_OUT` | `60` | Poll interval when sold out |
-| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `180` / `300` | Far-date interval range |
-| `POLL_FAR_WAITING` | `90` | Far-date interval when sessions have no booking link yet |
-| `POLL_BURST` | `10` | Burst interval near expected opening |
+| `POLL_OPEN_WITH_SEATS` | `25` | Poll interval when seats are open |
+| `POLL_WAITING_FOR_OPEN` | `25` | Poll interval while waiting for booking |
+| `POLL_SOLD_OUT` | `30` | Poll interval when sold out |
+| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `90` / `150` | Far-date interval range |
+| `POLL_FAR_WAITING` | `45` | Far-date interval when sessions have no booking link yet |
+| `POLL_BURST` | `8` | Burst interval near expected opening |
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
-| `WATCH_CONFIRM_DELAY` | `3` | Seconds before confirmation read |
+| `WATCH_CONFIRM_DELAY` | `1.5` | Seconds before confirmation read |
 | `WATCHER_TICK` | `1` | Seconds between scheduler ticks |
-| `WATCHER_SYNC_INTERVAL` | `60` | Seconds between watch reconciliation/expiry sweeps |
-| `WATCH_ALERT_COOLDOWN` | `600` | Per-watch duplicate cooldown |
+| `WATCHER_SYNC_INTERVAL` | `30` | Seconds between watch reconciliation/expiry sweeps |
+| `WATCH_ALERT_COOLDOWN` | `300` | Per-watch duplicate cooldown |
 | `WATCH_RETENTION_DAYS` | `3` | Days a closed watch is kept before hard deletion |
 | `MORNING_END_HOUR` | `17` | Split hour: shows before it are "morning", at/after "evening" |
 | `IMAX_DATA_PATH` | `data/imax_films.json` | Local IMAX snapshot path |
 | `TMDB_READ_TOKEN` | empty | Optional TMDB read token (title normalisation + posters) |
 | `TMDB_TIMEOUT` | `10` | TMDB request timeout (seconds) |
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
-| `ALL_DATES_MAX` | `21` | Technical cap on days expanded per all-days watch |
-| `ALL_DATES_REFRESH` | `300` | Seconds between branch date-list refreshes (5 minutes) |
-| `DISCOVERY_INTERVAL` | `180` | Per-branch discovery interval (3 minutes) |
-| `DISCOVERY_DAILY_CAP` | `100` | Max discovery messages per user/day |
-| `DISCOVERY_PROVIDER_CAP` | `50` | Max discovery messages per user per cinema/day |
+| `ALL_DATES_MAX` | `30` | Technical cap on days expanded per all-days watch |
+| `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (2 minutes) |
+| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (1 minute) |
+| `DISCOVERY_DAILY_CAP` | `300` | Max discovery messages per user/day |
+| `DISCOVERY_PROVIDER_CAP` | `150` | Max discovery messages per user per cinema/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
-| `DISCOVERY_MOVIE_COOLDOWN` | `21600` | Minimum gap between schedule cards for one movie at one cinema (6 h) |
-| `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |
-| `COMING_SOON_INTERVAL` | `3600` | How often `/movies/comingsoon` is refreshed |
-| `CACHE_COMING_SOON_TTL` | `3600` | Coming Soon listing cache TTL |
+| `DISCOVERY_MOVIE_COOLDOWN` | `10800` | Minimum gap between schedule cards for one movie at one cinema (3 h) |
+| `DISCOVERY_FUTURE_DATES` | `4` | Future day pages read per branch/pass; set `0` to disable |
+| `COMING_SOON_INTERVAL` | `1800` | How often `/movies/comingsoon` is refreshed |
+| `CACHE_COMING_SOON_TTL` | `1800` | Coming Soon listing cache TTL |
 | `CACHE_MOVIE_DETAILS_TTL` | `604800` | Duration/rating/language/synopsis/trailer cache (7 days) |
 | `PREBOOK_DATES_TTL` | `10800` | How often Renaissance pre-book dates are re-scanned (3 h) |
 | `PREBOOK_DATES_MAX_DAYS` | `120` | Horizon for bookable Coming Soon dates |

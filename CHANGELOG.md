@@ -11,6 +11,24 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-11-10
+
+### Changed
+
+- The watcher fast lane for today and tomorrow is now 15 seconds instead of
+  30; open/waiting shows poll every 25 seconds, sold-out shows every 30, and
+  far dates every 90–150 seconds instead of 180–300.
+- Discovery runs every minute instead of every three, and reads four future
+  day pages per branch instead of two.
+- Discovery allowances per user rose from 100 to 300 messages/day, with a
+  per-cinema share of 150 instead of 50.
+- Schedule-card cooldown dropped from 6 h to 3 h, Coming Soon refresh from
+  one hour to 30 minutes, and the all-dates list cap from 21 to 30 days.
+- The upstream budget rose to 4 requests/second over 6 connections, with two
+  retries and a 15-second timeout.
+- The broadcaster queue is now bounded, so a discovery burst applies
+  backpressure instead of growing memory without limit.
+
 ## [3.18.1] - 2026-11-10
 
 ### Fixed

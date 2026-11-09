@@ -130,16 +130,16 @@ class Settings:
     # VOX resets plain TLS clients.  When curl_cffi is installed and this is set
     # (for example "chrome124"), requests are sent with a Chrome TLS fingerprint.
     http_impersonate: str = ""
-    global_rate_limit: float = 1.0  # requests / second
-    max_connections: int = 2
-    request_timeout: float = 12.0
-    max_retries: int = 1
+    global_rate_limit: float = 4.0  # requests / second
+    max_connections: int = 6
+    request_timeout: float = 15.0
+    max_retries: int = 2
 
     # ------------------------------------------------------------------- caching
     cache_static_ttl: int = 18 * 3600  # branches / halls
-    cache_listings_ttl: int = 12 * 60  # movies / dates
+    cache_listings_ttl: int = 5 * 60  # movies / dates
     cache_showtimes_ttl: int = 150  # default; watcher passes its own TTL
-    cache_coming_soon_ttl: int = 3600  # /movies/comingsoon listing
+    cache_coming_soon_ttl: int = 1800  # /movies/comingsoon listing
     cache_movie_details_ttl: int = 7 * 24 * 3600  # duration / rating / language
     cache_poster_ttl: int = 30 * 24 * 3600  # TMDB poster lookup
     cache_stale_ttl: int = 7 * 24 * 3600  # keep stale data for restarts / outages
@@ -151,74 +151,74 @@ class Settings:
     premiere_token_ttl: int = 12 * 3600  # re-read the public bundle this often
     # One movie+date response covers every branch, so it is cached per movie
     # rather than per branch.  Ten minutes keeps upstream traffic low.
-    premiere_showtimes_ttl: int = 600
+    premiere_showtimes_ttl: int = 300
     # Discovery's whole-day snapshot (all movies for one date, every branch).
-    premiere_snapshot_ttl: int = 600
+    premiere_snapshot_ttl: int = 300
 
     # ------------------------------------------------------------------ polling
     #: Screenings today/tomorrow are checked on this fast lane regardless of
     #: their status, so a seat that frees up minutes before the show is caught.
-    poll_soon: int = 30
+    poll_soon: int = 15
     poll_soon_days: int = 1
-    poll_open_with_seats: int = 45
-    poll_waiting_for_open: int = 45
-    poll_sold_out: int = 60
-    poll_far_min: int = 180
-    poll_far_max: int = 300
+    poll_open_with_seats: int = 25
+    poll_waiting_for_open: int = 25
+    poll_sold_out: int = 30
+    poll_far_min: int = 90
+    poll_far_max: int = 150
     #: Far dates whose sessions are listed but still have no booking link.  A
-    #: booking can open at any moment, so they skip the 3-5 minute far band.
-    poll_far_waiting: int = 90
-    poll_burst: int = 10
-    poll_opening_window_minutes: int = 90
+    #: booking can open at any moment, so they skip the 90-150 second far band.
+    poll_far_waiting: int = 45
+    poll_burst: int = 8
+    poll_opening_window_minutes: int = 120
     poll_jitter: float = 0.20
-    watch_confirm_delay: float = 3.0
-    watch_alert_cooldown: int = 600
+    watch_confirm_delay: float = 1.5
+    watch_alert_cooldown: int = 300
     watcher_tick: float = 1.0
     #: Reconcile watches, expire finished ones and prune old rows this often.
     #: New watches are scheduled as soon as they are created, so this is only a
     #: safety net and does not need to run on every one-second tick.
-    watcher_sync_interval: float = 60.0
+    watcher_sync_interval: float = 30.0
     far_date_days: int = 7
-    all_dates_max: int = 21
-    #: How often the branch date list is re-read by the watcher.  Five minutes
+    all_dates_max: int = 30
+    #: How often the branch date list is re-read by the watcher.  Two minutes
     #: keeps a newly opened booking day close to the moment it is published;
     #: the provider's own dates cache is refreshed by the day-page fetches the
     #: watcher already makes, so this mostly adds a cache read, not a request.
-    all_dates_refresh: int = 5 * 60
+    all_dates_refresh: int = 2 * 60
 
     # --------------------------------------------------------------- discovery
     discovery_enabled: bool = True
-    #: Round-trip time for one branch: overview + a rotating pair of future
-    #: dates.  Three minutes keeps alerts quick while staying well inside the
-    #: shared one-request-per-second budget alongside the watcher.
-    discovery_interval: int = 3 * 60
+    #: Round-trip time for one branch: overview + a rotating set of future
+    #: dates.  One minute keeps alerts close to real time; the shared rate
+    #: limiter still paces the watcher alongside it.
+    discovery_interval: int = 60
     #: Small spread between branches.  The pass itself already walks branches
     #: one at a time, so a wide jitter only delayed the tail of each cycle.
     discovery_jitter: float = 0.10
-    discovery_confirm_delay: float = 3.0
+    discovery_confirm_delay: float = 1.5
     discovery_confirm_network: bool = False
-    discovery_daily_cap: int = 100
+    discovery_daily_cap: int = 300
     #: A single cinema can never use the whole daily allowance: this is the most
     #: discovery messages one provider may send a user per day.  It keeps a chatty
     #: chain (Renaissance) from starving the others (VOX, Premiere).
-    discovery_provider_cap: int = 50
+    discovery_provider_cap: int = 150
     discovery_flap_window: int = 30 * 60
     #: A movie's schedule updates at one cinema are announced at most this
     #: often.  Cinemas publish a day in several waves (a partial schedule,
     #: then the full one), which used to send several near-identical "new
     #: showtimes" cards for the same film and cinema within minutes.
-    discovery_movie_cooldown: int = 6 * 60 * 60
+    discovery_movie_cooldown: int = 3 * 60 * 60
     #: How many future day pages discovery reads per branch and pass.  The
     #: overview only carries the first day, so future dates (pre-sales are
     #: common at VOX) must be rotated through explicitly.  Each fetched date is
     #: remembered, so a full cycle costs one request per date, not per pass.
-    discovery_future_dates: int = 2
-    coming_soon_interval: int = 3600
+    discovery_future_dates: int = 4
+    coming_soon_interval: int = 1800
 
     # ------------------------------------------------------------------- limits
     free_watch_limit: int = 2
     supporter_watch_limit: int = 10
-    user_rate_limit_per_minute: int = 20
+    user_rate_limit_per_minute: int = 30
 
     # ----------------------------------------------------------------- telegram
     telegram_rate_per_second: float = 25.0
@@ -293,54 +293,54 @@ class Settings:
             http_user_agent=_env("HTTP_USER_AGENT", DEFAULT_USER_AGENT),
             tmdb_user_agent=_env("TMDB_USER_AGENT", IDENTIFIED_USER_AGENT),
             http_impersonate=_env("HTTP_IMPERSONATE"),
-            global_rate_limit=_env_float("GLOBAL_RATE_LIMIT", 1.0),
-            max_connections=_env_int("MAX_CONNECTIONS", 2),
-            request_timeout=_env_float("REQUEST_TIMEOUT", 12.0),
-            max_retries=_env_int("MAX_RETRIES", 1),
+            global_rate_limit=_env_float("GLOBAL_RATE_LIMIT", 4.0),
+            max_connections=_env_int("MAX_CONNECTIONS", 6),
+            request_timeout=_env_float("REQUEST_TIMEOUT", 15.0),
+            max_retries=_env_int("MAX_RETRIES", 2),
             cache_static_ttl=_env_int("CACHE_STATIC_TTL", 18 * 3600),
-            cache_listings_ttl=_env_int("CACHE_LISTINGS_TTL", 12 * 60),
+            cache_listings_ttl=_env_int("CACHE_LISTINGS_TTL", 5 * 60),
             cache_showtimes_ttl=_env_int("CACHE_SHOWTIMES_TTL", 150),
-            cache_coming_soon_ttl=_env_int("CACHE_COMING_SOON_TTL", 3600),
+            cache_coming_soon_ttl=_env_int("CACHE_COMING_SOON_TTL", 1800),
             cache_movie_details_ttl=_env_int("CACHE_MOVIE_DETAILS_TTL", 7 * 24 * 3600),
             cache_poster_ttl=_env_int("CACHE_POSTER_TTL", 30 * 24 * 3600),
             cache_stale_ttl=_env_int("CACHE_STALE_TTL", 7 * 24 * 3600),
             prebook_dates_ttl=_env_int("PREBOOK_DATES_TTL", 3 * 3600),
             prebook_dates_max_days=_env_int("PREBOOK_DATES_MAX_DAYS", 120),
             premiere_token_ttl=_env_int("PREMIERE_TOKEN_TTL", 12 * 3600),
-            premiere_showtimes_ttl=_env_int("PREMIERE_SHOWTIMES_TTL", 600),
-            premiere_snapshot_ttl=_env_int("PREMIERE_SNAPSHOT_TTL", 600),
-            poll_soon=_env_int("POLL_SOON", 30),
+            premiere_showtimes_ttl=_env_int("PREMIERE_SHOWTIMES_TTL", 300),
+            premiere_snapshot_ttl=_env_int("PREMIERE_SNAPSHOT_TTL", 300),
+            poll_soon=_env_int("POLL_SOON", 15),
             poll_soon_days=_env_int("POLL_SOON_DAYS", 1),
-            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 45),
-            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 45),
-            poll_sold_out=_env_int("POLL_SOLD_OUT", 60),
-            poll_far_min=_env_int("POLL_FAR_MIN", 180),
-            poll_far_max=_env_int("POLL_FAR_MAX", 300),
-            poll_far_waiting=_env_int("POLL_FAR_WAITING", 90),
-            poll_burst=_env_int("POLL_BURST", 10),
-            poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 90),
+            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 25),
+            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 25),
+            poll_sold_out=_env_int("POLL_SOLD_OUT", 30),
+            poll_far_min=_env_int("POLL_FAR_MIN", 90),
+            poll_far_max=_env_int("POLL_FAR_MAX", 150),
+            poll_far_waiting=_env_int("POLL_FAR_WAITING", 45),
+            poll_burst=_env_int("POLL_BURST", 8),
+            poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 120),
             poll_jitter=_env_float("POLL_JITTER", 0.20),
-            watch_confirm_delay=_env_float("WATCH_CONFIRM_DELAY", 3.0),
-            watch_alert_cooldown=_env_int("WATCH_ALERT_COOLDOWN", 600),
+            watch_confirm_delay=_env_float("WATCH_CONFIRM_DELAY", 1.5),
+            watch_alert_cooldown=_env_int("WATCH_ALERT_COOLDOWN", 300),
             watcher_tick=_env_float("WATCHER_TICK", 1.0),
-            watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 60.0),
+            watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 30.0),
             far_date_days=_env_int("FAR_DATE_DAYS", 7),
-            all_dates_max=_env_int("ALL_DATES_MAX", 21),
-            all_dates_refresh=_env_int("ALL_DATES_REFRESH", 5 * 60),
+            all_dates_max=_env_int("ALL_DATES_MAX", 30),
+            all_dates_refresh=_env_int("ALL_DATES_REFRESH", 2 * 60),
             discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
-            discovery_interval=_env_int("DISCOVERY_INTERVAL", 3 * 60),
+            discovery_interval=_env_int("DISCOVERY_INTERVAL", 60),
             discovery_jitter=_env_float("DISCOVERY_JITTER", 0.10),
-            discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 3.0),
+            discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 1.5),
             discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),
-            discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 100),
-            discovery_provider_cap=_env_int("DISCOVERY_PROVIDER_CAP", 50),
+            discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 300),
+            discovery_provider_cap=_env_int("DISCOVERY_PROVIDER_CAP", 150),
             discovery_flap_window=_env_int("DISCOVERY_FLAP_WINDOW", 30 * 60),
-            discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 6 * 60 * 60),
-            discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 2),
-            coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 3600),
+            discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 3 * 60 * 60),
+            discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 4),
+            coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 1800),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
             supporter_watch_limit=_env_int("SUPPORTER_WATCH_LIMIT", 10),
-            user_rate_limit_per_minute=_env_int("USER_RATE_LIMIT_PER_MINUTE", 20),
+            user_rate_limit_per_minute=_env_int("USER_RATE_LIMIT_PER_MINUTE", 30),
             telegram_rate_per_second=_env_float("TELEGRAM_RATE_PER_SECOND", 25.0),
             telegram_per_chat_per_second=_env_float("TELEGRAM_PER_CHAT_PER_SECOND", 1.0),
             circuit_failure_threshold=_env_int("CIRCUIT_FAILURE_THRESHOLD", 3),

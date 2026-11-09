@@ -34,7 +34,7 @@ page.
 - 🏢 **Three cinemas** — VOX, Renaissance and Premiere run together; pick one
   in-app, or limit to a single cinema with `PROVIDERS` in `.env`.
 - 🔔 **Instant alerts** when booking opens, seats come back, or new showtimes appear.
-- ⚡ **Fast scans** — today and tomorrow are checked every 30 seconds. The card
+- ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds. The card
   you get when a watch is created shows the seats available right then, and
   confirms that monitoring keeps running for new seats and bookings.
 - 🌍 **All-cinemas watch** — pick a movie, a day and morning/evening, and watch
@@ -63,7 +63,7 @@ else, and Settings (`/language`) changes it later.
 > provider from every region tested, so enabling it only produces failed scans.
 > Set `PROVIDERS=...,scene` on a network the site accepts if you want to try it.
 
-  Current release: **v3.18.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v3.19.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

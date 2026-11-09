@@ -35,6 +35,10 @@ MAX_DIGEST_EVENTS = 6
 #: digest arrives as one photo card instead of being rejected.
 MAX_DIGEST_CHARS = 800
 
+#: Backpressure for discovery bursts.  The worker drains batches in order; a
+#: full queue makes discovery wait instead of growing memory without bound.
+MAX_QUEUED_BATCHES = 1000
+
 #: How many formats a single digest line may name.  Premium experiences come
 #: first so "IMAX · MAX" is shown instead of "Standard · MAX · IMAX".
 MAX_FORMATS = 2
@@ -99,7 +103,9 @@ class Broadcaster:
         self.posters = posters
         self.metadata = metadata
         self._clock = clock
-        self._queue: asyncio.Queue[list[DiscoveryEvent]] = asyncio.Queue()
+        self._queue: asyncio.Queue[list[DiscoveryEvent]] = asyncio.Queue(
+            maxsize=MAX_QUEUED_BATCHES
+        )
         self._worker: asyncio.Task[Any] | None = None
         self.sent = 0
 
@@ -118,6 +124,11 @@ class Broadcaster:
         batch = list(events)
         if not batch:
             return
+        if self._queue.full():
+            logger.warning(
+                "Broadcaster queue is full (%s batches); discovery waits for delivery",
+                MAX_QUEUED_BATCHES,
+            )
         await self._queue.put(batch)
 
     @property
