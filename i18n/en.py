@@ -144,7 +144,11 @@ def seats_button(seats: int) -> str:
 
 
 def format_time(value: str) -> str:
-    """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 AM`` / ``10:45 AM`` / ``10:00 PM``."""
+    """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 AM`` / ``10:45 AM`` / ``10:00 PM``.
+
+    Sessions in the small hours (``00:00``–``05:59``) get an "after midnight"
+    suffix so a late-night show is never mistaken for the next calendar day.
+    """
 
     raw = (value or "").strip().lower().replace(".", "")
     suffix = ""
@@ -166,7 +170,8 @@ def format_time(value: str) -> str:
                 hour = 0
         display_suffix = "PM" if hour >= 12 else "AM"
         hour12 = hour % 12 or 12
-        return f"{hour12}:{minute:02d} {display_suffix}"
+        mark = " (after midnight)" if hour < 6 else ""
+        return f"{hour12}:{minute:02d} {display_suffix}{mark}"
     return esc(value)
 
 

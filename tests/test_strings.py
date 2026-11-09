@@ -10,14 +10,14 @@ def test_format_time_handles_24_hour_values():
     assert strings.format_time("10:45") == "10:45 ص"
     assert strings.format_time("15:00") == "3:00 م"
     assert strings.format_time("22:00") == "10:00 م"
-    assert strings.format_time("00:30") == "12:30 ص"
+    assert strings.format_time("00:30") == "12:30 ص (بعد منتصف الليل)"
     assert strings.format_time("12:15") == "12:15 م"
 
 
 def test_format_time_handles_am_pm_values():
     assert strings.format_time("10:45am") == "10:45 ص"
     assert strings.format_time("3:00pm") == "3:00 م"
-    assert strings.format_time("12:15am") == "12:15 ص"
+    assert strings.format_time("12:15am") == "12:15 ص (بعد منتصف الليل)"
     assert strings.format_time("12:15pm") == "12:15 م"
 
 

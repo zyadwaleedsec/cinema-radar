@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.12.1] - 2026-11-09
+
+### Changed
+
+- Showtimes in the small hours (00:00–05:59) now carry an explicit "after
+  midnight" marker next to the time, so "Wednesday 12:45 AM" is clearly the
+  late-night session the cinema lists under Wednesday instead of looking like
+  the next calendar day.
+
 ## [3.12.0] - 2026-11-09
 
 ### Changed

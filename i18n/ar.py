@@ -130,7 +130,11 @@ def cinema_name(provider: str | None = None) -> str:
 
 
 def format_time(value: str) -> str:
-    """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 ص`` / ``10:45 ص`` / ``10:00 م``."""
+    """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 ص`` / ``10:45 ص`` / ``10:00 م``.
+
+    Sessions in the small hours (``00:00``–``05:59``) get a "بعد منتصف الليل"
+    suffix so a late-night show is never mistaken for the next calendar day.
+    """
 
     raw = (value or "").strip().lower().replace(".", "")
     suffix = ""
@@ -152,7 +156,8 @@ def format_time(value: str) -> str:
                 hour = 0
         display_suffix = "م" if hour >= 12 else "ص"
         hour12 = hour % 12 or 12
-        return f"{hour12}:{minute:02d} {display_suffix}"
+        mark = " (بعد منتصف الليل)" if hour < 6 else ""
+        return f"{hour12}:{minute:02d} {display_suffix}{mark}"
     return esc(value)
 
 
