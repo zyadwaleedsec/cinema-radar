@@ -189,7 +189,12 @@ def compute_watch_events(
                 seats_by_movie.setdefault(curr.movie_id, []).append(curr)
         return new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie
 
-    def aggregated(watch: dict[str, Any], shows: list[Showtime], kind: str):
+    def aggregated(
+        watch: dict[str, Any],
+        shows: list[Showtime],
+        kind: str,
+        previous_status: str | None = None,
+    ):
         ordered = sorted(shows, key=lambda s: (s.time, s.hall_type))
         seats = [s.seats_available for s in ordered]
         total = None if any(value is None for value in seats) else sum(seats)
@@ -198,6 +203,7 @@ def compute_watch_events(
             WatchEvent(
                 kind=kind,
                 showtime=ordered[0],
+                previous_status=previous_status,
                 seats_available=total,
                 times=tuple(sorted({s.time for s in ordered})),
             ),
@@ -236,7 +242,23 @@ def compute_watch_events(
                     if _seat_alertable(prev_map.get(f"{show.time}|{show.hall_type}"), show, watch)
                 ]
                 if eligible:
-                    events.append(aggregated(watch, eligible, SEATS_AVAILABLE))
+                    statuses = {
+                        previous.status
+                        for show in eligible
+                        if (
+                            previous := prev_map.get(f"{show.time}|{show.hall_type}")
+                        )
+                        is not None
+                    }
+                    previous_status = SOLD_OUT if statuses == {SOLD_OUT} else None
+                    events.append(
+                        aggregated(
+                            watch,
+                            eligible,
+                            SEATS_AVAILABLE,
+                            previous_status=previous_status,
+                        )
+                    )
             if movie_id in new_by_movie:
                 events.append(aggregated(watch, new_by_movie[movie_id], NEW_SHOWTIMES))
             continue

@@ -11,6 +11,20 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.19.1] - 2026-11-10
+
+### Changed
+
+- A new-day alert is now purely about booking opening: **"📅 يوم جديد فتح
+  للحجز"**, with no seat count or seat wording, so it can never be confused
+  with a seat alert.
+- Seat alerts now say **"🪑 كراسي رجعت في حفلة"** when the show was sold out,
+  and **"🪑 كراسي متاحة دلوقتي"** when seats open for the first time or the
+  count rises. Movie-wide alerts follow the same distinction.
+- Watch mode labels now read "لما كراسي تتاح أو ترجع" and "لما يوم جديد يفتح
+  للحجز", and discovery digests say "فتح الحجز ليوم جديد".
+- The same wording is mirrored in English.
+
 ## [3.19.0] - 2026-11-10
 
 ### Changed

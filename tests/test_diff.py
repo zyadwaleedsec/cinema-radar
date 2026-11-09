@@ -202,6 +202,7 @@ def test_movie_watch_aggregates_freed_seats() -> None:
     events = compute_watch_events(previous, current, [movie_watch()])
     assert [(e[1].kind, e[1].times) for e in events] == [(SEATS_AVAILABLE, ("10:45", "13:30"))]
     assert events[0][1].seats_available == 6
+    assert events[0][1].previous_status == SOLD_OUT
 
 
 def test_movie_watch_does_not_duplicate_single_hall_changes() -> None:

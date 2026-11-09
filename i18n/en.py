@@ -1226,16 +1226,16 @@ def watches_page_title(count: int) -> str:
 
 def watch_mode_label(mode: str | None) -> str:
     return {
-        "seats": "When seats come back",
+        "seats": "When seats open up or come back",
         "showtimes": "When a new showtime appears",
         "opening": "When booking opens",
-        "new_date": "When a new day opens",
+        "new_date": "When a new day opens for booking",
     }.get(mode or "all", "All alerts")
 
 
 def watch_mode_hint(mode: str | None) -> str:
     return {
-        "seats": "the moment a seat frees up on a live show.",
+        "seats": "the moment seats open up on a show, or come back after selling out.",
         "showtimes": "the moment a new time is added to a day already on sale.",
         "opening": "the moment a listed show becomes bookable.",
         "new_date": "the moment a whole new day opens for booking.",
@@ -1345,7 +1345,7 @@ def watch_modes(
         "Pick what you want to hear about:",
     ]
     if supports_seats:
-        lines.append(f"🪑 <b>When seats come back</b> — {watch_mode_hint('seats')}")
+        lines.append(f"🪑 <b>When seats open up or come back</b> — {watch_mode_hint('seats')}")
     lines.extend(
         [
             f"🕐 <b>When a new showtime appears</b> — {watch_mode_hint('showtimes')}",
@@ -1353,7 +1353,7 @@ def watch_modes(
         ]
     )
     if (scope or "showtime") == "movie_all_dates":
-        lines.append(f"📅 <b>When a new day opens</b> — {watch_mode_hint('new_date')}")
+        lines.append(f"📅 <b>When a new day opens for booking</b> — {watch_mode_hint('new_date')}")
     lines.append(f"🔔 <b>All alerts</b> — {watch_mode_hint('all')}")
     return _blocks(*lines)
 
@@ -1466,18 +1466,35 @@ def alert_booking_opened(
 
 
 def alert_seats_available(
-    movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
+    movie: str,
+    hall: str,
+    time: str,
+    branch: str,
+    seats: int | None,
+    date: str,
+    previous_status: str | None = None,
 ) -> str:
     seat_text = f"<b>{_seats(seats)}</b> available now" if seats else "Seats are available now"
+    came_back = previous_status == SOLD_OUT
+    title = (
+        "🪑 <b>Seats came back to a show</b>"
+        if came_back
+        else "🪑 <b>Seats are available now</b>"
+    )
+    body = (
+        f"Seats came back to this show — {seat_text}."
+        if came_back
+        else f"{seat_text} — grab them before they go."
+    )
     return _blocks(
-        f"🪑 <b>Seats are available</b>\n{DIVIDER}",
+        f"{title}\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
         ),
-        f"{seat_text} — grab them before they go.",
+        body,
     )
 
 
@@ -1510,10 +1527,17 @@ def alert_movie_seats_available(
     date: str,
     times: list[str],
     seats: int | None = None,
+    previous_status: str | None = None,
 ) -> str:
     times_text = _times_list(times)
+    came_back = previous_status == SOLD_OUT
+    title = (
+        "🪑 <b>Seats came back for this movie</b>"
+        if came_back
+        else "🪑 <b>Seats are available for this movie</b>"
+    )
     return _blocks(
-        f"🪑 <b>Seats are available for this movie</b>\n{DIVIDER}",
+        f"{title}\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
@@ -1531,20 +1555,18 @@ def alert_new_date(
     date: str,
     times: list[str],
     hall: str | None = None,
-    seats: int | None = None,
 ) -> str:
     times_text = _times_list(times)
     return _blocks(
-        f"📅 <b>A new date just opened</b>\n{DIVIDER}",
+        f"📅 <b>A new day opened for booking</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
             f"🕘 {times_text}" if times_text else "",
-            f"🪑 {_seats(seats)} available" if seats else "",
         ),
-        "Open the page and see what's available.",
+        "Booking is now open for the whole day — pick your showtime.",
     )
 
 
@@ -1922,13 +1944,12 @@ def discovery_new_date(
     seats: int | None = None,
 ) -> str:
     return _blocks(
-        "📅 <b>A new date just opened</b>",
+        "📅 <b>A new day opened for booking</b>",
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
-        f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
-        "🗓️ <i>The new dates are bookable now — pick your slot.</i>",
+        "🎟️ <i>Booking is now open for that day — pick your showtime.</i>",
     )
 
 
@@ -2311,11 +2332,13 @@ def discovery_line_new_date(
         return _event_line_text(
             "📅",
             name,
-            f"🗓️ New day: {relative_date(date_text)}",
+            f"🎟️ New day on sale: {relative_date(date_text)}",
             _hall_chip(hall),
             multiline=True,
         )
-    return _event_line_text("📅", name, "new day", relative_date(date_text), _hall_chip(hall))
+    return _event_line_text(
+        "📅", name, "new day on sale", relative_date(date_text), _hall_chip(hall)
+    )
 
 
 def discovery_line_new_showtimes(

@@ -117,12 +117,14 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     i18n.set_language("ar")
 
 
-def test_new_date_and_showtime_alerts_include_seats_when_known():
+def test_new_date_alert_is_about_booking_not_seats():
     i18n.set_language("en")
     date_text = strings.alert_new_date(
-        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX", 12
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX"
     )
-    assert "🪑 12 seats available" in date_text
+    assert "new day opened for booking" in date_text
+    assert "🪑" not in date_text
+    assert "seat" not in date_text.lower()
 
     show_text = strings.alert_new_showtimes(
         "Dune", "Madinaty", "2026-12-16", ["18:00"], 3
@@ -134,9 +136,42 @@ def test_new_date_and_showtime_alerts_include_seats_when_known():
 
     i18n.set_language("ar")
     arabic = strings.alert_new_date(
-        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX", 12
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX"
     )
-    assert "🪑 12 كرسي متاح" in arabic
+    assert "يوم جديد فتح للحجز" in arabic
+    assert "🪑" not in arabic
+    assert "كرسي" not in arabic
+    i18n.set_language("ar")
+
+
+def test_seat_alert_distinguishes_comeback_from_first_availability():
+    from models import SOLD_OUT
+
+    i18n.set_language("en")
+    back = strings.alert_seats_available(
+        "Dune", "MAX", "18:00", "Madinaty", 12, "2026-12-16", previous_status=SOLD_OUT
+    )
+    assert "Seats came back to a show" in back
+    assert "12 seats" in back
+
+    fresh = strings.alert_seats_available(
+        "Dune", "MAX", "18:00", "Madinaty", 4, "2026-12-16", previous_status="AVAILABLE"
+    )
+    assert "Seats are available now" in fresh
+    assert "came back" not in fresh
+    assert "4 seats" in fresh
+
+    movie_back = strings.alert_movie_seats_available(
+        "Dune", "Madinaty", "2026-12-16", ["18:00"], 8, previous_status=SOLD_OUT
+    )
+    assert "Seats came back for this movie" in movie_back
+
+    i18n.set_language("ar")
+    arabic = strings.alert_seats_available(
+        "Dune", "MAX", "18:00", "Madinaty", 12, "2026-12-16", previous_status=SOLD_OUT
+    )
+    assert "كراسي رجعت في حفلة" in arabic
+    assert "يوم جديد" not in arabic
     i18n.set_language("ar")
 
 

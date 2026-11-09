@@ -752,6 +752,13 @@ Movie and all-dates watches apply the threshold to each showtime separately,
 never to a sum across halls. The value is set during the add flow (step 5 of 6)
 and can be changed from **Manage watch**.
 
+The alert copy keeps the two ideas apart: `NEW_DATE_OPENED` is titled
+**"يوم جديد فتح للحجز"** and never mentions seats, while `SEATS_AVAILABLE` is
+titled **"كراسي رجعت في حفلة"** after a sold-out show or **"كراسي متاحة
+دلوقتي"** when seats first appear or the count rises. The same split exists in
+English and in the watch-mode labels, so a user never has to guess which event
+arrived.
+
 Watch alerts and reminders are photo cards: the watcher already selects
 `poster_url` with each row, and the notifier resolves artwork through
 `TmdbPosterService` when a row has none (older watches, or a failed details

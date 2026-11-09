@@ -1214,16 +1214,16 @@ def watches_page_title(count: int) -> str:
 
 def watch_mode_label(mode: str | None) -> str:
     return {
-        "seats": "لما كراسي ترجع",
+        "seats": "لما كراسي تتاح أو ترجع",
         "showtimes": "لما حفلة جديدة تنزل",
         "opening": "لما الحجز يفتح",
-        "new_date": "لما يوم جديد ينزل",
+        "new_date": "لما يوم جديد يفتح للحجز",
     }.get(mode or "all", "كل التنبيهات")
 
 
 def watch_mode_hint(mode: str | None) -> str:
     return {
-        "seats": "أول ما كرسي يتفضى في حفلة شغالة.",
+        "seats": "أول ما كراسي تتاح في حفلة، أو ترجع بعد ما كانت خلصت.",
         "showtimes": "أول ما يتضاف وقت جديد ليوم معروض بالفعل.",
         "opening": "أول ما حفلة متقفلة تبقى قابلة للحجز.",
         "new_date": "أول ما يوم كامل جديد يفتح للحجز.",
@@ -1331,7 +1331,7 @@ def watch_modes(
         "اختار إيه اللي يوصلك:",
     ]
     if supports_seats:
-        lines.append(f"🪑 <b>لما كراسي ترجع</b> — {watch_mode_hint('seats')}")
+        lines.append(f"🪑 <b>لما كراسي تتاح أو ترجع</b> — {watch_mode_hint('seats')}")
     lines.extend(
         [
             f"🕐 <b>لما حفلة جديدة تنزل</b> — {watch_mode_hint('showtimes')}",
@@ -1339,7 +1339,7 @@ def watch_modes(
         ]
     )
     if (scope or "showtime") == "movie_all_dates":
-        lines.append(f"📅 <b>لما يوم جديد ينزل</b> — {watch_mode_hint('new_date')}")
+        lines.append(f"📅 <b>لما يوم جديد يفتح للحجز</b> — {watch_mode_hint('new_date')}")
     lines.append(f"🔔 <b>كل التنبيهات</b> — {watch_mode_hint('all')}")
     return _blocks(*lines)
 
@@ -1452,18 +1452,35 @@ def alert_booking_opened(
 
 
 def alert_seats_available(
-    movie: str, hall: str, time: str, branch: str, seats: int | None, date: str
+    movie: str,
+    hall: str,
+    time: str,
+    branch: str,
+    seats: int | None,
+    date: str,
+    previous_status: str | None = None,
 ) -> str:
-    seat_text = _seats_state(seats) if seats else "كرسي"
+    seat_text = _seats_state(seats) if seats else "كراسي"
+    came_back = previous_status == SOLD_OUT
+    title = (
+        "🪑 <b>كراسي رجعت في حفلة</b>"
+        if came_back
+        else "🪑 <b>كراسي متاحة دلوقتي</b>"
+    )
+    body = (
+        f"رجعت الكراسي للحفلة دي — بقى فيه <b>{seat_text}</b>."
+        if came_back
+        else f"بقى فيه <b>{seat_text}</b> دلوقتي."
+    )
     return _blocks(
-        f"🪑 <b>فيه كراسي فاضية</b>\n{DIVIDER}",
+        f"{title}\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
         ),
-        _rtl(f"بقى فيه <b>{seat_text}</b> دلوقتي — احجز قبل ما يتكمل."),
+        _rtl(f"{body} احجز قبل ما يتكمل."),
     )
 
 
@@ -1496,10 +1513,17 @@ def alert_movie_seats_available(
     date: str,
     times: list[str],
     seats: int | None = None,
+    previous_status: str | None = None,
 ) -> str:
     times_text = _times_list(times)
+    came_back = previous_status == SOLD_OUT
+    title = (
+        "🪑 <b>كراسي رجعت في حفلات الفيلم</b>"
+        if came_back
+        else "🪑 <b>كراسي متاحة في حفلات الفيلم</b>"
+    )
     return _blocks(
-        f"🪑 <b>فيه كراسي فاضية في حفلات الفيلم</b>\n{DIVIDER}",
+        f"{title}\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
@@ -1517,20 +1541,18 @@ def alert_new_date(
     date: str,
     times: list[str],
     hall: str | None = None,
-    seats: int | None = None,
 ) -> str:
     times_text = _times_list(times)
     return _blocks(
-        f"📅 <b>الفيلم نزل في يوم جديد</b>\n{DIVIDER}",
+        f"📅 <b>يوم جديد فتح للحجز</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
             f"🕘 {times_text}" if times_text else "",
-            f"🪑 {_seats_state(seats)}" if seats else "",
         ),
-        _rtl("افتح الصفحة وشوف المتاح."),
+        _rtl("الحجز بقى متاح لليوم كله — اختار حفلتك."),
     )
 
 
@@ -1928,8 +1950,7 @@ def discovery_new_date(
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🪑 {_seats_state(seats)} في أقرب حفلة") if seats else "",
-        _rtl("🗓️ <i>المواعيد الجديدة بقت متاحة… شوف اللي يناسبك.</i>"),
+        _rtl("🎟️ <i>الحجز بقى متاح لليوم ده… اختار حفلتك.</i>"),
     )
 
 
@@ -2360,12 +2381,12 @@ def discovery_line_new_date(
         return _event_line_text(
             "📅",
             name,
-            f"🗓️ يوم جديد: {relative_date(date_text)}",
+            f"🎟️ فتح الحجز ليوم جديد: {relative_date(date_text)}",
             _hall_chip(hall),
             multiline=True,
         )
     return _event_line_text(
-        "📅", name, "يوم جديد", relative_date(date_text), _hall_chip(hall)
+        "📅", name, "فتح الحجز ليوم جديد", relative_date(date_text), _hall_chip(hall)
     )
 
 
