@@ -283,7 +283,7 @@ class Settings:
             timezone=_env("TIMEZONE", "Africa/Cairo"),
             provider=_env("PROVIDER", "vox").lower(),
             providers=_parse_providers(_env("PROVIDERS", "")),
-            ui_renderer=_env_choice("UI_RENDERER", "auto", {"auto", "rich", "classic"}),
+            ui_renderer=_env_choice("UI_RENDERER", "classic", {"auto", "rich", "classic"}),
             http_base_url=_env("VOX_BASE_URL", "https://egy.voxcinemas.com"),
             renaissance_base_url=_env("RENAISSANCE_BASE_URL", "https://rnscinemas.com"),
             premiere_base_url=_env("PREMIERE_BASE_URL", "https://premiere-cinemas.com"),

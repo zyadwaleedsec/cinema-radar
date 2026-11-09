@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.15.1] - 2026-11-09
+
+### Fixed
+
+- The environment loader still defaulted to `auto`, so 3.15.0 kept trying rich
+  messages. `classic` is now the real default unless `UI_RENDERER` says
+  otherwise.
+
 ## [3.15.0] - 2026-11-09
 
 ### Added
