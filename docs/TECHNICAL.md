@@ -161,7 +161,7 @@ Copy uses one editorial shape everywhere:
   private `_blocks(...)` helper instead of manual
   `"\n\n\n".join(...)`; it drops empty blocks. Inside one block, use
   `_stack(...)` for closely related rows (cinema, date, time/format, seats) so
-  the group reads as one unit without losing its line breaks.
+  the group reads as one unit while every line still gets a blank line after it.
 - **Close** — one short, human line, with no emoji except the `👇` hint on
   chooser screens. Confirmation screens can stop at their `✅` title.
 - **Arabic** — warm Egyptian dialect, short lines, no heavy MSA phrasing.
@@ -610,10 +610,11 @@ change by re-reading the provider cache
 request. Coming Soon is refreshed at most once per `COMING_SOON_INTERVAL`
 (default one hour), and movie details are cached for a week. When one cycle
 produces several updates for the same branch they ship as a single digest with
-at most five update cards; any remainder is summarised as "and N more updates"
+at most six update cards; any remainder is summarised as "and N more updates"
 (`MAX_DIGEST_EVENTS`, chosen to stay well below the photo-caption limit). Each
 card gives the movie its own title line, then the opened day, screening day,
-showtimes and format on separate lines, with blank lines between cards.
+showtimes and format on separate lines, with a blank line between facts and a
+wider gap between cards.
 Discovery gives each branch a fresh overview plus a rotating pair of future
 days every three minutes (10% jitter), so a listing appears within a few
 minutes rather than waiting on a five-minute cycle. Confirmation re-reads the

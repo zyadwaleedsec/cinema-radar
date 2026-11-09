@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 #: A digest is capped at this many update cards.  Each card spans several
 #: lines now, so a large count would overflow the photo caption.
-MAX_DIGEST_EVENTS = 5
+MAX_DIGEST_EVENTS = 6
 
 #: Photo captions are capped at 1024 characters by Telegram.  Stop adding
 #: cards at this budget so the header, divider and footer still fit and the
@@ -656,7 +656,7 @@ def _digest_page(
             opened_date,
             multiline=True,
         )
-        cost = len(line) + 3  # the gap between two cards
+        cost = len(line) + 4  # the wider gap between two cards
         if lines and used + cost > MAX_DIGEST_CHARS:
             break
         visible.append(event)

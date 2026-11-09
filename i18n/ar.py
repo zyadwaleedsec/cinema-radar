@@ -815,10 +815,12 @@ def confirm_watch(
         note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
     return _blocks(
         f"🎬 <b>راجع المراقبة</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{esc(branch)}\n"
-        f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
-        f"{required_seats_line(required_seats)}\n{note}",
+        _stack(
+            f"<b>{esc(movie)}</b>",
+            f"{esc(branch)}",
+            f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
+        ),
+        _stack(required_seats_line(required_seats), note),
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -1203,7 +1205,7 @@ def watch_row(
     ]
     if snoozed_until:
         lines.append("⏸️ التنبيهات متأجلة")
-    return "\n".join(lines)
+    return _stack(*lines)
 
 
 def watch_detail(
@@ -1229,17 +1231,20 @@ def watch_detail(
         ticket = f"🎟️ كل الحفلات{format_text}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
-    seats_line = (
-        f"\nبننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
-        if (mode or "all") != "new_date"
-        else ""
-    )
     return _blocks(
         f"⚙️ <b>إعدادات المراقبة</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}\n"
-        f"{ticket}",
-        f"التنبيهات: <b>{watch_mode_label(mode)}</b>{seats_line}\n{snooze}",
+        _stack(
+            f"<b>{esc(movie)}</b>",
+            f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
+            ticket,
+        ),
+        _stack(
+            f"التنبيهات: <b>{watch_mode_label(mode)}</b>",
+            f"بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
+            if (mode or "all") != "new_date"
+            else "",
+            snooze,
+        ),
         "اختار من تحت.",
     )
 
@@ -1254,7 +1259,7 @@ def watch_modes(
 
     lines = [
         f"🔔 <b>نوع التنبيه</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)} · {relative_date(date)}",
+        _stack(f"<b>{esc(movie)}</b>", f"{esc(branch)} · {relative_date(date)}"),
         "اختار إيه اللي يوصلك:",
         f"🎟️ <b>لما الحجز يفتح</b> — {watch_mode_hint('opening')}",
         f"🪑 <b>لما كراسي ترجع</b> — {watch_mode_hint('seats')}",
@@ -1812,9 +1817,9 @@ def _blocks(*blocks: str) -> str:
 
 
 def _stack(*lines: str) -> str:
-    """Join related lines inside one block, one fact per line."""
+    """Join related lines inside one block, with one blank line between them."""
 
-    return "\n".join(_rtl(line) for line in lines if line)
+    return "\n\n".join(_rtl(line) for line in lines if line)
 
 
 def _cinema_line(branch: str, provider: str | None = None) -> str:
@@ -1944,7 +1949,7 @@ def discovery_digest(
     provider: str | None = None,
     hidden: int = 0,
 ) -> str:
-    body = "\n\n\n".join(
+    body = "\n\n\n\n".join(
         "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
     )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""

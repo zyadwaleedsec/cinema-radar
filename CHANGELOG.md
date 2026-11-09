@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-11-09
+
+### Changed
+
+- Every line inside a card now has a blank line after it, and update cards in a
+  digest are pushed further apart, so nothing reads as one dense paragraph.
+  The shared divider is also a little longer, giving every title a clearer
+  visual rule.
+
 ## [3.9.0] - 2026-11-09
 
 ### Added

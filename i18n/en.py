@@ -795,10 +795,12 @@ def confirm_watch(
         note = "I'll watch this show and message you when anything changes."
     return _blocks(
         f"🎬 <b>Review your watch</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{esc(branch)}\n"
-        f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
-        f"{required_seats_line(required_seats)}\n{note}",
+        _stack(
+            f"<b>{esc(movie)}</b>",
+            f"{esc(branch)}",
+            f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
+        ),
+        _stack(required_seats_line(required_seats), note),
         "Looks good? Confirm below ✅",
     )
 
@@ -1192,7 +1194,7 @@ def watch_row(
     ]
     if snoozed_until:
         lines.append("⏸️ Alerts are snoozed")
-    return "\n".join(lines)
+    return _stack(*lines)
 
 
 def watch_detail(
@@ -1218,17 +1220,20 @@ def watch_detail(
         ticket = f"🎟️ All showtimes{format_text}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
-    seats_line = (
-        f"\nAlert me at: <b>{_needed_seats(required_seats)} or more</b>"
-        if (mode or "all") != "new_date"
-        else ""
-    )
     return _blocks(
         f"⚙️ <b>Watch settings</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n"
-        f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}\n"
-        f"{ticket}",
-        f"Alerts: <b>{watch_mode_label(mode)}</b>{seats_line}\n{snooze}",
+        _stack(
+            f"<b>{esc(movie)}</b>",
+            f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
+            ticket,
+        ),
+        _stack(
+            f"Alerts: <b>{watch_mode_label(mode)}</b>",
+            f"Alert me at: <b>{_needed_seats(required_seats)} or more</b>"
+            if (mode or "all") != "new_date"
+            else "",
+            snooze,
+        ),
         "Pick an option below.",
     )
 
@@ -1243,7 +1248,7 @@ def watch_modes(
 
     lines = [
         f"🔔 <b>Alert type</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)} · {relative_date(date)}",
+        _stack(f"<b>{esc(movie)}</b>", f"{esc(branch)} · {relative_date(date)}"),
         "Pick what you want to hear about:",
         f"🎟️ <b>When booking opens</b> — {watch_mode_hint('opening')}",
         f"🪑 <b>When seats come back</b> — {watch_mode_hint('seats')}",
@@ -1786,9 +1791,9 @@ def _blocks(*blocks: str) -> str:
 
 
 def _stack(*lines: str) -> str:
-    """Join related lines inside one block, one fact per line."""
+    """Join related lines inside one block, with one blank line between them."""
 
-    return "\n".join(line for line in lines if line)
+    return "\n\n".join(line for line in lines if line)
 
 
 def _cinema_line(branch: str, provider: str | None = None) -> str:
@@ -1914,7 +1919,7 @@ def discovery_digest(
     provider: str | None = None,
     hidden: int = 0,
 ) -> str:
-    body = "\n\n\n".join(lines)
+    body = "\n\n\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     return _blocks(
         f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>",

@@ -654,4 +654,4 @@ def test_digest_stops_before_the_photo_caption_limit():
     visible, lines = _digest_page(events, {})
 
     assert 0 < len(visible) <= MAX_DIGEST_EVENTS
-    assert sum(len(line) + 3 for line in lines) <= MAX_DIGEST_CHARS
+    assert sum(len(line) + 4 for line in lines) <= MAX_DIGEST_CHARS
