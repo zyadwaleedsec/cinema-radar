@@ -79,6 +79,7 @@ _DEDUPE_KIND = {
     "NEW_MOVIE": BOOKING_OPENED,
     "NEW_DATE_OPENED": NEW_DATE_OPENED,
     "NEW_SHOWTIMES": NEW_SHOWTIMES,
+    "BOOKING_OPENED": BOOKING_OPENED,
 }
 
 
@@ -250,7 +251,13 @@ class Broadcaster:
             candidates = {event.branch.id, f"{event.branch.provider}:{event.branch.id}"}
             if branch_ids and not (branch_ids & candidates):
                 continue
-            if event_types and event.kind not in event_types:
+            if (
+                event_types
+                and event.kind not in event_types
+                # People who asked for new showtimes also want the moment
+                # those showtimes actually open for booking.
+                and not (event.kind == BOOKING_OPENED and NEW_SHOWTIMES in event_types)
+            ):
                 continue
             if hall != "*" and hall not in _event_halls(event):
                 continue
@@ -575,6 +582,15 @@ def _event_text(event: DiscoveryEvent, title_override: str | None = None) -> str
         text = strings.discovery_new_date(
             movie_name, event.branch.name, event.date or "", provider, hall
         )
+    elif event.kind == BOOKING_OPENED:
+        text = strings.discovery_booking_opened(
+            movie_name,
+            event.branch.name,
+            event.date or "",
+            list(event.times or ((event.showtime.time,) if event.showtime else ())),
+            provider,
+            hall,
+        )
     else:
         text = strings.discovery_new_showtimes(
             movie_name,
@@ -601,6 +617,8 @@ def _event_line(event: DiscoveryEvent, title_override: str | None = None) -> str
         return strings.discovery_line_new_movie(name, hall)
     if event.kind == "NEW_DATE_OPENED":
         return strings.discovery_line_new_date(name, event.date or "", hall)
+    if event.kind == BOOKING_OPENED:
+        return strings.discovery_line_booking_opened(name, event.times or (), hall)
     return strings.discovery_line_new_showtimes(name, event.times or (), hall)
 
 

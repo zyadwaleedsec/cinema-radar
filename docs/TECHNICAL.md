@@ -633,6 +633,18 @@ near-identical "new showtimes" card for the same film and cinema. The suppressed
 waves are still recorded in the branch state, so they are not announced late;
 a different film at that cinema alerts normally.
 
+The state also records which sessions already carry a real booking link
+(`bookable`, plus the dates whose booking state is fully known in
+`bookable_dates`). VOX lists a pre-sale session as a grey placeholder long
+before it can be booked, so the movie, date and showtime sets do not change
+when sales start; the link is the only signal. A session that gains one is
+reported as `BOOKING_OPENED` and grouped per film and day ("Booking just
+opened"), and the watcher applies the same rule to a watched session even when
+its status is still sold out. Subscribers with only new-showtime alerts enabled
+receive it too, and it shares the opening's dedupe key. Dates that predate this
+field are baselined silently on their first scan, so upgrading does not send a
+card for every session that is already on sale.
+
 That quick watch covers the whole movie on the alert's day
 (`scope="movie"`, `showtime="*"`, `hall_type="*"`, expiring at 23:59 local), not
 one screening, so a later seat return or a new hall is still covered. Before

@@ -11,6 +11,35 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.12] - 2026-11-09
+
+### Fixed
+
+- A pre-sale session can be listed for days as a grey, unbookable placeholder
+  and only later gain a real booking link. Until now that moment changed no
+  movie, date or showtime key, so discovery and the watcher both missed it and
+  Cinema Radar stayed silent while other trackers alerted. Both now treat "the
+  booking link appeared" as a booking-open event: discovery sends one grouped
+  "Booking just opened" card per film and day, and a watch on that session
+  alerts immediately, even when the status is still sold out.
+- Subscribers who asked for new showtimes also receive the booking-open card,
+  and the event is deduplicated under the same key as the original opening.
+- Upgrading is quiet: a branch or date whose booking state was never recorded
+  is silently baselined on its first scan instead of alerting for every session
+  that is already on sale.
+
+### Changed
+
+- Fewer pointless database writes: watch states and all-dates baselines are
+  only written when their status or seat count actually changed.
+- Removed the unused per-provider language context.
+
+### Tests
+
+- Added regressions for a booking link appearing on a showtime and on a
+  movie-wide watch, the grouped discovery event firing once, the silent
+  baseline of pre-3.7.12 state, and the new card copy in both languages.
+
 ## [3.7.11] - 2026-11-08
 
 ### Changed

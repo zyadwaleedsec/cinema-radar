@@ -119,6 +119,50 @@ def test_event_text_uses_the_branch_provider():
     assert "رينيسانس" in _event_text(event)
 
 
+def test_booking_opened_card_has_its_own_copy():
+    event = DiscoveryEvent(
+        kind="BOOKING_OPENED",
+        branch=Branch("madina", "Madinaty", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-12-16",
+        times=("21:30", "23:45"),
+    )
+
+    i18n.set_language("en")
+    english = _event_text(event)
+    assert "Booking just opened" in english
+    assert "9:30 PM" in english and "11:45 PM" in english
+
+    i18n.set_language("ar")
+    arabic = _event_text(event)
+    assert "الحجز فتح" in arabic
+    assert "9:30 م" in arabic
+
+    line = _event_line(event)
+    assert "الحجز فتح" in line
+
+
+async def test_new_showtimes_subscribers_also_hear_when_booking_opens(db, test_settings):
+    user = await db.get_or_create_user(953, watch_limit=test_settings.free_watch_limit)
+    await db.set_user_language(953, "en")
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True)
+
+    sender = _Sender()
+    broadcaster = Broadcaster(test_settings, db, sender)
+    event = DiscoveryEvent(
+        kind="BOOKING_OPENED",
+        branch=Branch("madina", "Madinaty", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-12-16",
+        times=("21:30",),
+        event_key="BOOKING_OPENED:madina:m1:2026-12-16:21:30",
+    )
+
+    assert await broadcaster.process([event]) == 1
+    assert sender.sent
+    assert "Booking just opened" in str(sender.sent[0]["text"])
+
+
 async def test_one_broken_subscriber_does_not_block_the_rest(db, test_settings):
     for telegram_id in (961, 962):
         user = await db.get_or_create_user(telegram_id, watch_limit=test_settings.free_watch_limit)

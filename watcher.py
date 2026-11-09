@@ -169,10 +169,22 @@ def compute_watch_events(
         new_by_movie: dict[str, list[Showtime]] = {}
         opened_by_movie: dict[str, list[Showtime]] = {}
         seats_by_movie: dict[str, list[Showtime]] = {}
+        booked_by_movie: dict[str, list[Showtime]] = {}
         for key, curr in curr_map.items():
             prev = prev_map.get(key)
             if prev is None:
                 new_by_movie.setdefault(curr.movie_id, []).append(curr)
+                continue
+            # A booking link appearing is the clearest "booking opened" signal:
+            # VOX lists a pre-sale session as a grey placeholder long before it
+            # can be booked, and a sold-out session keeps its status when the
+            # day finally goes on sale.
+            if (
+                prev.booking_url is None
+                and curr.booking_url is not None
+                and prev.status != AVAILABLE
+            ):
+                booked_by_movie.setdefault(curr.movie_id, []).append(curr)
                 continue
             if prev.status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE:
                 opened_by_movie.setdefault(curr.movie_id, []).append(curr)
@@ -184,7 +196,7 @@ def compute_watch_events(
                 and curr.seats_available > prev.seats_available
             ):
                 seats_by_movie.setdefault(curr.movie_id, []).append(curr)
-        return new_by_movie, opened_by_movie, seats_by_movie
+        return new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie
 
     def aggregated(watch: dict[str, Any], shows: list[Showtime], kind: str):
         ordered = sorted(shows, key=lambda s: (s.time, s.hall_type))
@@ -218,10 +230,14 @@ def compute_watch_events(
                 curr_map = {
                     k: v for k, v in curr_map.items() if _in_window(v, window, morning_end_hour)
                 }
-            new_by_movie, opened_by_movie, seats_by_movie = scan(prev_map, curr_map)
+            new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie = scan(
+                prev_map, curr_map
+            )
             movie_id = watch["movie_id"]
             if movie_id in opened_by_movie:
                 events.append(aggregated(watch, opened_by_movie[movie_id], BOOKING_OPENED))
+            if movie_id in booked_by_movie:
+                events.append(aggregated(watch, booked_by_movie[movie_id], BOOKING_OPENED))
             if movie_id in seats_by_movie:
                 eligible = [
                     show
@@ -247,7 +263,10 @@ def compute_watch_events(
             continue
 
         prev_status = prev.status
-        if prev_status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE:
+        just_bookable = prev.booking_url is None and curr.booking_url is not None
+        if (just_bookable and prev_status != AVAILABLE) or (
+            prev_status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE
+        ):
             events.append(
                 (
                     watch,
@@ -260,30 +279,31 @@ def compute_watch_events(
                     ),
                 )
             )
-        seat_event = (prev_status == SOLD_OUT and curr.status == AVAILABLE) or (
-            prev_status == AVAILABLE
-            and curr.status == AVAILABLE
-            and prev.seats_available is not None
-            and curr.seats_available is not None
-            and curr.seats_available > prev.seats_available
-        )
-        if seat_event and _seat_alertable(prev, curr, watch):
-            events.append(
-                (
-                    watch,
-                    WatchEvent(
-                        kind=SEATS_AVAILABLE,
-                        showtime=curr,
-                        previous_status=prev_status,
-                        previous_seats=prev.seats_available,
-                        seats_available=curr.seats_available,
-                    ),
-                )
+        else:
+            seat_event = (prev_status == SOLD_OUT and curr.status == AVAILABLE) or (
+                prev_status == AVAILABLE
+                and curr.status == AVAILABLE
+                and prev.seats_available is not None
+                and curr.seats_available is not None
+                and curr.seats_available > prev.seats_available
             )
+            if seat_event and _seat_alertable(prev, curr, watch):
+                events.append(
+                    (
+                        watch,
+                        WatchEvent(
+                            kind=SEATS_AVAILABLE,
+                            showtime=curr,
+                            previous_status=prev_status,
+                            previous_seats=prev.seats_available,
+                            seats_available=curr.seats_available,
+                        ),
+                    )
+                )
 
     # Group newly appeared showtimes per movie.  A watch only cares about the
     # movie it targets, so attach the group to watches of that movie.
-    new_by_movie, _, _ = scan(previous_map, current_map)
+    new_by_movie = scan(previous_map, current_map)[0]
     for movie_id, showtimes in new_by_movie.items():
         times = tuple(sorted({s.time for s in showtimes}))
         for watch in watches:
@@ -671,7 +691,10 @@ class Watcher:
                 current_shows = [s for s in current if format_key(s.hall_type) == hall]
             status = aggregate_status(current_shows) if current_shows else None
             baseline = await self.db.get_watch_baseline(watch_id, target.date)
-            updates.append((watch_id, target.date, status))
+            # Most polls change nothing; skip the UPDATE instead of rewriting
+            # one baseline row per watch per date every few minutes.
+            if baseline is None or baseline.get("status") != status:
+                updates.append((watch_id, target.date, status))
             if baseline is None:
                 if int(watch.get("baseline_done") or 0) and current_shows:
                     events.append((watch, self._new_date_event(current_shows)))
@@ -827,9 +850,9 @@ class Watcher:
                     for showtime in shows
                     if showtime.seats_available is not None
                 ]
-                await self.db.update_watch_state(
-                    int(watch["id"]), status, sum(seats) if seats else None
-                )
+                total_seats = sum(seats) if seats else None
+                if watch.get("last_status") != status or watch.get("last_seats") != total_seats:
+                    await self.db.update_watch_state(int(watch["id"]), status, total_seats)
                 latest = max((show.time for show in shows if show.time), default=None)
                 if latest:
                     expires = expiry_iso(date, latest, self.settings.timezone)
@@ -837,11 +860,10 @@ class Watcher:
                         await self.db.set_watch_expires_at(int(watch["id"]), expires)
                 continue
             showtime = current.get(f"{watch['showtime']}|{watch['hall_type']}")
-            await self.db.update_watch_state(
-                int(watch["id"]),
-                showtime.status if showtime else None,
-                showtime.seats_available if showtime else None,
-            )
+            status = showtime.status if showtime else None
+            seats = showtime.seats_available if showtime else None
+            if watch.get("last_status") != status or watch.get("last_seats") != seats:
+                await self.db.update_watch_state(int(watch["id"]), status, seats)
 
     def _reschedule(self, target: TargetKey, showtimes: list[Showtime], now: float) -> None:
         status = aggregate_status(showtimes)

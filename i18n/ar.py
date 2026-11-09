@@ -1889,6 +1889,27 @@ def _ltr_time(value: str) -> str:
     return f"{_LRI}{format_time(value)}{_PDI}"
 
 
+def discovery_booking_opened(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    provider: str | None = None,
+    hall: str | None = None,
+) -> str:
+    joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
+    more = " وغيرها" if len(times) > 6 else ""
+    return _blocks(
+        _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
+        _rtl(DIVIDER),
+        _place(movie, branch, provider),
+        _rtl(f"📅 {relative_date(date)}"),
+        _rtl(f"🎭 {esc(hall)}") if hall else "",
+        _rtl(f"🕘 {joined}{more}"),
+        _rtl("🏁 <i>الكراسي بقت على البيع… احجز قبل ما يخلص.</i>"),
+    )
+
+
 def discovery_upcoming_released(
     movie: str,
     branch: str,
@@ -2210,6 +2231,16 @@ def discovery_line_new_showtimes(
     if len(times) > len(shown):
         formatted += " وغيرها"
     return _event_line_text("🕐", name, formatted, _hall_chip(hall))
+
+
+def discovery_line_booking_opened(
+    name: object, times: tuple[str, ...], hall: str | None = None
+) -> str:
+    shown = times[:6]
+    formatted = "، ".join(format_time(value) for value in shown)
+    if len(times) > len(shown):
+        formatted += " وغيرها"
+    return _event_line_text("🎟️", name, "الحجز فتح", formatted, _hall_chip(hall))
 
 
 # ---------------------------------------------------------------------- errors

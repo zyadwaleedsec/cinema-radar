@@ -32,6 +32,8 @@ NEW_MOVIE = "NEW_MOVIE"
 NEW_DATE_OPENED = "NEW_DATE_OPENED"
 NEW_SHOWTIMES = "NEW_SHOWTIMES"
 UPCOMING_MOVIE = "UPCOMING_MOVIE"
+#: A session that was already listed silently gained a real booking link.
+BOOKING_OPENED = "BOOKING_OPENED"
 
 
 def _transport_reported(exc: BaseException) -> bool:
@@ -68,6 +70,14 @@ class _State:
     #: a day in several waves; the timestamp keeps "new showtimes" from turning
     #: into a burst of near-identical cards for the same film and cinema.
     announced: dict[str, float] = field(default_factory=dict)
+    #: Session keys that already had a real booking link.  VOX lists a pre-sale
+    #: session as a grey placeholder long before it can be booked, so the
+    #: appearance of the link is the actual "booking opened" signal.
+    bookable: set[str] | None = None
+    #: Dates whose booking state is fully known.  ``None`` means the state was
+    #: written before bookability was tracked; such a date is baselined
+    #: silently on its first scan instead of alerting for every open session.
+    bookable_dates: set[str] | None = None
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> _State:
@@ -90,6 +100,16 @@ class _State:
                 str(movie_id): float(seen_at)
                 for movie_id, seen_at in (payload.get("announced") or {}).items()
             },
+            bookable=(
+                None
+                if payload.get("bookable") is None
+                else {str(item) for item in payload.get("bookable") or ()}
+            ),
+            bookable_dates=(
+                None
+                if payload.get("bookable_dates") is None
+                else {str(item) for item in payload.get("bookable_dates") or ()}
+            ),
         )
 
     def to_payload(self) -> dict[str, Any]:
@@ -103,6 +123,10 @@ class _State:
             "pending": sorted(self.pending),
             "cursor": int(self.cursor),
             "announced": {k: v for k, v in sorted(self.announced.items())},
+            "bookable": None if self.bookable is None else sorted(self.bookable),
+            "bookable_dates": (
+                None if self.bookable_dates is None else sorted(self.bookable_dates)
+            ),
         }
 
 
@@ -212,6 +236,11 @@ def build_state(overview: BranchOverview) -> _State:
         pairs.add(_pair(showtime.movie_id, showtime.date))
         showtimes.add(_showtime_key(showtime.movie_id, showtime.date, showtime))
     scanned = {showtime.date for showtime in overview.showtimes}
+    bookable = {
+        _showtime_key(showtime.movie_id, showtime.date, showtime)
+        for showtime in overview.showtimes
+        if showtime.booking_url
+    }
     return _State(
         movies=movies,
         dates=dates,
@@ -219,6 +248,8 @@ def build_state(overview: BranchOverview) -> _State:
         showtimes=showtimes,
         flap={},
         scanned=scanned,
+        bookable=bookable,
+        bookable_dates=set(scanned),
     )
 
 
@@ -332,6 +363,48 @@ def diff_states(
             )
         )
 
+    # A session can be listed for weeks with no booking link (a grey
+    # placeholder) and only later become bookable.  The movie/date/session
+    # sets do not change at that moment, so none of the diffs above fire; the
+    # booking link is the only signal.  Dates whose booking state was never
+    # recorded after the upgrade are skipped: their first scan is a silent
+    # baseline, exactly like the session baseline above.
+    known_bookable_dates = previous.bookable_dates or set()
+    if previous.bookable is not None and known_bookable_dates:
+        newly_bookable = current.bookable - previous.bookable
+        booked_new: dict[tuple[str, str], list[Showtime]] = {}
+        for showtime in overview.showtimes:
+            key = _showtime_key(showtime.movie_id, showtime.date, showtime)
+            if key not in newly_bookable or showtime.date not in known_bookable_dates:
+                continue
+            if showtime.movie_id in new_movies or showtime.movie_id in recent:
+                continue
+            if _pair(showtime.movie_id, showtime.date) in new_pairs:
+                continue
+            if key in new_showtimes:
+                continue
+            booked_new.setdefault((showtime.movie_id, showtime.date), []).append(showtime)
+        for (movie_id, date), showtimes in sorted(booked_new.items()):
+            movie = movie_by_id.get(movie_id) or Movie(movie_id, movie_id, movie_id)
+            first = min(showtimes, key=lambda s: (s.time, s.hall_type))
+            times = tuple(sorted({s.time for s in showtimes}))
+            events.append(
+                DiscoveryEvent(
+                    kind=BOOKING_OPENED,
+                    branch=overview.branch,
+                    movie=movie,
+                    date=date,
+                    showtime=first,
+                    booking_url=first.booking_url,
+                    event_key=(
+                        f"{BOOKING_OPENED}:{overview.branch.id}:{movie_id}:{date}:"
+                        + ",".join(times)
+                    ),
+                    times=times,
+                    sessions=tuple(showtimes),
+                )
+            )
+
     # Ignore items that flap back within the configured window.  Ignored items
     # must not be committed as "known", otherwise they would look like old
     # news once the flap window expires.
@@ -364,6 +437,15 @@ def _forget_event(state: _State, event: DiscoveryEvent, previous: _State) -> Non
     if event.kind == NEW_DATE_OPENED:
         if event.date:
             state.pairs.discard(_pair(event.movie.id, event.date))
+        return
+    if event.kind == BOOKING_OPENED and event.date:
+        prefix = f"{event.movie.id}|{event.date}|"
+        known = previous.bookable or set()
+        state.bookable = {
+            key
+            for key in (state.bookable or set())
+            if not (key.startswith(prefix) and key not in known)
+        }
         return
     if event.date:
         prefix = f"{event.movie.id}|{event.date}|"
@@ -705,6 +787,29 @@ class DiscoveryJob:
         diff_pairs = {pair for pair in diff_state.pairs if _pair_date(pair) in dates}
         diff_showtimes = {key for key in diff_state.showtimes if _showtime_date(key) in dates}
 
+        # Bookability follows the same rule: a fetched/primary day is fully
+        # known, untouched days keep what was recorded before.  A day that was
+        # never scanned with this version stays unknown and is baselined on its
+        # first scan instead of alerting for the whole schedule.
+        fresh_days = set(fetched)
+        if primary:
+            fresh_days.add(primary)
+        known_bookable_days = (previous.bookable_dates or set()) & dates
+        bookable_dates = known_bookable_days | (fresh_days & dates)
+        kept_bookable = {
+            key for key in (previous.bookable or set()) if _showtime_date(key) in untouched
+        }
+        baseline_bookable = {
+            key
+            for key in (augmented_state.bookable or set())
+            if _showtime_date(key) in plan.baseline_dates
+        }
+        # Read from the diff state, not the augmented one: a booking that was
+        # suppressed (flap) must stay uncommitted so it is reported again.
+        fresh_bookable = {
+            key for key in (diff_state.bookable or set()) if _showtime_date(key) in fresh_days
+        }
+
         flapped_movies = {
             key.rsplit(":", 1)[-1]
             for key in diff_state.flap
@@ -732,6 +837,8 @@ class DiscoveryJob:
             pending=pending,
             cursor=plan.cursor,
             announced=dict(previous.announced),
+            bookable=kept_bookable | baseline_bookable | fresh_bookable,
+            bookable_dates=bookable_dates,
         )
 
     async def _process_branch(

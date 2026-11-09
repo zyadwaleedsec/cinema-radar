@@ -13,6 +13,7 @@ from db import utc_now_iso
 from discovery import DiscoveryJob
 from models import (
     AVAILABLE,
+    SOLD_OUT,
     Branch,
     BranchOverview,
     DiscoveryEvent,
@@ -641,3 +642,127 @@ async def test_movie_schedule_waves_do_not_repeat_for_one_cinema(
         other.id,
         movie.id,
     ]
+
+
+def _placeholder_session(
+    movie: Movie, date: str, time: str = "22:00", hall: str = "GOLD", *, bookable: bool = False
+) -> Showtime:
+    """A pre-sale session: grey and unbookable until the link appears."""
+
+    return Showtime(
+        provider="vox",
+        branch_id="almaza",
+        date=date,
+        movie_id=movie.id,
+        movie_name=movie.name,
+        time=time,
+        hall_type=hall,
+        status=SOLD_OUT,
+        booking_url=(f"https://example/booking/{movie.id}-{date}-{time}" if bookable else None),
+        showtime_id=f"{movie.id}-{date}-{time}",
+    )
+
+
+def _single_day_overview(movie: Movie, date: str, sessions) -> BranchOverview:
+    return BranchOverview(
+        branch=Branch("almaza", "Almaza", "vox"),
+        dates=(date,),
+        movies=(movie,),
+        showtimes=tuple(sessions),
+        fetched_date=date,
+    )
+
+
+@pytest.mark.asyncio
+async def test_session_gaining_a_booking_link_alerts_once(db, cache, test_settings, clock):
+    """A pre-sale placeholder that becomes bookable must alert immediately."""
+
+    movie = Movie("HO1", "Avengers: Doomsday", "avengers-doomsday")
+    date = "2026-12-21"
+    placeholder = _placeholder_session(movie, date)
+    overview = _single_day_overview(movie, date, [placeholder])
+    provider = FakeProvider(overview)
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    # The first pass only stores the baseline; a listed-but-unbookable session
+    # is not news.
+    assert await job.run_once(now=clock()) == 0
+    assert broadcaster.events == []
+
+    # Same session, same status, but now it has a real booking link.
+    bookable = replace(placeholder, booking_url="https://example/booking/HO1-2212")
+    provider.current = _single_day_overview(movie, date, [bookable])
+    provider.confirm = provider.current
+    clock.advance(test_settings.discovery_interval + 1)
+
+    assert await job.run_once(now=clock()) == 1
+    event = broadcaster.events[0]
+    assert event.kind == "BOOKING_OPENED"
+    assert event.date == date
+    assert event.movie.id == movie.id
+    assert event.times == ("22:00",)
+
+    # The same opening is never announced twice.
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
+    assert len(broadcaster.events) == 1
+
+
+@pytest.mark.asyncio
+async def test_legacy_state_baselines_bookability_silently(db, cache, test_settings, clock):
+    """An upgraded install must not flood subscribers on its first pass."""
+
+    movie = Movie("HO1", "Avengers: Doomsday", "avengers-doomsday")
+    date = "2026-12-21"
+    session = _placeholder_session(movie, date, bookable=True)
+    overview = _single_day_overview(movie, date, [session])
+    provider = FakeProvider(overview)
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    # Payload written before bookability was tracked: no ``bookable`` keys.
+    await db.set_known_state(
+        "vox:almaza",
+        json.dumps(
+            {
+                "movies": [movie.id],
+                "dates": [date],
+                "pairs": [f"{movie.id}|{date}"],
+                "showtimes": [f"{movie.id}|{date}|22:00|GOLD"],
+                "flap": {},
+            }
+        ),
+        clock(),
+    )
+
+    assert await job.run_once(now=clock()) == 0
+    assert broadcaster.events == []
+
+    # The link disappears and comes back: the first pass recorded it, so the
+    # reappearance is a real (new) opening.
+    provider.current = _single_day_overview(movie, date, [replace(session, booking_url=None)])
+    provider.confirm = provider.current
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
+
+    provider.current = overview
+    provider.confirm = overview
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 1
+    assert broadcaster.events[-1].kind == "BOOKING_OPENED"

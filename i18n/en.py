@@ -1861,6 +1861,27 @@ def discovery_new_showtimes(
     )
 
 
+def discovery_booking_opened(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    provider: str | None = None,
+    hall: str | None = None,
+) -> str:
+    joined = " · ".join(format_time(t) for t in times[:6])
+    more = " and more" if len(times) > 6 else ""
+    return _blocks(
+        "🎟️ <b>Booking just opened</b>",
+        DIVIDER,
+        _place(movie, branch, provider),
+        f"📅 {relative_date(date)}",
+        f"🎭 {esc(hall)}" if hall else "",
+        f"🕘 {joined}{more}",
+        "🏁 <i>Seats are on sale now — book before they go.</i>",
+    )
+
+
 def discovery_upcoming_released(
     movie: str,
     branch: str,
@@ -2160,6 +2181,16 @@ def discovery_line_new_showtimes(
     if len(times) > len(shown):
         formatted += ", and more"
     return _event_line_text("🕐", name, formatted, _hall_chip(hall))
+
+
+def discovery_line_booking_opened(
+    name: object, times: tuple[str, ...], hall: str | None = None
+) -> str:
+    shown = times[:6]
+    formatted = ", ".join(format_time(value) for value in shown)
+    if len(times) > len(shown):
+        formatted += ", and more"
+    return _event_line_text("🎟️", name, "booking opened", formatted, _hall_chip(hall))
 
 
 # ---------------------------------------------------------------------- errors

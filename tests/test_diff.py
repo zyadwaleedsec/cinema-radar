@@ -7,7 +7,12 @@ from watcher import BOOKING_OPENED, NEW_SHOWTIMES, SEATS_AVAILABLE, compute_watc
 
 
 def showtime(
-    status: str, time: str = "10:45", hall: str = "MAX", seats=None, mid="HO1"
+    status: str,
+    time: str = "10:45",
+    hall: str = "MAX",
+    seats=None,
+    mid="HO1",
+    url: str | None = "https://egy.voxcinemas.com/booking/0047-1",
 ) -> Showtime:
     return Showtime(
         provider="vox",
@@ -19,7 +24,7 @@ def showtime(
         hall_type=hall,
         status=status,
         seats_available=seats,
-        booking_url="https://egy.voxcinemas.com/booking/0047-1",
+        booking_url=url,
         showtime_id="0047-1",
     )
 
@@ -220,3 +225,34 @@ def test_showtime_scope_ignores_other_halls() -> None:
     events = compute_watch_events(previous, current, [watch(time="10:45", hall="MAX")])
     assert len(events) == 1
     assert events[0][1].showtime.hall_type == "MAX"
+
+
+def test_booking_link_appearing_alerts_a_showtime_watch() -> None:
+    # The grey placeholder becomes bookable without its status changing.  This
+    # is the signal a booking-link watcher sees and the old diff missed.
+    previous = [showtime(SOLD_OUT, url=None)]
+    current = [showtime(SOLD_OUT, url="https://egy.voxcinemas.com/booking/0047-1")]
+    events = compute_watch_events(previous, current, [watch()])
+    assert [event[1].kind for event in events] == [BOOKING_OPENED]
+
+
+def test_booking_link_appearing_alerts_a_movie_watch() -> None:
+    previous = [
+        showtime(SOLD_OUT, time="10:45", hall="MAX", url=None),
+        showtime(SOLD_OUT, time="13:30", hall="Standard", url=None),
+    ]
+    current = [
+        showtime(SOLD_OUT, time="10:45", hall="MAX"),
+        showtime(SOLD_OUT, time="13:30", hall="Standard"),
+    ]
+    events = compute_watch_events(previous, current, [movie_watch()])
+    assert len(events) == 1
+    assert events[0][1].kind == BOOKING_OPENED
+    assert events[0][1].times == ("10:45", "13:30")
+
+
+def test_booking_link_appearing_on_a_live_session_is_not_duplicate_news() -> None:
+    previous = [showtime(AVAILABLE, seats=10, url=None)]
+    current = [showtime(AVAILABLE, seats=10)]
+    assert compute_watch_events(previous, current, [watch()]) == []
+    assert compute_watch_events(previous, current, [movie_watch()]) == []
