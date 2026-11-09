@@ -334,6 +334,29 @@ class Notifier:
                     event.seats_available,
                     showtime.date,
                 )
+        elif (watch.get("alert_mode") or "all") == "opening":
+            # Scene lists a session only once it can be booked, so a new
+            # session is the booking opening.  Keep the copy matched to the
+            # mode the user picked.
+            if movie_scope and len(times) > 1:
+                text = strings.alert_movie_booking_opened(
+                    movie_title,
+                    watch["branch_name"],
+                    showtime.date,
+                    times,
+                    event.seats_available,
+                    opened_date,
+                )
+            else:
+                text = strings.alert_booking_opened(
+                    movie_title,
+                    showtime.hall_type,
+                    showtime.time,
+                    watch["branch_name"],
+                    event.seats_available,
+                    showtime.date,
+                    opened_date,
+                )
         else:
             text = strings.alert_new_showtimes(
                 movie_title,

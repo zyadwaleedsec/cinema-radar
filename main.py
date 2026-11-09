@@ -37,6 +37,7 @@ from providers import (
     PremiereProvider,
     ProviderRegistry,
     RenaissanceProvider,
+    SceneProvider,
     VoxProvider,
 )
 from scheduler import Scheduler
@@ -129,6 +130,8 @@ async def run() -> None:
             return RenaissanceProvider(http, cache, settings, posters=posters)
         if name == "premiere":
             return PremiereProvider(http, cache, settings, posters=posters)
+        if name == "scene":
+            return SceneProvider(http, cache, settings, posters=posters)
         return VoxProvider(http, cache, settings, posters=posters)
 
     provider_objs = [_provider(name) for name in settings.providers]

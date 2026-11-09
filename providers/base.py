@@ -18,6 +18,7 @@ PROVIDER_DISPLAY = {
     "vox": "VOX",
     "renaissance": "Renaissance",
     "premiere": "Premiere",
+    "scene": "Scene",
 }
 
 #: Screening formats each cinema actually sells.  The discovery settings
@@ -65,7 +66,30 @@ PROVIDER_FORMATS: dict[str, tuple[str, ...]] = {
         "3D",
         "2D",
     ),
+    # Scene sells Standard/Deluxe, Premiere, IMAX with Laser, ScreenX and 4DX.
+    "scene": (
+        "IMAX",
+        "SCREENX",
+        "PREMIUM",
+        "STANDARD",
+        "4DX",
+        "VIP",
+        "3D",
+        "2D",
+    ),
 }
+
+
+#: Cinemas whose listing never exposes seat counts or a sold-out flag.  Their
+#: watch screens hide the seat mode instead of promising an alert that cannot
+#: fire.
+NO_SEAT_PROVIDERS: frozenset[str] = frozenset({"scene"})
+
+
+def provider_supports_seats(name: object) -> bool:
+    """Whether a provider can produce meaningful seat alerts."""
+
+    return str(name or "").strip().lower() not in NO_SEAT_PROVIDERS
 
 
 def providers_for_branches(branch_ids: object, enabled_providers: object) -> set[str]:
@@ -103,6 +127,11 @@ def available_formats(branch_ids: object, enabled_providers: object) -> tuple[st
 
 class CinemaProvider(ABC):
     name: str = "base"
+
+    #: False when the listing never exposes seat counts or a sold-out flag.
+    #: The watch UI then hides the seat mode instead of promising an alert
+    #: that cannot fire.
+    supports_seats: bool = True
 
     #: True when the upstream showtimes endpoint is per movie rather than a
     #: whole branch/day page.  The watcher then passes ``movie_id`` and does

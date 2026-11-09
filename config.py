@@ -91,7 +91,7 @@ def _parse_providers(raw: str) -> tuple[str, ...]:
     """Parse the comma-separated ``PROVIDERS`` list; every cinema by default."""
 
     values = tuple(item.strip().lower() for item in raw.split(",") if item.strip())
-    return values or ("vox", "renaissance", "premiere")
+    return values or ("vox", "renaissance", "premiere", "scene")
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,7 @@ class Settings:
     log_level: str = "INFO"
     timezone: str = "Africa/Cairo"
     provider: str = "vox"
-    providers: tuple[str, ...] = ("vox", "renaissance", "premiere")
+    providers: tuple[str, ...] = ("vox", "renaissance", "premiere", "scene")
     # classic: HTML + inline keyboards (the default, because Telegram clients
     # that do not render rich messages show their HTML source); auto: rich with
     # a classic fallback; rich: always try.

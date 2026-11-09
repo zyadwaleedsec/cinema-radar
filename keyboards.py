@@ -414,12 +414,12 @@ def watches_keyboard(watches: list[dict[str, Any]], page: int = 0) -> Any:
     return _markup(rows)
 
 
-def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
+def watch_detail_keyboard(watch: dict[str, Any], supports_seats: bool = True) -> Any:
     watch_id = int(watch["id"])
     mode = watch.get("alert_mode") or "all"
     required_seats = int(watch.get("required_seats") or 1)
     rows = [[_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")]]
-    if mode != "new_date":
+    if supports_seats and mode != "new_date":
         rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
         rows.append([_btn(strings.BTN_UNSNOOZE, f"w:snz0:{watch_id}")])
@@ -430,15 +430,19 @@ def watch_detail_keyboard(watch: dict[str, Any]) -> Any:
     return _markup(rows)
 
 
-def watch_modes_keyboard(watch: dict[str, Any]) -> Any:
+def watch_modes_keyboard(watch: dict[str, Any], supports_seats: bool = True) -> Any:
     watch_id = int(watch["id"])
     mode = watch.get("alert_mode") or "all"
     marked = lambda value: "✅ " if mode == value else ""  # noqa: E731
-    rows = [
-        [_btn(marked("seats") + strings.BTN_MODE_SEATS, f"w:mode:{watch_id}:seats")],
-        [_btn(marked("showtimes") + strings.BTN_MODE_SHOWTIMES, f"w:mode:{watch_id}:showtimes")],
-        [_btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening")],
-    ]
+    rows = []
+    if supports_seats:
+        rows.append([_btn(marked("seats") + strings.BTN_MODE_SEATS, f"w:mode:{watch_id}:seats")])
+    rows.extend(
+        [
+            [_btn(marked("showtimes") + strings.BTN_MODE_SHOWTIMES, f"w:mode:{watch_id}:showtimes")],
+            [_btn(marked("opening") + strings.BTN_MODE_OPENING, f"w:mode:{watch_id}:opening")],
+        ]
+    )
     if (watch.get("scope") or "showtime") == "movie_all_dates":
         rows.append(
             [_btn(marked("new_date") + strings.BTN_MODE_NEW_DATE, f"w:mode:{watch_id}:new_date")]

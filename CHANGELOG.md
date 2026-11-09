@@ -11,6 +11,26 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-11-10
+
+### Added
+
+- **Scene Cinemas** is now a supported cinema: Cairo Festival City and
+  District 5, including IMAX with Laser, ScreenX, 4DX, Premiere and Standard.
+- Pre-sale dates that are listed on a movie's own page are included in the
+  date picker, even when they are outside the branch's ten-day strip.
+- When a user follows a Scene movie, alerts can link to the right branch site.
+
+### Changed
+
+- Scene has no seat counts and no sold-out flag, so the seat mode and its
+  threshold button are hidden for Scene watches instead of offering an alert
+  that can never fire.
+- A Scene session only appears once it is bookable; the "booking opened" mode
+  treats a new session as a booking opening and uses the matching wording.
+- Sessions after midnight are moved to their real calendar date, so a 00:30
+  show is watched and expires on the correct day.
+
 ## [3.17.0] - 2026-11-10
 
 ### Added

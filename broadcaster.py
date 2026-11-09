@@ -418,7 +418,11 @@ class Broadcaster:
         # A single event links straight to the movie; a digest covers several
         # movies at the same branch, so it links to the cinema page instead.
         lang = i18n.current_language()
-        movie_url = movie_page_url(first.movie, lang) if len(events) == 1 else None
+        movie_url = (
+            movie_page_url(first.movie, lang, branch_id=first.branch.id)
+            if len(events) == 1
+            else None
+        )
         cinema_url = cinema_page_url(first.branch, lang)
         booking_url: str | None = None
         booking_label: str | None = None

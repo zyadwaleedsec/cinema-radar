@@ -11,17 +11,18 @@ Implementation notes for developers and operators. For a friendly overview, see
 4. [VOX Cinemas Egypt: what we found](#vox-cinemas-egypt-what-we-found)
 5. [Renaissance Cinemas provider](#renaissance-cinemas-provider)
 6. [Premiere Cinemas provider](#premiere-cinemas-provider)
-7. [Low-volume design](#low-volume-design)
-8. [Configuration](#configuration)
-9. [IMAX data](#imax-data)
-10. [Watch retention](#watch-retention)
-11. [Local setup](#local-setup)
-12. [Tests, lint and audit](#tests-lint-and-audit)
-13. [UI QA checklist](#ui-qa-checklist)
-14. [Deployment on a local laptop](#deployment-on-a-local-laptop)
-15. [Security and privacy](#security-and-privacy)
-16. [Terms of use of the source site](#terms-of-use-of-the-source-site)
-17. [Troubleshooting](#troubleshooting)
+7. [Scene Cinemas provider](#scene-cinemas-provider)
+8. [Low-volume design](#low-volume-design)
+9. [Configuration](#configuration)
+10. [IMAX data](#imax-data)
+11. [Watch retention](#watch-retention)
+12. [Local setup](#local-setup)
+13. [Tests, lint and audit](#tests-lint-and-audit)
+14. [UI QA checklist](#ui-qa-checklist)
+15. [Deployment on a local laptop](#deployment-on-a-local-laptop)
+16. [Security and privacy](#security-and-privacy)
+17. [Terms of use of the source site](#terms-of-use-of-the-source-site)
+18. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -67,6 +68,7 @@ cinema-radar/
 │   ├── base.py             # CinemaProvider abstraction + registry
 │   ├── premiere.py         # Premiere Cinemas JSON API provider
 │   ├── renaissance.py      # Renaissance Cinemas provider and parsers
+│   ├── scene.py            # Scene Cinemas HTML provider (no seat data)
 │   └── vox.py              # VOX Egypt provider and pure HTML parsers
 ├── data/imax_films.json    # generated IMAX snapshot (CC BY-SA 4.0, see below)
 ├── assets/                 # brand mark (logo.svg + PNG exports)
@@ -370,7 +372,7 @@ the extra scans off.
 ## Renaissance Cinemas provider
 
 Renaissance runs alongside VOX and Premiere by default
-(`PROVIDERS=vox,renaissance,premiere`). Set `PROVIDERS=renaissance` to run the
+(`PROVIDERS=vox,renaissance,premiere,scene`). Set `PROVIDERS=renaissance` to run the
 same bot against only
 [`rnscinemas.com`](https://rnscinemas.com). The provider lives in
 `providers/renaissance.py` and implements the same `CinemaProvider` contract,
@@ -539,6 +541,53 @@ firing a whole-day fan-out; every bot call path supplies the movie.
   `fly.toml` keeps the bot in `fra`. A fresh deployment must use a region that
   Premiere serves.
 - Parser tests live in `tests/test_premiere.py`.
+
+---
+
+## Scene Cinemas provider
+
+Scene ([`scenecinemas.com`](https://scenecinemas.com)) runs two branch sites on
+the same server-rendered app: Cairo Festival City
+(`cfc.scenecinemas.com`) and District 5 (`district5.scenecinemas.com`). The
+provider lives in `providers/scene.py` and implements the `CinemaProvider`
+contract without `showtimes_per_movie`: one request covers a whole branch/day.
+
+### Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /branches/<slug>.html` | the branch's ten-day date strip |
+| `GET /branches/<slug>.html?business_day=DD-MM-YYYY&ajax=1` | every movie and session for that branch/day |
+| `GET /home` | movie detail links and the "Advanced Booking" flag |
+| `GET /movie-details/<slug>.html` | facts, trailer and that movie's own date strip |
+
+The movie id is the detail slug (`dune-part-three`), matched to the day
+fragment through the title. The ten-day branch strip is extended with the dates
+of "Advanced Booking" titles, whose own pages carry the full pre-sale window.
+
+### Seat data
+
+The listing exposes no seat counts and no sold-out marker, so
+`seats_available` stays `None`, every listed session is `AVAILABLE`, and
+`supports_seats` is `False`. `provider_supports_seats()` in
+`providers/base.py` lets the watch UI hide the seat mode and the threshold
+button for Scene instead of offering an alert that can never fire.
+
+### After midnight
+
+Scene groups 00:00–05:59 under the previous **business** day. The provider reads
+a day together with the one before it and moves those sessions to their real
+calendar date, so a watch for 00:30 expires at the right moment. `get_dates`
+checks the tail of each contiguous date run and adds the after-midnight day only
+when it actually has sessions.
+
+### Booking links
+
+Each session links to `https://<branch>.scenecinemas.com/showtime-<id>`. The
+provider never opens that page; the alert only offers it as a button. Branch
+and movie links stay on the branch's own subdomain (`links.py`).
+
+Parser and provider tests live in `tests/test_scene.py`.
 
 ---
 
@@ -729,7 +778,7 @@ from `.env`. Secrets are only read from the environment.
 | `UI_RENDERER` | `classic` | `classic` = HTML + buttons, `auto` = rich with classic fallback, `rich` |
 | `DB_PATH` | `cinemaradar.sqlite3` | SQLite file |
 | `TIMEZONE` | `Africa/Cairo` | Quiet hours, daily caps, stats |
-| `PROVIDERS` | `vox,renaissance,premiere` | Comma-separated enabled cinemas |
+| `PROVIDERS` | `vox,renaissance,premiere,scene` | Comma-separated enabled cinemas |
 | `PROVIDER` | `vox` | Fallback brand for single-cinema mode |
 | `VOX_BASE_URL` | `https://egy.voxcinemas.com` | VOX provider base URL |
 | `RENAISSANCE_BASE_URL` | `https://rnscinemas.com` | Renaissance provider base URL |

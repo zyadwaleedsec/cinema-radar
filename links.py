@@ -21,6 +21,17 @@ _MOVIE_PAGES = {
     "premiere": "https://www.premiere-cinemas.com/{lang}/movie-details/{slug}",
 }
 
+#: Scene runs two branch sites, so the movie page host depends on the branch.
+_SCENE_HOSTS = {
+    "cfc": "https://cfc.scenecinemas.com",
+    "district5": "https://district5.scenecinemas.com",
+}
+_SCENE_BRANCH_PAGES = {
+    "cfc": "/branches/scene-cairo-festival-city.html",
+    "district5": "/branches/scene-district-5.html",
+}
+_SCENE_MOVIE = "{host}/movie-details/{slug}.html"
+
 #: Fallback when a branch has no scraped page URL of its own.
 _CINEMA_PAGES = {
     "premiere": "https://www.premiere-cinemas.com/{lang}/now-showing",
@@ -48,12 +59,19 @@ def _localize_url(url: str, lang: str) -> str:
     return url
 
 
-def movie_page_url(movie: Movie, lang: str = "en") -> str | None:
+def movie_page_url(
+    movie: Movie, lang: str = "en", branch_id: str | None = None
+) -> str | None:
     """Public movie page, or ``None`` when the provider has no known pattern."""
 
-    template = _MOVIE_PAGES.get(movie.provider)
     slug = (movie.slug or movie.id or "").strip()
-    if not template or not slug:
+    if not slug:
+        return None
+    if movie.provider == "scene":
+        host = _SCENE_HOSTS.get(str(branch_id or "").strip().lower(), _SCENE_HOSTS["cfc"])
+        return _SCENE_MOVIE.format(host=host, slug=quote(slug, safe=".-_~"))
+    template = _MOVIE_PAGES.get(movie.provider)
+    if not template:
         return None
     return template.format(
         slug=quote(slug, safe=".-_~"),
@@ -66,6 +84,11 @@ def cinema_page_url(branch: Branch, lang: str = "en") -> str | None:
 
     if branch.url:
         return _localize_url(branch.url, lang)
+    if branch.provider == "scene":
+        host = _SCENE_HOSTS.get(str(branch.id or "").strip().lower())
+        path = _SCENE_BRANCH_PAGES.get(str(branch.id or "").strip().lower())
+        if host and path:
+            return f"{host}{path}"
     template = _CINEMA_PAGES.get(branch.provider)
     if not template:
         return None
@@ -90,7 +113,9 @@ def watch_movie_url(watch: dict[str, Any], lang: str = "en") -> str | None:
         slug=slug,
         provider=provider,
     )
-    return movie_page_url(movie, lang)
+    return movie_page_url(
+        movie, lang, branch_id=str(watch.get("branch_id") or "") or None
+    )
 
 
 def watch_cinema_url(watch: dict[str, Any], lang: str = "en") -> str | None:

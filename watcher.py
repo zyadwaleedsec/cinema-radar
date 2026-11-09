@@ -47,13 +47,17 @@ MODE_NEW_DATE = "new_date"
 VALID_MODES = frozenset({MODE_ALL, MODE_SEATS, MODE_SHOWTIMES, MODE_OPENING, MODE_NEW_DATE})
 
 
-def alert_allowed(mode: str | None, kind: str) -> bool:
+def alert_allowed(mode: str | None, kind: str, provider: str | None = None) -> bool:
     """Return True when *kind* should be sent for this watch's alert mode.
 
     ``opening`` keeps its historical meaning (a session or a whole new day
     becoming bookable) so watches saved by older versions keep working;
     ``showtimes`` is the narrower "a new time appeared on a day already on
     sale" choice.
+
+    Scene only lists a session once it is bookable, so there is no separate
+    "not on sale yet" state: for that cinema a new session *is* the booking
+    opening.
     """
 
     if mode == MODE_NEW_DATE:
@@ -61,7 +65,9 @@ def alert_allowed(mode: str | None, kind: str) -> bool:
     if mode == MODE_SHOWTIMES:
         return kind == NEW_SHOWTIMES
     if mode == MODE_OPENING:
-        return kind in {BOOKING_OPENED, NEW_DATE_OPENED}
+        if kind in {BOOKING_OPENED, NEW_DATE_OPENED}:
+            return True
+        return kind == NEW_SHOWTIMES and str(provider or "").lower() == "scene"
     if mode == MODE_SEATS:
         return kind == SEATS_AVAILABLE
     return True
@@ -791,7 +797,9 @@ class Watcher:
         deferred: set[tuple[int, str]] = set()
         for watch, event in events:
             watch_key = (int(watch["id"]), event.showtime.date)
-            if not alert_allowed(watch.get("alert_mode"), event.kind):
+            if not alert_allowed(
+                watch.get("alert_mode"), event.kind, watch.get("provider")
+            ):
                 continue
             if event.kind == SEATS_AVAILABLE and not int(watch.get("notify_cancellations", 1) or 0):
                 continue
