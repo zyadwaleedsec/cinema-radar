@@ -126,18 +126,24 @@ def test_watch_choices_dedupe_and_keep_the_event_data():
     assert first["line"].startswith("🕐")
 
 
-def test_movie_keyboard_offers_one_button_per_update_line():
+def test_movie_keyboard_offers_one_clean_button_per_movie():
     choices = [
-        {"movie_id": "m1", "title": "Dune", "line": "🕐 New showtimes: Dune — 9:30 PM"},
-        {"movie_id": "m2", "title": "Inside Out 2", "line": "🆕 New movie: Inside Out 2"},
+        {
+            "movie_id": "m1",
+            "title": "Dune",
+            "line": "🕐 <b>Dune</b>\n\n🕛 9:30 PM",
+        },
+        {"movie_id": "m2", "title": "Inside Out 2", "line": "🆕 <b>Inside Out 2</b>"},
     ]
 
     markup = discovery_movie_keyboard("tok", choices)
     rows = markup.inline_keyboard
 
     assert [row[0].callback_data for row in rows] == ["dwm:tok:0", "dwm:tok:1"]
-    assert rows[0][0].text.startswith("🕐")
-    assert rows[1][0].text.startswith("🆕")
+    # Labels are plain text: no HTML tags and no crammed times or dates.
+    assert rows[0][0].text == "🎬 Dune"
+    assert rows[1][0].text == "🎬 Inside Out 2"
+    assert all("<" not in row[0].text and ">" not in row[0].text for row in rows)
 
 
 def test_choices_read_the_payload_and_fall_back_to_the_row():

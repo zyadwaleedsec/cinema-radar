@@ -1944,20 +1944,20 @@ def discovery_digest(
     page: int = 0,
     pages: int = 0,
 ) -> str:
-    body = "\n\n\n\n".join(
+    body = "\n\n".join(
         "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
     )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     header = f"🍿 <b>عندك {_updates(count)}</b>"
-    if pages > 1:
-        header += f" · الجزء {page} من {pages}"
+    page_line = _rtl(f"📄 الجزء {page} من {pages}") if pages > 1 else ""
     return _blocks(
         _rtl(header),
+        page_line,
         _cinema_line(branch, provider),
         _rtl(DIVIDER),
         body,
         more,
-        _rtl("👀 <i>بص عليهم واختار اللي يعجبك.</i>"),
+        _rtl("👀 <i>اختار اللي يعجبك وابدأ مراقبته.</i>"),
     )
 
 
@@ -2230,7 +2230,8 @@ def _event_line_text(
     parts = [part for part in details if part]
     head = f"{icon} <b>{esc(name)}</b>"
     if multiline:
-        return _blocks(head, _stack(*parts))
+        facts = "\n".join(_rtl(part) for part in parts)
+        return f"{_rtl(head)}\n\n{facts}" if facts else _rtl(head)
     meta = f" {_RLM}·{_RLM} ".join(parts)
     return f"{head} — {meta}" if meta else head
 
@@ -2280,7 +2281,7 @@ def discovery_line_new_showtimes(
     multiline: bool = False,
 ) -> str:
     shown = times[:6]
-    formatted = "، ".join(format_time(value) for value in shown)
+    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += " وغيرها"
     if multiline:
@@ -2311,7 +2312,7 @@ def discovery_line_booking_opened(
     multiline: bool = False,
 ) -> str:
     shown = times[:6]
-    formatted = "، ".join(format_time(value) for value in shown)
+    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
         formatted += " وغيرها"
     if multiline:

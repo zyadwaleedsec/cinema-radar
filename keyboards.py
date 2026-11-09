@@ -683,13 +683,17 @@ def discovery_keyboard(
 
 
 def discovery_movie_keyboard(token: str, choices: list[dict[str, Any]]) -> Any:
-    """One button per movie in a digest, so the user picks what to watch."""
+    """One button per movie in a digest, so the user picks what to watch.
+
+    Button labels are plain text: never reuse the alert line, because it
+    contains HTML tags and a whole row of times that a client cannot render.
+    """
 
     rows = []
     for index, choice in enumerate(choices):
-        label = str(choice.get("line") or choice.get("title") or choice.get("movie_name") or "")
-        # Button labels are plain text, so undo the HTML escaping used in the alert.
-        rows.append([_btn(html.unescape(label)[:60], f"dwm:{token}:{index}")])
+        title = html.unescape(str(choice.get("title") or choice.get("movie_name") or ""))
+        label = f"🎬 {title}".strip()
+        rows.append([_btn(label[:60], f"dwm:{token}:{index}")])
     return _markup(rows)
 
 

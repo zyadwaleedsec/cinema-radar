@@ -1914,18 +1914,18 @@ def discovery_digest(
     page: int = 0,
     pages: int = 0,
 ) -> str:
-    body = "\n\n\n\n".join(lines)
+    body = "\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
-    if pages > 1:
-        header += f" · part {page} of {pages}"
+    page_line = f"📄 Part {page} of {pages}" if pages > 1 else ""
     return _blocks(
         header,
+        page_line,
         _cinema_line(branch, provider),
         DIVIDER,
         body,
         more,
-        "👀 <i>Take a look and pick your favourite.</i>",
+        "👀 <i>Pick what you like and start watching it.</i>",
     )
 
 
@@ -2178,7 +2178,8 @@ def _event_line_text(
     parts = [part for part in details if part]
     head = f"{icon} <b>{esc(name)}</b>"
     if multiline:
-        return _blocks(head, _stack(*parts))
+        facts = "\n".join(parts)
+        return f"{head}\n\n{facts}" if facts else head
     meta = " · ".join(parts)
     return f"{head} — {meta}" if meta else head
 

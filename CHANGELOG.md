@@ -11,6 +11,19 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.15.2] - 2026-11-10
+
+### Fixed
+
+- The "watch a movie" buttons showed raw `<b>` tags and a crammed row of
+  times. Each button is now a plain "🎬 movie name", while the update details
+  stay in the message above.
+- Update cards inside a digest are tighter: the movie heading, then its facts
+  with one line each, and one clear blank line between cards.
+- Showtime lists use one separator and keep every time in the right order.
+- The digest header puts the page number on its own line, and the footer copy
+  is shorter.
+
 ## [3.15.1] - 2026-11-09
 
 ### Fixed
