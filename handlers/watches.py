@@ -49,7 +49,7 @@ from keyboards import (
 )
 from metadata import display_language
 from models import Movie, Showtime, TargetKey, format_key
-from providers.base import provider_supports_seats
+from providers.base import provider_supports_seat_counts, provider_supports_seats
 from scheduler import Scheduler, expected_opening_for
 from timeutil import day_end_iso, expiry_iso, resolve_timezone, today_iso
 from ui.theme import DIVIDER
@@ -336,6 +336,7 @@ async def _begin_add(
         branches=branches,
         search_first=search_first,
         supports_seats=getattr(provider, "supports_seats", True),
+        seat_counts=getattr(provider, "seat_counts", True),
     )
     return branches
 
@@ -477,6 +478,7 @@ async def cinema_chosen(
         provider_name=name,
         branches=branches,
         supports_seats=getattr(selected, "supports_seats", True),
+        seat_counts=getattr(selected, "seat_counts", True),
     )
     await state.set_state(AddWatch.branch)
     text = strings.search_choose_branch(pending_query) if search_first else strings.choose_branch()
@@ -1261,8 +1263,12 @@ def _confirm_payload(
     """Rebuild the confirmation screen from the stored flow data."""
 
     supports_seats = bool(data.get("supports_seats", True))
+    supports_seat_counts = bool(data.get("seat_counts", True))
     branch = data.get("branch", {})
     movie = data.get("movie", {})
+    seat_note = strings.seat_data_note(
+        data.get("provider_name") or branch.get("provider")
+    )
     date = data.get("date", "")
     showtime = data.get("showtime", {})
     scope = data.get("scope", "showtime")
@@ -1301,6 +1307,8 @@ def _confirm_payload(
             format_label,
             required_seats,
             supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+            seat_note=seat_note,
         )
     elif scope == "movie":
         shows = _visible_showtimes(data)
@@ -1313,6 +1321,8 @@ def _confirm_payload(
             format_label,
             required_seats,
             supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+            seat_note=seat_note,
         )
     else:
         text = strings.confirm_watch(
@@ -1324,6 +1334,8 @@ def _confirm_payload(
             showtime.get("status", ""),
             required_seats,
             supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+            seat_note=seat_note,
         )
     return text, confirm_keyboard()
 
@@ -1394,6 +1406,7 @@ async def _availability_block(selected: Any, data: dict[str, Any], required_seat
                 required_seats=required_seats,
                 scope="showtime",
                 supports_seats=getattr(selected, "supports_seats", True),
+                supports_seat_counts=getattr(selected, "seat_counts", True),
             )
     sessions = [(s.time, s.hall_type, s.status, s.seats_available) for s in fresh]
     return strings.availability_now(
@@ -1401,6 +1414,7 @@ async def _availability_block(selected: Any, data: dict[str, Any], required_seat
         required_seats=required_seats,
         scope=scope,
         supports_seats=getattr(selected, "supports_seats", True),
+        supports_seat_counts=getattr(selected, "seat_counts", True),
     )
 
 
@@ -1410,9 +1424,9 @@ async def _show_seat_picker(
     data: dict[str, Any],
     settings: Settings,
 ) -> None:
-    if not data.get("supports_seats", True):
-        # Scene has no seat data: go straight to confirmation instead of
-        # showing a threshold that would never fire.
+    if not data.get("supports_seats", True) or not data.get("seat_counts", True):
+        # This cinema has no seat data, or only a sold-out flag.  Go straight
+        # to confirmation instead of showing a threshold that cannot be used.
         await _show_confirm(callback, state, settings)
         return
     await state.set_state(AddWatch.seats)
@@ -2008,6 +2022,8 @@ async def _watch_detail_payload(
     if localized is not None:
         title = localized.title or title
     supports_seats = provider_supports_seats(watch.get("provider"))
+    supports_seat_counts = provider_supports_seat_counts(watch.get("provider"))
+    seat_note = strings.seat_data_note(watch.get("provider"))
     return (
         strings.watch_detail(
             watch["branch_name"],
@@ -2021,8 +2037,14 @@ async def _watch_detail_payload(
             watch.get("provider"),
             watch.get("required_seats") or 1,
             supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+            seat_note=seat_note,
         ),
-        watch_detail_keyboard(watch, supports_seats=supports_seats),
+        watch_detail_keyboard(
+            watch,
+            supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+        ),
     )
 
 
@@ -2082,6 +2104,7 @@ async def watch_alert_modes(
             watch["date"],
             watch.get("scope"),
             supports_seats=provider_supports_seats(watch.get("provider")),
+            seat_note=strings.seat_data_note(watch.get("provider")),
         ),
         watch_modes_keyboard(
             watch, supports_seats=provider_supports_seats(watch.get("provider"))
@@ -2145,6 +2168,11 @@ async def watch_seats(
     if not provider_supports_seats(watch.get("provider")):
         await answer(callback, strings.error_expired(), alert=True)
         return
+    if not provider_supports_seat_counts(watch.get("provider")):
+        await answer(
+            callback, strings.seat_data_note(watch.get("provider")), alert=True
+        )
+        return
     await edit(
         callback,
         strings.choose_seats(watch["movie_name"]),
@@ -2172,6 +2200,11 @@ async def watch_seats_chosen(
         return
     if not provider_supports_seats(watch.get("provider")):
         await answer(callback, strings.error_expired(), alert=True)
+        return
+    if not provider_supports_seat_counts(watch.get("provider")):
+        await answer(
+            callback, strings.seat_data_note(watch.get("provider")), alert=True
+        )
         return
     if value == "custom":
         await state.set_state(EditSeats.custom)
@@ -2214,6 +2247,14 @@ async def watch_seats_custom_value(
     if not provider_supports_seats(watch.get("provider")):
         await state.clear()
         await send(message, strings.error_expired(), back_home_keyboard())
+        return
+    if not provider_supports_seat_counts(watch.get("provider")):
+        await state.clear()
+        await send(
+            message,
+            strings.seat_data_note(watch.get("provider")),
+            back_home_keyboard(),
+        )
         return
     await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
     await state.clear()
@@ -2419,6 +2460,7 @@ async def start_branch_deeplink(
         dates=dates,
         provider_name=provider_name,
         supports_seats=provider_supports_seats(provider_name),
+        seat_counts=provider_supports_seat_counts(provider_name),
     )
     await state.set_state(AddWatch.date)
     await send(

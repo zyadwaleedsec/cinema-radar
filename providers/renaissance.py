@@ -421,6 +421,8 @@ def parse_coming_soon(html: str) -> list[Movie]:
 
 class RenaissanceProvider(CinemaProvider):
     name = "renaissance"
+    #: Renaissance exposes a sold-out/available flag, not a seat count.
+    seat_counts = False
 
     def __init__(
         self,

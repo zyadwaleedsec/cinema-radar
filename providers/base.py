@@ -80,16 +80,49 @@ PROVIDER_FORMATS: dict[str, tuple[str, ...]] = {
 }
 
 
+#: How each cinema reports seat state:
+#:
+#: * ``counts``  - a live seat count; a threshold can be set (VOX).
+#: * ``returns`` - only a sold-out/available flag; alerts on a show coming back,
+#:   but no threshold (Renaissance).
+#: * ``none``    - no seat data at all; hide the seat mode (Premiere, Scene).
+SEAT_DATA_COUNTS = "counts"
+SEAT_DATA_RETURNS = "returns"
+SEAT_DATA_NONE = "none"
+
+PROVIDER_SEAT_DATA: dict[str, str] = {
+    "vox": SEAT_DATA_COUNTS,
+    "renaissance": SEAT_DATA_RETURNS,
+    "premiere": SEAT_DATA_NONE,
+    "scene": SEAT_DATA_NONE,
+}
+
 #: Cinemas whose listing never exposes seat counts or a sold-out flag.  Their
 #: watch screens hide the seat mode instead of promising an alert that cannot
 #: fire.
-NO_SEAT_PROVIDERS: frozenset[str] = frozenset({"scene"})
+NO_SEAT_PROVIDERS: frozenset[str] = frozenset(
+    name for name, mode in PROVIDER_SEAT_DATA.items() if mode == SEAT_DATA_NONE
+)
+
+
+def provider_seat_data(name: object) -> str:
+    """Return the seat capability for a provider name."""
+
+    return PROVIDER_SEAT_DATA.get(
+        str(name or "").strip().lower(), SEAT_DATA_COUNTS
+    )
 
 
 def provider_supports_seats(name: object) -> bool:
     """Whether a provider can produce meaningful seat alerts."""
 
-    return str(name or "").strip().lower() not in NO_SEAT_PROVIDERS
+    return provider_seat_data(name) != SEAT_DATA_NONE
+
+
+def provider_supports_seat_counts(name: object) -> bool:
+    """Whether a provider publishes a live seat count for the threshold."""
+
+    return provider_seat_data(name) == SEAT_DATA_COUNTS
 
 
 def providers_for_branches(branch_ids: object, enabled_providers: object) -> set[str]:
@@ -132,6 +165,11 @@ class CinemaProvider(ABC):
     #: The watch UI then hides the seat mode instead of promising an alert
     #: that cannot fire.
     supports_seats: bool = True
+
+    #: False when the cinema reports a sold-out/available state but no live
+    #: seat count.  The seat mode still works, but the threshold picker is
+    #: hidden because there is no number to compare against.
+    seat_counts: bool = True
 
     #: True when the upstream showtimes endpoint is per movie rather than a
     #: whole branch/day page.  The watcher then passes ``movie_id`` and does

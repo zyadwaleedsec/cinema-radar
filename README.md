@@ -26,9 +26,9 @@ page.
 - 🆕 **Watch the next day open** — if the day you want is not on sale yet, pick
   the movie once and get one alert when the cinema adds that new day. Perfect
   when every listed date is already full.
-- 🪑 **Seat threshold** — ask for 1–4 seats or a custom count (1–10) and only
-  get the seat alert once that many are free. Cinemas that do not publish seat
-  data (Scene) simply hide this option.
+- 🪑 **Seats, where the cinema reports them** — VOX has live seat counts and a
+  1–10 threshold; Renaissance alerts when a sold-out show comes back, without a
+  count; Premiere and Scene hide the option because they publish no seat data.
 - 🎭 **Every format included** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever
   the selected cinemas sell; alerts never skip a hall type.
 - 🏢 **Three cinemas** — VOX, Renaissance and Premiere run together; pick one
@@ -64,7 +64,7 @@ else, and Settings (`/language`) changes it later.
 > provider from every region tested, so enabling it only produces failed scans.
 > Set `PROVIDERS=...,scene` on a network the site accepts if you want to try it.
 
-  Current release: **v3.19.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v4.0.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

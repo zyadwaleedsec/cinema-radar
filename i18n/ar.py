@@ -480,6 +480,11 @@ def help_text() -> str:
             "تأجله ساعة، أو تشيل المراقبة.",
         ),
         _stack(
+            "<b>بيانات الكراسي</b>",
+            seat_data_summary(),
+            "لو السينما مش بتوفر عدد كراسي، مش بنوعدك بحاجة مش موجودة.",
+        ),
+        _stack(
             "<b>مش لاقي فيلم؟</b>",
             "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم\n"
             "بالعربي أو الإنجليزي.",
@@ -818,6 +823,8 @@ def confirm_watch(
     status: str = "",
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     if not supports_seats:
         note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
@@ -831,7 +838,9 @@ def confirm_watch(
             note = "الحفلة متاحة دلوقتي — تقدر تحجز فورًا، وهنراقبها كمان لو الكراسي فضيت."
         else:
             note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
-        seat_line = required_seats_line(required_seats)
+        seat_line = (
+            required_seats_line(required_seats) if supports_seat_counts else ""
+        )
     return _blocks(
         f"🎬 <b>راجع المراقبة</b>\n{DIVIDER}",
         _stack(
@@ -839,7 +848,7 @@ def confirm_watch(
             f"{esc(branch)}",
             f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
         ),
-        _stack(seat_line, note),
+        _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -939,6 +948,8 @@ def confirm_movie_watch(
     hall: str | None = None,
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     states = statuses or []
     if not supports_seats:
@@ -951,14 +962,16 @@ def confirm_movie_watch(
             note = "كل الحفلات محجوزة دلوقتي. هنراقبهم ونبعتلك أول ما ترجع كراسي."
         else:
             note = "هنراقب كل حفلات الفيلم ده في اليوم، ونبعتلك أول ما حجز يفتح أو ترجع كراسي."
-        seat_line = required_seats_line(required_seats)
+        seat_line = (
+            required_seats_line(required_seats) if supports_seat_counts else ""
+        )
     ticket = f"🎟️ كل الحفلات ({count} حفلة)"
     if hall:
         ticket = f"🎭 {esc(hall)} — كل الحفلات ({count} حفلة)"
     return _blocks(
         f"🎬 <b>راجع مراقبة اليوم</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{ticket}",
-        _stack(seat_line, note),
+        _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -1007,15 +1020,25 @@ def confirm_all_dates(
     hall: str | None = None,
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     format_text = f"\n🎭 {esc(hall)}" if hall else ""
-    seat_line = required_seats_line(required_seats) if supports_seats else ""
+    seat_line = (
+        required_seats_line(required_seats)
+        if supports_seats and supports_seat_counts
+        else ""
+    )
     return _blocks(
         f"🎬 <b>راجع مراقبة كل الأيام</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
         f"{esc(branch)}{format_text}\n"
         f"كل الأيام المتاحة دلوقتي ({_days(count)})",
-        _stack(seat_line, "هنراقب كل يوم يفتح فيه الفيلم، وأي يوم جديد ينزل."),
+        _stack(
+            seat_line,
+            "هنراقب كل يوم يفتح فيه الفيلم، وأي يوم جديد ينزل.",
+            f"ℹ️ {esc(seat_note)}" if seat_note else "",
+        ),
         "كله تمام؟ أكد من تحت ✅",
     )
 
@@ -1076,6 +1099,7 @@ def availability_now(
     required_seats: int = 1,
     scope: str = "showtime",
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
 ) -> str:
     """Current seat availability plus a promise to keep watching.
 
@@ -1102,6 +1126,11 @@ def availability_now(
             "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
             "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
         )
+        if not supports_seat_counts:
+            promise = (
+                "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
+                "أول ما حفلة جديدة تنزل أو كراسي ترجع، هتوصلك رسالة فورًا."
+            )
         if not supports_seats:
             promise = (
                 "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
@@ -1112,6 +1141,11 @@ def availability_now(
             "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
             "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
         )
+        if not supports_seat_counts:
+            promise = (
+                "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
+                "أول ما حفلة جديدة تنزل أو كراسي ترجع، هتوصلك رسالة فورًا."
+            )
         if not supports_seats:
             promise = (
                 "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
@@ -1121,6 +1155,10 @@ def availability_now(
         promise = (
             "هنفضل مراقبين الحفلة دي.\nأول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
         )
+        if not supports_seat_counts:
+            promise = (
+                "هنفضل مراقبين الحفلة دي.\nأول ما كراسي ترجع، هتوصلك رسالة فورًا."
+            )
         if not supports_seats:
             promise = "هنفضل مراقبين الحفلة دي.\nأول ما يحصل جديد، هتوصلك رسالة فورًا."
     return _blocks(
@@ -1230,6 +1268,25 @@ def watch_mode_hint(mode: str | None) -> str:
     }.get(mode or "all", "كل اللي فوق.")
 
 
+def seat_data_note(provider: str | None = None) -> str:
+    """Explain what seat information this cinema actually publishes."""
+
+    code = (provider or "").strip().lower()
+    if code == "vox":
+        return ""
+    if code == "renaissance":
+        return "رينيسانس بتقولنا لما حفلة ترجع متاحة، بس مش بتوفر عدد الكراسي."
+    return "السينما دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس."
+
+
+def seat_data_summary() -> str:
+    return (
+        "• <b>VOX</b>: عدد الكراسي متاح، وتقدر تحدد أقل عدد.\n"
+        "• <b>رينيسانس</b>: بنعرف لما حفلة ترجع متاحة، من غير عدد.\n"
+        "• <b>بريمير</b>: مفيش بيانات كراسي."
+    )
+
+
 def watch_row(
     branch: str,
     date: str,
@@ -1284,6 +1341,8 @@ def watch_detail(
     provider: str = "vox",
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     snooze = (
         f"⏸️ متأجل لحد {esc(snoozed_until_text)}" if snoozed_until_text else "⏰ مفيش تأجيل"
@@ -1308,9 +1367,12 @@ def watch_detail(
         _stack(
             f"🔔 التنبيهات: <b>{watch_mode_label(mode)}</b>",
             f"🪑 بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
-            if supports_seats and (mode or "all") in {"all", "seats"}
+            if supports_seats
+            and supports_seat_counts
+            and (mode or "all") in {"all", "seats"}
             else "",
             snooze,
+            f"ℹ️ {esc(seat_note)}" if seat_note else "",
         ),
         "اختار من تحت.",
     )
@@ -1322,6 +1384,7 @@ def watch_modes(
     date: str,
     scope: str | None = "showtime",
     supports_seats: bool = True,
+    seat_note: str = "",
 ) -> str:
     """Explain the alert types before the user picks one."""
 
@@ -1332,6 +1395,8 @@ def watch_modes(
     ]
     if supports_seats:
         lines.append(f"🪑 <b>لما كراسي تتاح أو ترجع</b> — {watch_mode_hint('seats')}")
+    if seat_note:
+        lines.append(f"ℹ️ <i>{esc(seat_note)}</i>")
     lines.extend(
         [
             f"🕐 <b>لما حفلة جديدة تنزل</b> — {watch_mode_hint('showtimes')}",
@@ -1641,6 +1706,7 @@ def settings_text(
             f"الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
         ),
         hint,
+        _stack("<b>🪑 بيانات الكراسي</b>", seat_data_summary()),
         _stack(
             "<b>🎯 فلاتر تنبيهات الأفلام</b>",
             f"الفروع: {esc(branches)}",

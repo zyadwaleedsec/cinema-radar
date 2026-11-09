@@ -759,6 +759,19 @@ titled **"كراسي رجعت في حفلة"** after a sold-out show or **"كر�
 English and in the watch-mode labels, so a user never has to guess which event
 arrived.
 
+Seat controls also match what each cinema actually publishes:
+
+| Cinema | Seat data | Seat mode | Threshold |
+| --- | --- | --- | --- |
+| VOX | live seat count | yes | yes, 1–10 |
+| Renaissance | sold-out / available flag | yes, "seats came back" | no (no count) |
+| Premiere | none | no | no |
+| Scene | none (provider disabled) | no | no |
+
+`provider_seat_data()` in `providers/base.py` is the single source for this
+table; the add flow skips the threshold picker when the cinema has no count,
+and the watch screens show `seat_data_note(provider)` so the user knows why.
+
 Watch alerts and reminders are photo cards: the watcher already selects
 `poster_url` with each row, and the notifier resolves artwork through
 `TmdbPosterService` when a row has none (older watches, or a failed details

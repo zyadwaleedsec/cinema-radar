@@ -8,6 +8,7 @@ from providers.base import (
     CinemaProvider,
     ProviderRegistry,
     UpstreamFormatError,
+    provider_supports_seat_counts,
     provider_supports_seats,
 )
 from providers.premiere import PremiereProvider
@@ -25,5 +26,6 @@ __all__ = [
     "SceneProvider",
     "UpstreamFormatError",
     "VoxProvider",
+    "provider_supports_seat_counts",
     "provider_supports_seats",
 ]

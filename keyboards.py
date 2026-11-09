@@ -414,12 +414,16 @@ def watches_keyboard(watches: list[dict[str, Any]], page: int = 0) -> Any:
     return _markup(rows)
 
 
-def watch_detail_keyboard(watch: dict[str, Any], supports_seats: bool = True) -> Any:
+def watch_detail_keyboard(
+    watch: dict[str, Any],
+    supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+) -> Any:
     watch_id = int(watch["id"])
     mode = watch.get("alert_mode") or "all"
     required_seats = int(watch.get("required_seats") or 1)
     rows = [[_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")]]
-    if supports_seats and mode != "new_date":
+    if supports_seats and supports_seat_counts and mode != "new_date":
         rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
         rows.append([_btn(strings.BTN_UNSNOOZE, f"w:snz0:{watch_id}")])

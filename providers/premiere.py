@@ -296,6 +296,9 @@ def _merge_showtimes(showtimes: Iterable[Showtime]) -> list[Showtime]:
 class PremiereProvider(CinemaProvider):
     name = "premiere"
     showtimes_per_movie = True
+    #: The public API has neither seat counts nor a sold-out marker.
+    supports_seats = False
+    seat_counts = False
 
     def __init__(
         self,

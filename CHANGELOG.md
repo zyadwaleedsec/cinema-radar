@@ -11,6 +11,23 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-11-10
+
+### Changed
+
+- Seat controls now match what each cinema actually publishes:
+  - **VOX** has live seat counts, so the seat mode and the 1–10 threshold stay.
+  - **Renaissance** reports only whether a show is sold out, so its seat mode
+    alerts when a sold-out show comes back, with no threshold.
+  - **Premiere** publishes neither counts nor a sold-out flag, so the seat mode
+    is hidden instead of offering an alert that can never fire.
+  - **Scene** remains disabled (its edge blocks our host with HTTP 403).
+- Settings and Help now include a short seat-data summary, and the watch
+  screens explain the limitation for the chosen cinema.
+- This release also includes the 3.19.x work: new-day alerts are separate from
+  seat alerts, scans are faster, discovery allowances are larger, and the
+  broadcaster queue applies backpressure.
+
 ## [3.19.1] - 2026-11-10
 
 ### Changed

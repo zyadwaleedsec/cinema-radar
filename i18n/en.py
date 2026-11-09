@@ -501,6 +501,11 @@ def help_text() -> str:
             "snooze for an hour, or remove the watch.",
         ),
         _stack(
+            "<b>Seat data</b>",
+            seat_data_summary(),
+            "If a cinema does not publish seat counts, we do not promise what we cannot see.",
+        ),
+        _stack(
             "<b>Can't find a movie?</b>",
             "Tap <b>🔎 Search by name</b> and type part of the title\n"
             "in Arabic or English.",
@@ -816,6 +821,8 @@ def confirm_watch(
     status: str = "",
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     if not supports_seats:
         note = "I'll watch this show and message you when anything changes."
@@ -829,7 +836,9 @@ def confirm_watch(
             note = "This show is available now — you can book right away, and I'll watch it if seats run out."
         else:
             note = "I'll watch this show and message you when anything changes."
-        seat_line = required_seats_line(required_seats)
+        seat_line = (
+            required_seats_line(required_seats) if supports_seat_counts else ""
+        )
     return _blocks(
         f"🎬 <b>Review your watch</b>\n{DIVIDER}",
         _stack(
@@ -837,7 +846,7 @@ def confirm_watch(
             f"{esc(branch)}",
             f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
         ),
-        _stack(seat_line, note),
+        _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
         "Looks good? Confirm below ✅",
     )
 
@@ -937,6 +946,8 @@ def confirm_movie_watch(
     hall: str | None = None,
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     states = statuses or []
     if not supports_seats:
@@ -949,14 +960,16 @@ def confirm_movie_watch(
             note = "Every show is sold out right now. I'll watch them and message you as soon as seats come back."
         else:
             note = "I'll watch every showtime for this movie that day, and message you when booking opens or seats come back."
-        seat_line = required_seats_line(required_seats)
+        seat_line = (
+            required_seats_line(required_seats) if supports_seat_counts else ""
+        )
     ticket = f"🎟️ All showtimes ({_count(count, 'showtime')})"
     if hall:
         ticket = f"🎭 {esc(hall)} — all showtimes ({_count(count, 'showtime')})"
     return _blocks(
         f"🎬 <b>Review your full-day watch</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{ticket}",
-        _stack(seat_line, note),
+        _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
         "Looks good? Confirm below ✅",
     )
 
@@ -1005,9 +1018,15 @@ def confirm_all_dates(
     hall: str | None = None,
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     format_text = f"\n🎭 {esc(hall)}" if hall else ""
-    seat_line = required_seats_line(required_seats) if supports_seats else ""
+    seat_line = (
+        required_seats_line(required_seats)
+        if supports_seats and supports_seat_counts
+        else ""
+    )
     return _blocks(
         f"🎬 <b>Review your every-date watch</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
@@ -1016,6 +1035,7 @@ def confirm_all_dates(
         _stack(
             seat_line,
             "I'll watch every day this movie plays, and any new date that opens.",
+            f"ℹ️ {esc(seat_note)}" if seat_note else "",
         ),
         "Looks good? Confirm below ✅",
     )
@@ -1079,6 +1099,7 @@ def availability_now(
     required_seats: int = 1,
     scope: str = "showtime",
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
 ) -> str:
     """Current seat availability plus a promise to keep watching.
 
@@ -1105,6 +1126,11 @@ def availability_now(
             "I'll keep watching this movie on every available date.\n"
             "As soon as new seats open up or booking opens, you'll get a message right away."
         )
+        if not supports_seat_counts:
+            promise = (
+                "I'll keep watching this movie on every available date.\n"
+                "As soon as a new showtime appears or seats come back, you'll get a message right away."
+            )
         if not supports_seats:
             promise = (
                 "I'll keep watching this movie on every available date.\n"
@@ -1115,6 +1141,11 @@ def availability_now(
             "I'll keep watching this movie on that day.\n"
             "As soon as new seats open up or booking opens, you'll get a message right away."
         )
+        if not supports_seat_counts:
+            promise = (
+                "I'll keep watching this movie on that day.\n"
+                "As soon as a new showtime appears or seats come back, you'll get a message right away."
+            )
         if not supports_seats:
             promise = (
                 "I'll keep watching this movie on that day.\n"
@@ -1125,6 +1156,11 @@ def availability_now(
             "I'll keep watching this showtime.\n"
             "As soon as new seats open up or booking opens, you'll get a message right away."
         )
+        if not supports_seat_counts:
+            promise = (
+                "I'll keep watching this showtime.\n"
+                "As soon as seats come back, you'll get a message right away."
+            )
         if not supports_seats:
             promise = (
                 "I'll keep watching this showtime.\n"
@@ -1242,6 +1278,31 @@ def watch_mode_hint(mode: str | None) -> str:
     }.get(mode or "all", "everything above.")
 
 
+def seat_data_note(provider: str | None = None) -> str:
+    """Explain what seat information this cinema actually publishes."""
+
+    code = (provider or "").strip().lower()
+    if code == "vox":
+        return ""
+    if code == "renaissance":
+        return (
+            "Renaissance tells us when a show becomes available again, "
+            "but not how many seats are left."
+        )
+    return (
+        "This cinema does not publish seat data, so we alert on showtimes "
+        "and booking only."
+    )
+
+
+def seat_data_summary() -> str:
+    return (
+        "• <b>VOX</b>: seat counts, so you can set a minimum.\n"
+        "• <b>Renaissance</b>: we know when a show comes back, but not how many seats.\n"
+        "• <b>Premiere</b>: no seat data."
+    )
+
+
 def watch_row(
     branch: str,
     date: str,
@@ -1296,6 +1357,8 @@ def watch_detail(
     provider: str = "vox",
     required_seats: int = 1,
     supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     snooze = (
         f"⏸️ Snoozed until {esc(snoozed_until_text)}"
@@ -1322,9 +1385,12 @@ def watch_detail(
         _stack(
             f"🔔 Alerts: <b>{watch_mode_label(mode)}</b>",
             f"🪑 Alert me at: <b>{_needed_seats(required_seats)} or more</b>"
-            if supports_seats and (mode or "all") in {"all", "seats"}
+            if supports_seats
+            and supports_seat_counts
+            and (mode or "all") in {"all", "seats"}
             else "",
             snooze,
+            f"ℹ️ {esc(seat_note)}" if seat_note else "",
         ),
         "Pick an option below.",
     )
@@ -1336,6 +1402,7 @@ def watch_modes(
     date: str,
     scope: str | None = "showtime",
     supports_seats: bool = True,
+    seat_note: str = "",
 ) -> str:
     """Explain the alert types before the user picks one."""
 
@@ -1346,6 +1413,8 @@ def watch_modes(
     ]
     if supports_seats:
         lines.append(f"🪑 <b>When seats open up or come back</b> — {watch_mode_hint('seats')}")
+    if seat_note:
+        lines.append(f"ℹ️ <i>{esc(seat_note)}</i>")
     lines.extend(
         [
             f"🕐 <b>When a new showtime appears</b> — {watch_mode_hint('showtimes')}",
@@ -1652,6 +1721,7 @@ def settings_text(
             f"New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
         ),
         hint,
+        _stack("<b>🪑 Seat data</b>", seat_data_summary()),
         _stack(
             "<b>🎯 Movie-alert filters</b>",
             f"Branches: {esc(branches)}",
