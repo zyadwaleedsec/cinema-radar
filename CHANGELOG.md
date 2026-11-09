@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-11-10
+
+### Fixed
+
+- A background fetch that outlives shutdown no longer logs
+  "Database is not connected" or reports a false VOX parse error. Cache writes
+  are skipped once SQLite is closed, and the in-memory entry is kept.
+
 ## [4.0.0] - 2026-11-10
 
 ### Changed

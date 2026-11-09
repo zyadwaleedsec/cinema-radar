@@ -43,6 +43,19 @@ async def test_load_prunes_rows_that_expired_long_ago(db):
     assert await db.scalar("SELECT COUNT(*) FROM state_cache", default=0) == 0
 
 
+async def test_cache_write_survives_a_closed_database():
+    class ClosedDB:
+        async def set_cache_row(self, **kwargs):
+            raise RuntimeError("Database is not connected")
+
+    cache = Cache(ClosedDB(), now=StepClock())
+
+    entry = await cache.put("key", "value", ttl=10.0)
+
+    assert entry.payload == "value"
+    assert await cache.get("key") is not None
+
+
 async def test_stale_reads_respect_the_stale_window(db):
     clock = StepClock()
     cache = Cache(db, now=clock, max_stale=100.0)

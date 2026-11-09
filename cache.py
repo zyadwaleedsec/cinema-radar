@@ -7,11 +7,14 @@ with requests just because memory is empty.  Menus read only from this cache.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from typing import Any
 
 from db import Database
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -127,15 +130,22 @@ class Cache:
             body_hash=body_hash,
         )
         self._memory[key] = entry
-        await self.db.set_cache_row(
-            key=key,
-            payload=payload,
-            etag=etag,
-            last_modified=last_modified,
-            body_hash=body_hash,
-            fetched_at=now,
-            ttl=ttl,
-        )
+        try:
+            await self.db.set_cache_row(
+                key=key,
+                payload=payload,
+                etag=etag,
+                last_modified=last_modified,
+                body_hash=body_hash,
+                fetched_at=now,
+                ttl=ttl,
+            )
+        except RuntimeError as exc:
+            # A background fetch can outlive the database during shutdown.
+            # Keeping the memory entry is harmless; the restart refills SQLite.
+            if "not connected" not in str(exc):
+                raise
+            logger.debug("Cache write skipped after database shutdown: %s", key)
         return entry
 
     async def put_json(self, key: str, value: Any, ttl: float, **meta: Any) -> CacheEntry:
