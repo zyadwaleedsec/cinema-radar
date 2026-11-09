@@ -346,22 +346,21 @@ def dashboard(
     limit: int | None = None,
 ) -> str:
     who = f", {esc(name)}" if name else ""
-    lines = [
-        f"🎬 <b>Cinema Radar</b>\n{DIVIDER}",
-        f"Welcome{who} 👋",
-    ]
     if active_watches:
-        lines.append(
-            f"You have <b>{active_watches}</b> active {_plural(active_watches, 'watch', 'watches')}."
+        status = (
+            f"You have <b>{active_watches}</b> active "
+            f"{_plural(active_watches, 'watch', 'watches')}."
         )
     else:
-        lines.append("No watches yet — shall we start with one? 🍿")
-    if next_watch:
-        lines.append(next_watch)
+        status = "No watches yet — shall we start with one? 🍿"
     if limit and active_watches >= limit:
-        lines.append(f"<i>You've hit the current limit: {_count(limit, 'watch', 'watches')}.</i>")
-    lines.append("Pick an option below 👇")
-    return _blocks(*lines)
+        status += f"\n<i>You've hit the current limit: {_count(limit, 'watch', 'watches')}.</i>"
+    return _blocks(
+        f"🎬 <b>Cinema Radar</b>\n{DIVIDER}",
+        _stack(f"Welcome{who} 👋", status),
+        next_watch or "",
+        "Pick an option below 👇",
+    )
 
 
 def version_line() -> str:
@@ -370,7 +369,7 @@ def version_line() -> str:
 
 def language_screen() -> str:
     return (
-        f"🌐 <b>Choose your language</b> · <b>اختار لغتك</b>\n{DIVIDER}\n\n\n"
+        f"🌐 <b>Choose your language</b> · <b>اختار لغتك</b>\n{DIVIDER}\n\n"
         "You can change it anytime from Settings.\n"
         "تقدر تغيّرها في أي وقت من الإعدادات."
     )
@@ -465,38 +464,47 @@ def onboard_progress(step: int) -> str:
 
 
 def help_text() -> str:
-    text = (
-        f"🎬 <b>How to use Cinema Radar</b>\n{DIVIDER}\n\n"
-        "<b>1 · Add a watch</b>\n"
-        "Pick the cinema, branch, date, movie and showtime.\n"
-        "Or watch every showtime that day, or every available date.\n\n"
-        "<b>2 · Wait for the alert</b>\n"
-        "When booking opens or a seat comes back,\n"
-        "you get a message with the booking link.\n\n"
-        "<b>3 · Stay in control</b>\n"
-        "From <b>🎟️ My watches</b> you can change the alert type,\n"
-        "snooze for an hour, or remove the watch.\n\n"
-        "<b>Can't find a movie?</b>\n"
-        "Tap <b>🔎 Search by name</b> and type part of the title\n"
-        "in Arabic or English.\n"
-        "Or turn on <b>Movie and showtime alerts</b> in Settings\n"
-        "to hear about any new movie, date or showtime.\n\n"
-        "<b>Commands</b>\n"
-        "/start — Main menu\n"
-        "/add — Add a watch\n"
-        "/search — Search for a movie\n"
-        "/watches — My watches\n"
-        "/settings — Settings\n"
-        "/help — Help\n"
-        "/privacy — Privacy\n"
-        "/delete_me — Delete my data\n"
-        "/cancel — Cancel the current step\n\n"
-        "⚠️ <i>The bot is unofficial and not affiliated with VOX, Renaissance or Premiere Cinemas.\n"
-        "Data may be delayed or wrong,\n"
-        "and booking happens on the cinema's own site.</i>\n\n"
-        f"{version_line()}"
+    return _blocks(
+        f"🎬 <b>How to use Cinema Radar</b>\n{DIVIDER}",
+        _stack(
+            "<b>1 · Add a watch</b>",
+            "Pick the cinema, branch, date, movie and showtime.\n"
+            "Or watch every showtime that day, or every available date.",
+        ),
+        _stack(
+            "<b>2 · Wait for the alert</b>",
+            "When booking opens or a seat comes back,\n"
+            "you get a message with the booking link.",
+        ),
+        _stack(
+            "<b>3 · Stay in control</b>",
+            "From <b>🎟️ My watches</b> you can change the alert type,\n"
+            "snooze for an hour, or remove the watch.",
+        ),
+        _stack(
+            "<b>Can't find a movie?</b>",
+            "Tap <b>🔎 Search by name</b> and type part of the title\n"
+            "in Arabic or English.",
+            "Or turn on <b>Movie and showtime alerts</b> in Settings\n"
+            "to hear about any new movie, date or showtime.",
+        ),
+        _stack(
+            "<b>Commands</b>",
+            "/start — Main menu",
+            "/add — Add a watch",
+            "/search — Search for a movie",
+            "/watches — My watches",
+            "/settings — Settings",
+            "/help — Help",
+            "/privacy — Privacy",
+            "/delete_me — Delete my data",
+            "/cancel — Cancel the current step",
+        ),
+        "⚠️ <i>The bot is unofficial and not affiliated with VOX, Renaissance or "
+        "Premiere Cinemas.\nData may be delayed or wrong,\n"
+        "and booking happens on the cinema's own site.</i>",
+        version_line(),
     )
-    return text.replace("\n\n", "\n\n\n")
 
 
 def privacy_text() -> str:
@@ -528,7 +536,7 @@ def privacy_text() -> str:
         "zyad.waleed.sec@gmail.com\n\n"
         f"{version_line()}"
     )
-    return text.replace("\n\n", "\n\n\n")
+    return text
 
 
 def tmdb_attribution() -> str:
@@ -563,7 +571,7 @@ def consent_text() -> str:
         f"<b>Contact:</b> zyad.waleed.sec@gmail.com\n\n"
         f"{tmdb_attribution()}"
     )
-    return text.replace("\n\n", "\n\n\n")
+    return text
 
 
 def consent_declined() -> str:
@@ -1194,9 +1202,10 @@ def watch_row(
     if (mode or "all") in {"all", "seats"} and int(required_seats) > 1:
         mode_text += f" · 🪑 {_needed_seats(required_seats)}"
     lines = [
-        f"🎬 <b>{esc(movie)}</b> — {mode_text}",
+        f"🎬 <b>{esc(movie)}</b>",
         f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
         ticket,
+        f"🔔 {mode_text}",
     ]
     if snoozed_until:
         lines.append("⏸️ Alerts are snoozed")
@@ -1215,7 +1224,11 @@ def watch_detail(
     provider: str = "vox",
     required_seats: int = 1,
 ) -> str:
-    snooze = f"Snoozed until {esc(snoozed_until_text)}" if snoozed_until_text else "Not snoozed"
+    snooze = (
+        f"⏸️ Snoozed until {esc(snoozed_until_text)}"
+        if snoozed_until_text
+        else "⏰ Not snoozed"
+    )
     scope = scope or "showtime"
     format_text = f" · {esc(hall)}" if hall and hall != "*" else ""
     if scope == "movie_all_dates" and (mode or "all") == "new_date":
@@ -1229,13 +1242,13 @@ def watch_detail(
     return _blocks(
         f"⚙️ <b>Watch settings</b>\n{DIVIDER}",
         _stack(
-            f"<b>{esc(movie)}</b>",
-            f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
+            f"🎬 <b>{esc(movie)}</b>",
+            f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
             ticket,
         ),
         _stack(
-            f"Alerts: <b>{watch_mode_label(mode)}</b>",
-            f"Alert me at: <b>{_needed_seats(required_seats)} or more</b>"
+            f"🔔 Alerts: <b>{watch_mode_label(mode)}</b>",
+            f"🪑 Alert me at: <b>{_needed_seats(required_seats)} or more</b>"
             if (mode or "all") in {"all", "seats"}
             else "",
             snooze,
@@ -1536,17 +1549,21 @@ def settings_text(
     )
     return _blocks(
         f"⚙️ <b>Settings</b>\n{DIVIDER}",
-        "<b>🔔 Alerts</b>\n"
-        "<i>What reaches you, and when.</i>\n"
-        f"• Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}\n"
-        f"• New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
+        _stack(
+            "<b>🔔 Alerts</b>",
+            f"Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}",
+            f"New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
+        ),
         hint,
-        "<b>🎯 Movie-alert filters</b>\n"
-        "<i>These apply to movie and showtime alerts only.</i>\n"
-        f"• Branches: {esc(branches)}\n"
-        f"• Types: {esc(types)}",
-        f"<b>🌐 General</b>\n<i>Language and data.</i>\n"
-        f"• Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
+        _stack(
+            "<b>🎯 Movie-alert filters</b>",
+            f"Branches: {esc(branches)}",
+            f"Types: {esc(types)}",
+        ),
+        _stack(
+            "<b>🌐 General</b>",
+            f"Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
+        ),
         version_line(),
     )
 
@@ -1778,15 +1795,15 @@ def feedback_admin(
 
 # ------------------------------------------------------------------ discovery
 def _blocks(*blocks: str) -> str:
-    """Join non-empty blocks with two blank lines so sections breathe."""
+    """Join sections with one blank line, the same rhythm on every screen."""
 
-    return "\n\n\n".join(block for block in blocks if block)
+    return "\n\n".join(block for block in blocks if block)
 
 
 def _stack(*lines: str) -> str:
-    """Join related lines inside one block, with one blank line between them."""
+    """Stack related lines tight, one fact per line, with no gaps between them."""
 
-    return "\n\n".join(line for line in lines if line)
+    return "\n".join(line for line in lines if line)
 
 
 def _cinema_line(branch: str, provider: str | None = None) -> str:

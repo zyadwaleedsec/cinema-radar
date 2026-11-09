@@ -345,20 +345,18 @@ def dashboard(
     limit: int | None = None,
 ) -> str:
     who = f" يا {esc(name)}" if name else ""
-    lines = [
-        f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
-        f"أهلاً بيك{who} 👋",
-    ]
     if active_watches:
-        lines.append(f"عندك <b>{_active_watches(active_watches)}</b>.")
+        status = f"عندك <b>{_active_watches(active_watches)}</b>."
     else:
-        lines.append("لسه مفيش مراقبات — نبدأ بأول فيلم؟ 🍿")
-    if next_watch:
-        lines.append(next_watch)
+        status = "لسه مفيش مراقبات — نبدأ بأول فيلم؟ 🍿"
     if limit and active_watches >= limit:
-        lines.append(f"<i>وصلت للحد الحالي: {_watches(limit)}.</i>")
-    lines.append("اختار من تحت 👇")
-    return _blocks(*lines)
+        status += f"\n<i>وصلت للحد الحالي: {_watches(limit)}.</i>"
+    return _blocks(
+        f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
+        _stack(f"أهلاً بيك{who} 👋", status),
+        next_watch or "",
+        "اختار من تحت 👇",
+    )
 
 
 def version_line() -> str:
@@ -367,7 +365,7 @@ def version_line() -> str:
 
 def language_screen() -> str:
     return (
-        f"🌐 <b>اختار لغتك</b> · <b>Choose your language</b>\n{DIVIDER}\n\n\n"
+        f"🌐 <b>اختار لغتك</b> · <b>Choose your language</b>\n{DIVIDER}\n\n"
         "تقدر تغيّرها في أي وقت من الإعدادات.\n"
         "You can change it anytime from Settings."
     )
@@ -462,38 +460,46 @@ def onboard_progress(step: int) -> str:
 
 
 def help_text() -> str:
-    text = (
-        f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}\n\n"
-        "<b>1 · ضيف مراقبة</b>\n"
-        "اختار السينما والفرع واليوم والفيلم والحفلة.\n"
-        "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.\n\n"
-        "<b>2 · استنى التنبيه</b>\n"
-        "أول ما الحجز يفتح أو كرسي يرجع،\n"
-        "هتوصلك رسالة فيها لينك الحجز.\n\n"
-        "<b>3 · تحكم في أي وقت</b>\n"
-        "من <b>🎟️ مراقباتي</b> تقدر تغيّر نوع التنبيه،\n"
-        "تأجله ساعة، أو تشيل المراقبة.\n\n"
-        "<b>مش لاقي فيلم؟</b>\n"
-        "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم\n"
-        "بالعربي أو الإنجليزي.\n"
-        "أو فعّل <b>تنبيهات الأفلام والمواعيد</b> من الإعدادات\n"
-        "عشان يوصلك أي فيلم أو يوم أو حفلة جديدة.\n\n"
-        "<b>الأوامر</b>\n"
-        "/start — الرئيسية\n"
-        "/add — ضيف مراقبة\n"
-        "/search — دوّر على فيلم\n"
-        "/watches — مراقباتي\n"
-        "/settings — الإعدادات\n"
-        "/help — المساعدة\n"
-        "/privacy — الخصوصية\n"
-        "/delete_me — امسح بياناتي\n"
-        "/cancel — إلغاء الخطوة\n\n"
+    return _blocks(
+        f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}",
+        _stack(
+            "<b>1 · ضيف مراقبة</b>",
+            "اختار السينما والفرع واليوم والفيلم والحفلة،\n"
+            "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.",
+        ),
+        _stack(
+            "<b>2 · استنى التنبيه</b>",
+            "أول ما الحجز يفتح أو كرسي يرجع،\nهتوصلك رسالة فيها لينك الحجز.",
+        ),
+        _stack(
+            "<b>3 · تحكم في أي وقت</b>",
+            "من <b>🎟️ مراقباتي</b> تقدر تغيّر نوع التنبيه،\n"
+            "تأجله ساعة، أو تشيل المراقبة.",
+        ),
+        _stack(
+            "<b>مش لاقي فيلم؟</b>",
+            "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم\n"
+            "بالعربي أو الإنجليزي.",
+            "أو فعّل <b>تنبيهات الأفلام والمواعيد</b> من الإعدادات\n"
+            "عشان يوصلك أي فيلم أو يوم أو حفلة جديدة.",
+        ),
+        _stack(
+            "<b>الأوامر</b>",
+            "/start — الرئيسية",
+            "/add — ضيف مراقبة",
+            "/search — دوّر على فيلم",
+            "/watches — مراقباتي",
+            "/settings — الإعدادات",
+            "/help — المساعدة",
+            "/privacy — الخصوصية",
+            "/delete_me — امسح بياناتي",
+            "/cancel — إلغاء الخطوة",
+        ),
         "⚠️ <i>البوت غير رسمي وغير تابع لـ VOX أو Renaissance أو Premiere Cinemas.\n"
         "البيانات ممكن تتأخر أو تكون غلط،\n"
-        "والحجز بيتم على موقع السينما نفسه.</i>\n\n"
-        f"{version_line()}"
+        "والحجز بيتم على موقع السينما نفسه.</i>",
+        version_line(),
     )
-    return text.replace("\n\n", "\n\n\n")
 
 
 def privacy_text() -> str:
@@ -525,7 +531,7 @@ def privacy_text() -> str:
         "zyad.waleed.sec@gmail.com\n\n"
         f"{version_line()}"
     )
-    return text.replace("\n\n", "\n\n\n")
+    return text
 
 
 def tmdb_attribution() -> str:
@@ -557,7 +563,7 @@ def consent_text() -> str:
         f"<b>التواصل:</b> zyad.waleed.sec@gmail.com\n\n"
         f"{tmdb_attribution()}"
     )
-    return text.replace("\n\n", "\n\n\n")
+    return text
 
 
 def consent_declined() -> str:
@@ -1205,9 +1211,10 @@ def watch_row(
     if (mode or "all") in {"all", "seats"} and int(required_seats) > 1:
         mode_text += f" · 🪑 {_needed_seats(required_seats)}"
     lines = [
-        f"🎬 <b>{esc(movie)}</b> — {mode_text}",
+        f"🎬 <b>{esc(movie)}</b>",
         f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
         ticket,
+        f"🔔 {mode_text}",
     ]
     if snoozed_until:
         lines.append("⏸️ التنبيهات متأجلة")
@@ -1226,7 +1233,9 @@ def watch_detail(
     provider: str = "vox",
     required_seats: int = 1,
 ) -> str:
-    snooze = f"متأجل لحد {esc(snoozed_until_text)}" if snoozed_until_text else "مفيش تأجيل"
+    snooze = (
+        f"⏸️ متأجل لحد {esc(snoozed_until_text)}" if snoozed_until_text else "⏰ مفيش تأجيل"
+    )
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
     if scope == "movie_all_dates" and (mode or "all") == "new_date":
@@ -1240,13 +1249,13 @@ def watch_detail(
     return _blocks(
         f"⚙️ <b>إعدادات المراقبة</b>\n{DIVIDER}",
         _stack(
-            f"<b>{esc(movie)}</b>",
-            f"{cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
+            f"🎬 <b>{esc(movie)}</b>",
+            f"🏢 {cinema_name(provider)} · {esc(branch)} · {relative_date(date)}",
             ticket,
         ),
         _stack(
-            f"التنبيهات: <b>{watch_mode_label(mode)}</b>",
-            f"بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
+            f"🔔 التنبيهات: <b>{watch_mode_label(mode)}</b>",
+            f"🪑 بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
             if (mode or "all") in {"all", "seats"}
             else "",
             snooze,
@@ -1550,17 +1559,21 @@ def settings_text(
     )
     return _blocks(
         f"⚙️ <b>الإعدادات</b>\n{DIVIDER}",
-        "<b>🔔 التنبيهات</b>\n"
-        "<i>إيه اللي يوصلك، وإمتى.</i>\n"
-        f"• رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}\n"
-        f"• الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
+        _stack(
+            "<b>🔔 التنبيهات</b>",
+            f"رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}",
+            f"الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
+        ),
         hint,
-        "<b>🎯 فلاتر تنبيهات الأفلام</b>\n"
-        "<i>تخص تنبيهات الأفلام والمواعيد بس.</i>\n"
-        f"• الفروع: {esc(branches)}\n"
-        f"• الأنواع: {esc(types)}",
-        f"<b>🌐 عام</b>\n<i>اللغة والبيانات.</i>\n"
-        f"• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
+        _stack(
+            "<b>🎯 فلاتر تنبيهات الأفلام</b>",
+            f"الفروع: {esc(branches)}",
+            f"الأنواع: {esc(types)}",
+        ),
+        _stack(
+            "<b>🌐 عام</b>",
+            f"اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
+        ),
         version_line(),
     )
 
@@ -1804,15 +1817,15 @@ def _ltr(value: str) -> str:
 
 
 def _blocks(*blocks: str) -> str:
-    """Join non-empty blocks with two blank lines so sections breathe."""
+    """Join sections with one blank line, the same rhythm on every screen."""
 
-    return "\n\n\n".join(block for block in blocks if block)
+    return "\n\n".join(block for block in blocks if block)
 
 
 def _stack(*lines: str) -> str:
-    """Join related lines inside one block, with one blank line between them."""
+    """Stack related lines tight, one fact per line, with no gaps between them."""
 
-    return "\n\n".join(_rtl(line) for line in lines if line)
+    return "\n".join(_rtl(line) for line in lines if line)
 
 
 def _cinema_line(branch: str, provider: str | None = None) -> str:

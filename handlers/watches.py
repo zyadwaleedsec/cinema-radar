@@ -1865,14 +1865,11 @@ def _watches_view(
     for index, watch in enumerate(visible):
         group = strings.watches_group(str(watch.get("date") or ""))
         if group != current_group:
-            if index:
-                lines.extend(["", ""])
-            else:
-                lines.append("")
+            lines.append("")
             lines.append(group)
             current_group = group
         elif index:
-            lines.extend(["", ""])
+            lines.append("")
         branch_label = watch["branch_name"]
         if watch.get("time_window"):
             branch_label += (
@@ -1894,7 +1891,7 @@ def _watches_view(
                 watch.get("required_seats") or 1,
             )
         )
-    lines += ["", "", strings.watches_retention_note(settings.watch_retention_days)]
+    lines += ["", strings.watches_retention_note(settings.watch_retention_days)]
     return "\n".join(lines), watches_keyboard(watches, page)
 
 

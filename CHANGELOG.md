@@ -11,6 +11,26 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-11-10
+
+### Changed
+
+- Every screen now follows one spacing rhythm: a single blank line between
+  sections, and related lines stacked together with no gaps. This removes the
+  uneven gaps on the dashboard, settings, help, privacy and alert screens.
+- The dashboard reads as a card: greeting and watch count together, then the
+  closest watch, then the hint.
+- Settings shows a compact summary with one line per value instead of bullets
+  and repeated explanations.
+- A watch row now shows the movie, the place and date, the showtime state, and
+  the alert type on separate lines.
+- Help and privacy no longer stretch their sections with extra blank lines.
+
+### Fixed
+
+- The watch list no longer leaves double gaps between watches.
+- The snooze state uses its own icon instead of repeating the alert bell.
+
 ## [3.15.2] - 2026-11-10
 
 ### Fixed
