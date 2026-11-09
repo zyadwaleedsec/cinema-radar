@@ -435,8 +435,6 @@ def test_version_is_shown_to_users():
     i18n.set_language("en")
     try:
         assert version.__version__ in strings.version_line()
-        assert version.__version__ in strings.settings_text(
-            True, False, 0, [], None, "en"
-        )
+        assert version.__version__ in strings.settings_text(True, False, 0, [], "en")
     finally:
         i18n.set_language("ar")

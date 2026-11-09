@@ -9,7 +9,6 @@ import logging
 import secrets
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -190,9 +189,6 @@ class Broadcaster:
         matching = self._filter_events(sub, events, watches)
         if not matching:
             return 0
-        hall = format_key(sub.get("hall_type")) if sub.get("hall_type") else "*"
-        if hall != "*":
-            matching = [_event_for_hall(event, hall) for event in matching]
         day = self._local_day(now)
         count = await self.db.get_discovery_count(int(sub["user_id"]), day)
         if count >= self.settings.discovery_daily_cap:
@@ -248,7 +244,6 @@ class Broadcaster:
     ) -> list[DiscoveryEvent]:
         branch_ids = set(json_list(sub.get("branch_ids")))
         event_types = json_list(sub.get("event_types"))
-        hall = format_key(sub.get("hall_type")) if sub.get("hall_type") else "*"
         # A watch the user already created covers the same branch/movie/date.
         # Sending a discovery card too would be a near-identical duplicate.
         covered = list(watches)
@@ -264,8 +259,6 @@ class Broadcaster:
                 # those showtimes actually open for booking.
                 and not (event.kind == BOOKING_OPENED and NEW_SHOWTIMES in event_types)
             ):
-                continue
-            if hall != "*" and hall not in _event_halls(event):
                 continue
             if any(_watch_covers(watch, event) for watch in covered):
                 continue
@@ -492,25 +485,6 @@ def _event_formats(event: DiscoveryEvent) -> str | None:
     if len(keys) > MAX_FORMATS:
         labels.append("…")
     return " · ".join(labels)
-
-
-def _event_for_hall(event: DiscoveryEvent, hall: str) -> DiscoveryEvent:
-    """Point an event at the session matching a subscriber's format filter."""
-
-    if hall == "*":
-        return event
-    sessions = event.sessions or ((event.showtime,) if event.showtime is not None else ())
-    matching = [session for session in sessions if format_key(session.hall_type) == hall]
-    if not matching:
-        return event
-    first = min(matching, key=lambda session: (session.date or "", session.time))
-    times = tuple(sorted({session.time for session in matching}))
-    return replace(
-        event,
-        showtime=first,
-        booking_url=first.booking_url or event.booking_url,
-        times=times or event.times,
-    )
 
 
 def _watch_covers(watch: dict[str, Any], event: DiscoveryEvent) -> bool:

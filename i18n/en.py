@@ -257,7 +257,6 @@ BTN_YES_DELETE = "Yes, delete my data"
 BTN_NO = "No, take me back"
 BTN_DONE = "Done ✅"
 BTN_ALL_SHOWTIMES = "All showtimes"
-BTN_ALL_HALLS = "All halls"
 BTN_ALL_FORMATS = "🎭 All formats"
 BTN_MOVIE_INFO = "🎬 Movie info"
 BTN_TRAILER = "📽️ Watch trailer"
@@ -268,7 +267,6 @@ BTN_CANCELLATIONS = "🪑 Seats back"
 BTN_DISCOVERY_ALERTS = "🍿 Movie and showtime alerts"
 BTN_BRANCHES_FILTER = "📍 Branches"
 BTN_TYPES_FILTER = "🏷️ Types"
-BTN_HALL_FILTER = "🎭 Hall"
 BTN_DELETE_MY_DATA = "🧹 Erase my data"
 BTN_SECTION_ALERTS = "🔔 Alerts"
 BTN_SECTION_FILTERS = "📍 Movie filters"
@@ -1522,12 +1520,10 @@ def settings_text(
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
-    hall_type: str | None,
     language: str | None = None,
 ) -> str:
     types = ", ".join(event_type_label(t) for t in event_types) or "All types"
     branches = "All branches" if branch_count == 0 else _count(branch_count, "branch", "branches")
-    hall = hall_type or "All halls"
     hint = (
         ""
         if discovery_enabled
@@ -1544,8 +1540,7 @@ def settings_text(
         "<b>🎯 Movie-alert filters</b>\n"
         "<i>These apply to movie and showtime alerts only.</i>\n"
         f"• Branches: {esc(branches)}\n"
-        f"• Types: {esc(types)}\n"
-        f"• Hall: {esc(hall)}",
+        f"• Types: {esc(types)}",
         f"<b>🌐 General</b>\n<i>Language and data.</i>\n"
         f"• Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
         version_line(),
@@ -1564,17 +1559,6 @@ def choose_event_types_text() -> str:
         "🎯 <b>Pick your alert types</b>",
         "What do you want to hear about first?",
     )
-
-
-def choose_hall_text() -> str:
-    return _blocks(
-        "🎭 <b>Pick a hall type</b>",
-        "I'll only show formats your\nselected cinemas actually offer.",
-    )
-
-
-def format_not_offered() -> str:
-    return "That format isn't offered by your selected cinemas 🙏"
 
 
 def event_type_label(kind: str) -> str:

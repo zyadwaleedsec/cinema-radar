@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from broadcaster import Broadcaster, _event_for_hall
-from keyboards import hall_keyboard, showtime_keyboard
+from broadcaster import Broadcaster
+from keyboards import showtime_keyboard
 from models import (
     AVAILABLE,
     CANONICAL_FORMATS,
@@ -89,43 +89,20 @@ def test_selected_format_is_marked_and_can_be_cleared():
     assert "fm:all" in _callback_data(keyboard)
 
 
-def test_subscription_hall_filter_is_canonical():
+def test_subscription_hall_type_is_ignored():
+    # A value saved by an older version must not hide alerts for other halls:
+    # every format now reaches the subscriber.
     event = DiscoveryEvent(
         kind="NEW_SHOWTIMES",
         branch=Branch("almaza", "Almaza"),
         movie=Movie("HO1", "Avengers", "avengers"),
         showtime=_showtime("Standard"),
     )
-    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "standard"}
+    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "IMAX"}
     assert Broadcaster._filter_events(None, sub, [event]) == [event]
 
-    sub["hall_type"] = "IMAX"
-    assert Broadcaster._filter_events(None, sub, [event]) == []
-
-    sub["hall_type"] = "*"
+    sub["hall_type"] = "MAX"
     assert Broadcaster._filter_events(None, sub, [event]) == [event]
-
-
-def test_subscription_hall_filter_sees_every_session_in_the_event():
-    standard = _showtime("Standard", "10:45")
-    maximum = _showtime("MAX", "12:00")
-    event = DiscoveryEvent(
-        kind="NEW_MOVIE",
-        branch=Branch("almaza", "Almaza"),
-        movie=Movie("HO1", "Avengers", "avengers"),
-        date="2026-12-20",
-        showtime=standard,
-        sessions=(standard, maximum),
-    )
-    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "MAX"}
-
-    assert Broadcaster._filter_events(None, sub, [event]) == [event]
-
-    projected = _event_for_hall(event, "MAX")
-    assert projected.showtime is maximum
-
-    sub["hall_type"] = "IMAX"
-    assert Broadcaster._filter_events(None, sub, [event]) == []
 
 
 def test_a_format_watch_does_not_hide_another_format():
@@ -180,20 +157,3 @@ def test_available_formats_falls_back_to_every_enabled_cinema():
     )
 
 
-def test_hall_keyboard_only_offers_available_formats():
-    keyboard = hall_keyboard(None, ("IMAX", "STANDARD"))
-    callbacks = _callback_data(keyboard)
-    assert "fh:all" in callbacks
-    assert "fh:IMAX" in callbacks
-    assert "fh:STANDARD" in callbacks
-    assert "fh:DBOX" not in callbacks
-
-    labels = [button.text for row in keyboard.inline_keyboard for button in row]
-    assert any(text.startswith("✅") for text in labels)
-
-
-def test_hall_keyboard_marks_the_current_format():
-    keyboard = hall_keyboard("IMAX", ("IMAX", "STANDARD"))
-    labels = [button.text for row in keyboard.inline_keyboard for button in row]
-    assert "✅ آيماكس IMAX" in labels
-    assert not any("✅ " in text and "كل الفورمات" in text for text in labels)

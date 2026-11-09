@@ -794,11 +794,13 @@ from `.env`. Secrets are only read from the environment.
 | `CACHE_*_TTL` | see `.env.example` | Static/listings/showtimes/stale TTLs |
 
 Discovery alerts are created automatically for new users and their filters are
-stored on the same `subscriptions` row. Saving branch, type or hall filters
-copies the existing `active` value; only the dedicated toggle in Settings writes
+stored on the same `subscriptions` row. Saving branch or type filters copies the
+existing `active` value; only the dedicated toggle in Settings writes
 `active = 1`, so adjusting a filter can never quietly start sending alerts.
 Filters chosen while the feature is off are kept and take effect when the user
-turns it on.
+turns it on. Hall type is not a subscription filter: every alert reaches every
+format, and any `hall_type` left by an older version is ignored and cleared the
+next time the user saves a preference.
 
 ---
 

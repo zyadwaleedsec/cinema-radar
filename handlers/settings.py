@@ -21,11 +21,8 @@ from handlers.utils import answer, edit, int_part, json_list, send, split_cb
 from keyboards import (
     branches_filter_keyboard,
     event_types_keyboard,
-    hall_keyboard,
     settings_keyboard,
 )
-from models import format_key
-from providers.base import available_formats
 
 router = Router(name="settings")
 
@@ -63,7 +60,9 @@ def _subscription_values(sub: dict[str, Any] | None, **overrides: Any) -> dict[s
     values = {
         "branch_ids": json_list(sub.get("branch_ids")) if sub else [],
         "event_types": (json_list(sub.get("event_types")) if sub else list(ALL_EVENT_TYPES)),
-        "hall_type": sub.get("hall_type") if sub else None,
+        # Hall types are no longer a filter: every alert reaches every format,
+        # and saving any preference clears a value left by an older version.
+        "hall_type": None,
         "active": bool(sub.get("active")) if sub else False,
     }
     values.update(overrides)
@@ -87,7 +86,6 @@ def _settings_view(
         bool(sub and sub.get("active")),
         len(branches),
         types or ALL_EVENT_TYPES,
-        sub.get("hall_type") if sub else None,
         i18n.get_language(),
     )
     return text, settings_keyboard(user, sub)
@@ -232,14 +230,9 @@ async def save_branches(
     data = await state.get_data()
     selected = list(data.get("selected_branches", []))
     user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    # A format that the newly selected cinemas do not sell would silently
-    # match nothing, so clear it instead of keeping a dead filter.
-    hall = sub.get("hall_type") if sub else None
-    if hall and format_key(hall) not in available_formats(selected, settings.providers):
-        hall = None
     await db.upsert_subscription(
         int(user["id"]),
-        **_subscription_values(sub, branch_ids=selected, hall_type=hall),
+        **_subscription_values(sub, branch_ids=selected),
     )
     await state.clear()
     user, sub = await _user_and_sub(db, callback.from_user.id, settings)
@@ -291,29 +284,3 @@ async def save_types(
     await answer(callback, strings.setting_saved())
 
 
-@router.callback_query(F.data == "set:hall")
-async def hall_menu(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    current = sub.get("hall_type") if sub else None
-    branches = json_list(sub.get("branch_ids")) if sub else []
-    formats = available_formats(branches, settings.providers)
-    if current and format_key(current) not in formats:
-        current = None
-    await edit(callback, strings.choose_hall_text(), hall_keyboard(current, formats))
-    await answer(callback)
-
-
-@router.callback_query(F.data.startswith("fh:"))
-async def set_hall(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    value = split_cb(callback.data, 2)[1]
-    hall = None if value == "all" else format_key(value)
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    branches = json_list(sub.get("branch_ids")) if sub else []
-    formats = available_formats(branches, settings.providers)
-    if hall is not None and hall not in formats:
-        await answer(callback, strings.format_not_offered(), alert=True)
-        return
-    await db.upsert_subscription(int(user["id"]), **_subscription_values(sub, hall_type=hall))
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
-    await answer(callback, strings.setting_saved())

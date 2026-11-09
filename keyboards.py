@@ -9,7 +9,6 @@ from typing import Any
 import i18n
 import strings
 from links import youtube_watch_url
-from models import CANONICAL_FORMATS
 from providers.base import PROVIDER_DISPLAY
 
 try:  # pragma: no cover - exercised in production
@@ -551,7 +550,6 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                 _btn(strings.BTN_BRANCHES_FILTER, "set:branches"),
                 _btn(strings.BTN_TYPES_FILTER, "set:types"),
             ],
-            [_btn(strings.BTN_HALL_FILTER, "set:hall")],
             [_btn(strings.BTN_SECTION_GENERAL, disabled=True)],
             [
                 _btn(
@@ -591,20 +589,6 @@ def event_types_keyboard(selected: list[str]) -> Any:
         for kind in kinds
     ]
     rows.append([_btn(strings.BTN_DONE, "ft:done")])
-    rows.append([_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")])
-    return _markup(rows)
-
-
-def hall_keyboard(current: str | None, formats: Iterable[str] | None = None) -> Any:
-    """Only offer formats the selected cinemas actually sell."""
-
-    keys = [key for key in (formats if formats is not None else CANONICAL_FORMATS)]
-    options = [(key, strings.format_label(key)) for key in keys]
-    rows = [[_btn(("✅ " if current is None else "") + strings.BTN_ALL_HALLS, "fh:all")]]
-    buttons = [
-        _btn(("✅ " if current == value else "") + label, f"fh:{value}") for value, label in options
-    ]
-    rows.extend(buttons[index : index + 2] for index in range(0, len(buttons), 2))
     rows.append([_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 

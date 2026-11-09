@@ -283,6 +283,9 @@ def test_destructive_actions_need_confirmation():
 def test_settings_has_delete_data():
     settings = keyboards.settings_keyboard({"notify_cancellations": 1}, {"active": True})
     assert "del:ask" in _callbacks(settings)
+    # Hall types are not a user preference any more.
+    assert not any(callbacks.startswith("set:hall") for callbacks in _callbacks(settings))
+    assert not any(callbacks.startswith("fh:") for callbacks in _callbacks(settings))
 
 
 def test_manual_payment_has_copy_button():

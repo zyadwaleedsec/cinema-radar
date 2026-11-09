@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-11-09
+
+### Changed
+
+- The hall-type filter is gone from Settings. Movie and showtime alerts now
+  cover every hall (Standard, MAX, IMAX, GOLD and so on) for the branches and
+  types the user chose. An older version's hall value is ignored immediately
+  and cleared the next time any preference is saved.
+
 ## [3.12.2] - 2026-11-09
 
 ### Fixed

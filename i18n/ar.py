@@ -254,7 +254,6 @@ BTN_YES_DELETE = "أيوه، امسح بياناتي"
 BTN_NO = "لا، رجعني"
 BTN_DONE = "تم ✅"
 BTN_ALL_SHOWTIMES = "كل الحفلات"
-BTN_ALL_HALLS = "كل القاعات"
 BTN_ALL_FORMATS = "🎭 كل الفورمات"
 BTN_MOVIE_INFO = "🎬 معلومات الفيلم"
 BTN_TRAILER = "📽️ شوف التريلر"
@@ -265,7 +264,6 @@ BTN_CANCELLATIONS = "🪑 رجوع الكراسي"
 BTN_DISCOVERY_ALERTS = "🍿 تنبيهات الأفلام والمواعيد"
 BTN_BRANCHES_FILTER = "📍 الفروع"
 BTN_TYPES_FILTER = "🏷️ الأنواع"
-BTN_HALL_FILTER = "🎭 القاعة"
 BTN_DELETE_MY_DATA = "🧹 امسح بياناتي"
 BTN_SECTION_ALERTS = "🔔 التنبيهات"
 BTN_SECTION_FILTERS = "📍 فلاتر الأفلام"
@@ -1537,12 +1535,10 @@ def settings_text(
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
-    hall_type: str | None,
     language: str | None = None,
 ) -> str:
     types = "، ".join(event_type_label(t) for t in event_types) or "كل الأنواع"
     branches = "كل الفروع" if branch_count == 0 else _branches(branch_count)
-    hall = hall_type or "كل القاعات"
     hint = (
         ""
         if discovery_enabled
@@ -1558,8 +1554,7 @@ def settings_text(
         "<b>🎯 فلاتر تنبيهات الأفلام</b>\n"
         "<i>تخص تنبيهات الأفلام والمواعيد بس.</i>\n"
         f"• الفروع: {esc(branches)}\n"
-        f"• الأنواع: {esc(types)}\n"
-        f"• القاعة: {esc(hall)}",
+        f"• الأنواع: {esc(types)}",
         f"<b>🌐 عام</b>\n<i>اللغة والبيانات.</i>\n"
         f"• اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         version_line(),
@@ -1578,17 +1573,6 @@ def choose_event_types_text() -> str:
         "🎯 <b>اختار أنواع التنبيهات</b>",
         "إيه اللي يهمك تعرفه أول ما يحصل؟",
     )
-
-
-def choose_hall_text() -> str:
-    return _blocks(
-        "🎭 <b>اختار نوع القاعة</b>",
-        "هنعرض بس الأنواع المتاحة\nفي السينمات اللي اخترتها.",
-    )
-
-
-def format_not_offered() -> str:
-    return "النوع ده مش متاح في السينمات اللي اخترتها 🙏"
 
 
 def event_type_label(kind: str) -> str:
