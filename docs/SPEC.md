@@ -158,7 +158,7 @@ Sending:
   stacks one airy card per update, with the opened day, screening day, times and
   format on separate lines and a blank line between every fact.
 - Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 30),
-  with a per-cinema share (`DISCOVERY_PROVIDER_CAP`, default 10) and provider
+  with a per-cinema share (`DISCOVERY_PROVIDER_CAP`, default 15) and provider
   rotation so one cinema cannot use the whole allowance.
 - Optional public channel: when `CHANNEL_ID` is set, post every confirmed event
   there too (one post per event, no user data).

@@ -627,7 +627,7 @@ long, so the header and footer always fit a 1024-character photo caption. Each
 showtime line also caps at six visible times, and every line names the screen
 format (`_event_formats`: the two most premium formats the day covers, with an
 ellipsis when more exist). The per-user daily cap is 30 messages, with a
-per-cinema share of 10 so one chain cannot starve the others. Before sending
+per-cinema share of 15 so one chain cannot starve the others. Before sending
 a batch, branches are interleaved by provider, starting with the cinema that has
 sent the fewest messages to that user today. A digest that covers several movies uses the bot
 logo (`assets/logo-1024.png`, the only artwork shipped in the image) as its
@@ -768,7 +768,7 @@ from `.env`. Secrets are only read from the environment.
 | `ALL_DATES_REFRESH` | `300` | Seconds between branch date-list refreshes (5 minutes) |
 | `DISCOVERY_INTERVAL` | `180` | Per-branch discovery interval (3 minutes) |
 | `DISCOVERY_DAILY_CAP` | `30` | Max discovery messages per user/day |
-| `DISCOVERY_PROVIDER_CAP` | `10` | Max discovery messages per user per cinema/day |
+| `DISCOVERY_PROVIDER_CAP` | `15` | Max discovery messages per user per cinema/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
 | `DISCOVERY_MOVIE_COOLDOWN` | `21600` | Minimum gap between schedule cards for one movie at one cinema (6 h) |
 | `DISCOVERY_FUTURE_DATES` | `2` | Future day pages read per branch/pass; set `0` to disable |

@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.11.2] - 2026-11-09
+
+### Changed
+
+- Raised the per-cinema daily discovery share from 10 to 15 messages per user,
+  so busier cinemas have more room while still never being able to starve the
+  others.
+
 ## [3.11.1] - 2026-11-09
 
 ### Fixed
