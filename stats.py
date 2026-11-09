@@ -96,4 +96,40 @@ class StatsService:
         }
 
     async def admin_text(self) -> str:
-        return strings.admin_text(await self.admin_metrics())
+        return strings.admin_text(await self.admin_metrics(), await self._daily_charts())
+
+    async def _daily_charts(self, days: int = 7) -> dict[str, str]:
+        """Last *days* days as tiny block-bar charts for the admin panel."""
+
+        today = date_cls.fromisoformat(today_iso(self.settings.timezone))
+        since = (today - timedelta(days=days - 1)).isoformat()
+        rows = await self.db.get_daily_stats_series(since)
+        by_day = {row["date"]: row for row in rows}
+        keys = ("alerts_sent", "active_watches", "active_users")
+        series = {key: [] for key in keys}
+        for offset in range(days):
+            day = today - timedelta(days=days - 1 - offset)
+            row = by_day.get(day.isoformat())
+            label = f"{day.day:02d}"
+            for key in keys:
+                series[key].append((label, int(row[key]) if row else 0))
+        return {
+            "alerts": _bar(series["alerts_sent"]),
+            "watches": _bar(series["active_watches"]),
+            "users": _bar(series["active_users"]),
+        }
+
+
+_BAR_WIDTH = 8
+
+
+def _bar(series: list[tuple[str, int]]) -> str:
+    """Render one week as ``DD ██░░░░░░ n`` lines, scaled to the peak."""
+
+    peak = max((value for _, value in series), default=0) or 1
+    lines = []
+    for label, value in series:
+        filled = round(value / peak * _BAR_WIDTH)
+        bar = "█" * filled + "░" * (_BAR_WIDTH - filled)
+        lines.append(f"{label} {bar} {value}")
+    return "\n".join(lines)

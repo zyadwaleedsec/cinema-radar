@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-11-09
+
+### Added
+
+- The admin panel (`/admin`) now draws a small seven-day bar chart for alerts,
+  active watches and active users, so growth and busy days are visible at a
+  glance instead of as a single number.
+
 ## [3.9.2] - 2026-11-09
 
 ### Fixed

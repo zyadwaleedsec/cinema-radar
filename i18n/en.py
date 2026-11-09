@@ -1968,8 +1968,8 @@ def discovery_channel(event_text: str) -> str:
 
 
 # ---------------------------------------------------------------------- admin
-def admin_text(data: dict[str, object]) -> str:
-    return _blocks(
+def admin_text(data: dict[str, object], charts: dict[str, str] | None = None) -> str:
+    blocks = [
         f"🛠️ <b>Admin panel</b>\n{DIVIDER}",
         "<b>👥 People</b>\n"
         f"• Active users: <b>{data.get('active_users', 0)}</b>\n"
@@ -1987,8 +1987,16 @@ def admin_text(data: dict[str, object]) -> str:
         f"• Events today: <b>{data.get('events_today', 0)}</b>\n"
         f"• Broadcasts: <b>{data.get('broadcasts_sent', 0)}</b>\n"
         f"• Queue length: <b>{data.get('queue_length', 0)}</b>",
-        version_line(),
-    )
+    ]
+    if charts:
+        blocks.append(
+            "📊 <b>Last 7 days</b>\n"
+            f"🔔 <b>Alerts</b>\n{charts['alerts']}\n\n"
+            f"🎟️ <b>Watches</b>\n{charts['watches']}\n\n"
+            f"👥 <b>Users</b>\n{charts['users']}"
+        )
+    blocks.append(version_line())
+    return _blocks(*blocks)
 
 
 def admin_only() -> str:

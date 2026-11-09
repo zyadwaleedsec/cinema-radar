@@ -1370,6 +1370,15 @@ class Database:
     async def get_daily_stats(self, day: str) -> dict[str, Any] | None:
         return await self.fetchone("SELECT * FROM daily_stats WHERE date = ?", (day,))
 
+    async def get_daily_stats_series(self, since: str) -> list[dict[str, Any]]:
+        """Daily snapshots from *since* (inclusive), oldest first."""
+
+        return await self.fetchall(
+            "SELECT date, alerts_sent, active_watches, active_users "
+            "FROM daily_stats WHERE date >= ? ORDER BY date ASC",
+            (since,),
+        )
+
     async def count_active_users(self) -> int:
         return int(
             await self.scalar(

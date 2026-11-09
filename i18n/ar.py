@@ -2000,8 +2000,8 @@ def discovery_channel(event_text: str) -> str:
 
 
 # ---------------------------------------------------------------------- admin
-def admin_text(data: dict[str, object]) -> str:
-    return _blocks(
+def admin_text(data: dict[str, object], charts: dict[str, str] | None = None) -> str:
+    blocks = [
         f"🛠️ <b>لوحة الأدمن</b>\n{DIVIDER}",
         "<b>👥 الناس</b>\n"
         f"• مستخدمين نشطين: <b>{data.get('active_users', 0)}</b>\n"
@@ -2019,8 +2019,16 @@ def admin_text(data: dict[str, object]) -> str:
         f"• أحداث النهاردة: <b>{data.get('events_today', 0)}</b>\n"
         f"• بثوث: <b>{data.get('broadcasts_sent', 0)}</b>\n"
         f"• طول الطابور: <b>{data.get('queue_length', 0)}</b>",
-        version_line(),
-    )
+    ]
+    if charts:
+        blocks.append(
+            "📊 <b>آخر 7 أيام</b>\n"
+            f"🔔 <b>التنبيهات</b>\n{charts['alerts']}\n\n"
+            f"🎟️ <b>المراقبات</b>\n{charts['watches']}\n\n"
+            f"👥 <b>المستخدمين</b>\n{charts['users']}"
+        )
+    blocks.append(version_line())
+    return _blocks(*blocks)
 
 
 def admin_only() -> str:
