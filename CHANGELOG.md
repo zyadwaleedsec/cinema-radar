@@ -11,15 +11,27 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-11-10
+
+### Fixed
+
+- Scene Cinemas is no longer enabled by default. Its Cloudflare edge answers
+  HTTP 403 to our hosting provider from both Frankfurt and Paris, with plain
+  or browser headers, so every discovery pass only logged a failed branch and
+  no Scene data could ever be read.
+- The Scene provider code remains in the repository for networks the cinema
+  accepts; enable it explicitly with `PROVIDERS=...,scene`.
+
 ## [3.18.0] - 2026-11-10
 
 ### Added
 
-- **Scene Cinemas** is now a supported cinema: Cairo Festival City and
-  District 5, including IMAX with Laser, ScreenX, 4DX, Premiere and Standard.
+- Scene Cinemas provider code: Cairo Festival City and District 5, including
+  IMAX with Laser, ScreenX, 4DX, Premiere and Standard.
 - Pre-sale dates that are listed on a movie's own page are included in the
   date picker, even when they are outside the branch's ten-day strip.
 - When a user follows a Scene movie, alerts can link to the right branch site.
+  (The provider is disabled by default, see 3.18.1.)
 
 ### Changed
 

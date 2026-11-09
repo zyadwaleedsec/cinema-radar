@@ -450,7 +450,7 @@ def onboard_intro(name: str = "") -> str:
     return _blocks(
         f"🎬 <b>Cinema Radar</b>\n{DIVIDER}",
         f"Welcome{who} 👋",
-        "I watch <b>VOX</b>, <b>Renaissance</b>, <b>Premiere</b> and <b>Scene</b> in Egypt,\n"
+        "I watch <b>VOX</b>, <b>Renaissance</b> and <b>Premiere</b> in Egypt,\n"
         "and message you the moment booking opens or a seat frees up.",
         "No more refreshing the site yourself.",
     )
@@ -519,8 +519,8 @@ def help_text() -> str:
             "/delete_me — Delete my data",
             "/cancel — Cancel the current step",
         ),
-        "⚠️ <i>The bot is unofficial and not affiliated with VOX, Renaissance, "
-        "Premiere or Scene Cinemas.\nData may be delayed or wrong,\n"
+        "⚠️ <i>The bot is unofficial and not affiliated with VOX, Renaissance or "
+        "Premiere Cinemas.\nData may be delayed or wrong,\n"
         "and booking happens on the cinema's own site.</i>",
         version_line(),
     )

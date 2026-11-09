@@ -372,7 +372,7 @@ the extra scans off.
 ## Renaissance Cinemas provider
 
 Renaissance runs alongside VOX and Premiere by default
-(`PROVIDERS=vox,renaissance,premiere,scene`). Set `PROVIDERS=renaissance` to run the
+(`PROVIDERS=vox,renaissance,premiere`). Set `PROVIDERS=renaissance` to run the
 same bot against only
 [`rnscinemas.com`](https://rnscinemas.com). The provider lives in
 `providers/renaissance.py` and implements the same `CinemaProvider` contract,
@@ -545,6 +545,12 @@ firing a whole-day fan-out; every bot call path supplies the movie.
 ---
 
 ## Scene Cinemas provider
+
+> **Status: disabled by default.** Scene's Cloudflare edge answers HTTP 403 to
+> our hosting provider (tested from Frankfurt and Paris, with plain and
+> browser-shaped headers), so the provider cannot read any page in production.
+> The code stays here for a network the cinema accepts; enable it with
+> `PROVIDERS=...,scene`.
 
 Scene ([`scenecinemas.com`](https://scenecinemas.com)) runs two branch sites on
 the same server-rendered app: Cairo Festival City
@@ -778,7 +784,7 @@ from `.env`. Secrets are only read from the environment.
 | `UI_RENDERER` | `classic` | `classic` = HTML + buttons, `auto` = rich with classic fallback, `rich` |
 | `DB_PATH` | `cinemaradar.sqlite3` | SQLite file |
 | `TIMEZONE` | `Africa/Cairo` | Quiet hours, daily caps, stats |
-| `PROVIDERS` | `vox,renaissance,premiere,scene` | Comma-separated enabled cinemas |
+| `PROVIDERS` | `vox,renaissance,premiere` | Comma-separated enabled cinemas |
 | `PROVIDER` | `vox` | Fallback brand for single-cinema mode |
 | `VOX_BASE_URL` | `https://egy.voxcinemas.com` | VOX provider base URL |
 | `RENAISSANCE_BASE_URL` | `https://rnscinemas.com` | Renaissance provider base URL |
