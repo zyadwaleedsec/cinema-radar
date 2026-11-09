@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.11.3] - 2026-11-09
+
+### Changed
+
+- Raised the discovery caps to a generous but bounded safety net: 100 messages
+  per user per day overall, and 50 per cinema, so every update gets through
+  without letting one chain flood a chat.
+
 ## [3.11.2] - 2026-11-09
 
 ### Changed
