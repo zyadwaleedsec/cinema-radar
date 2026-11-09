@@ -50,9 +50,9 @@ def _urls_by_label(keyboard) -> dict[str, str]:
     }
 
 
-def test_multi_showtime_watch_alert_opens_the_movie_page(test_settings):
+def test_multi_showtime_watch_alert_opens_every_showtime(test_settings):
     # One specific session's link would hide the other sessions the alert
-    # covers, so the card opens the movie page and the reader picks.
+    # covers, so the card opens the movie page with an explicit label.
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)
     event = WatchEvent(
@@ -64,7 +64,7 @@ def test_multi_showtime_watch_alert_opens_the_movie_page(test_settings):
     _, keyboard = notifier._watch_alert_payload(_watch(), event)
     urls = _urls_by_label(keyboard)
 
-    assert urls[strings.BTN_MOVIE_PAGE] == "https://egy.voxcinemas.com/movies/dune"
+    assert urls[strings.BTN_ALL_SHOWTIMES_LINK] == "https://egy.voxcinemas.com/movies/dune"
     assert "https://example/booking/1" not in urls.values()
 
 
@@ -72,11 +72,28 @@ def test_single_showtime_watch_alert_keeps_the_exact_session_link(test_settings)
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)
     event = WatchEvent(kind="BOOKING_OPENED", showtime=_showtime("18:00"))
+    watch = {**_watch(), "scope": "showtime", "showtime": "18:00"}
 
-    _, keyboard = notifier._watch_alert_payload(_watch(), event)
+    _, keyboard = notifier._watch_alert_payload(watch, event)
     urls = _urls_by_label(keyboard)
 
     assert urls[strings.BTN_OPEN_BOOKING] == "https://example/booking/1"
+
+
+def test_big_alert_caps_the_times_and_names_the_rest(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="SEATS_AVAILABLE",
+        showtime=_showtime("12:00"),
+        times=tuple(f"{hour:02d}:00" for hour in range(12, 20)),
+    )
+
+    text, keyboard = notifier._watch_alert_payload(_watch(), event)
+    labels = [button.text for row in keyboard.inline_keyboard for button in row if button.url]
+
+    assert "و4 حفلات كمان" in text
+    assert strings.BTN_ALL_SHOWTIMES_LINK in labels
 
 
 def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):

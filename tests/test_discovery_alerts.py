@@ -419,7 +419,7 @@ async def test_multi_showtime_alert_links_to_the_movie_page(db, test_settings):
     assert "https://egy.voxcinemas.com/movies/dune" in urls
     assert "https://example/booking/18" not in urls
     labels = [button.text for row in keyboard.inline_keyboard for button in row if button.url]
-    assert strings.BTN_MOVIE_PAGE in labels
+    assert strings.BTN_ALL_SHOWTIMES_LINK in labels
 
 
 async def test_digest_alert_links_to_the_cinema_page(db, test_settings):
@@ -640,8 +640,11 @@ async def test_large_digest_is_split_so_every_update_is_visible(db, test_setting
         assert sum(name in text for text in texts) == 1
     assert all("كمان" not in text for text in texts)
     assert "15 تحديث" in texts[0]
-    assert f"الجزء 1 من {len(messages)}" in texts[0]
-    assert f"الجزء {len(messages)} من {len(messages)}" in texts[-1]
+    assert f"صفحة 1 من {len(messages)}" in texts[0]
+    assert f"صفحة {len(messages)} من {len(messages)}" in texts[-1]
+    # Only the non-final pages point to the message that follows.
+    assert "الرسالة اللي بعدها" in texts[0]
+    assert "الرسالة اللي بعدها" not in texts[-1]
 
 
 async def test_fair_order_gives_the_quietest_cinemas_the_next_slots(db, test_settings):
@@ -736,7 +739,7 @@ def test_showtime_lines_cap_the_visible_times():
         "Dune", tuple(f"{hour:02d}:00" for hour in range(9, 18))
     )
 
-    assert "وغيرها" in line
+    assert "كمان" in line
     assert line.count("—") == 1
 
 

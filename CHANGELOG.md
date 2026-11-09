@@ -11,6 +11,22 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-11-10
+
+### Added
+
+- Alerts that cover a whole movie or several screenings now carry a clear
+  "🎟️ See all showtimes" button that opens the movie page, instead of a link
+  to one session.
+
+### Changed
+
+- Long time lists show the first four times and say exactly how many are left
+  ("و4 حفلات كمان"), instead of a vague "and more".
+- Discovery pages are numbered "صفحة 1 من 3" and say how many updates that page
+  carries. Every page except the last points to the next message.
+- Alert sections use the same single blank line as the rest of the bot.
+
 ## [3.16.0] - 2026-11-10
 
 ### Changed

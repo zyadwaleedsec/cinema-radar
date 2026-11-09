@@ -75,7 +75,7 @@ def _alert_link(
     lang = i18n.current_language()
     movie_url = watch_movie_url(watch, lang)
     if movie_url:
-        return movie_url, strings.BTN_MOVIE_PAGE
+        return movie_url, strings.BTN_ALL_SHOWTIMES_LINK
     cinema_url = watch_cinema_url(watch, lang)
     if cinema_url:
         return cinema_url, strings.BTN_CINEMA_PAGE
@@ -262,7 +262,7 @@ class Notifier:
             text, keyboard = self._watch_alert_payload(watch, event, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n\n\n{text}"
+                text = f"🎬 ({brand})\n\n{text}"
         if poster:
             text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
@@ -346,16 +346,19 @@ class Notifier:
             watch.get("duration_minutes"), watch.get("rating"), watch.get("language")
         )
         if facts:
-            text += f"\n\n\n{facts}"
+            text += f"\n\n{facts}"
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
-            text += f"\n\n\n{imax}"
-        text += f"\n\n\n<i>{strings.alert_footer()}</i>"
-        # One link per alert.  When several screenings are covered, a single
-        # showtime's booking link would hide the rest, so open the movie page
-        # and let the reader pick the session themselves.
+            text += f"\n\n{imax}"
+        text += f"\n\n<i>{strings.alert_footer()}</i>"
+        # One link per alert.  When the watch covers a movie or several
+        # screenings, a single showtime's link would hide the rest, so open the
+        # movie page and let the reader pick the session themselves.
+        covers_movie = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
         booking_url, booking_label = _alert_link(
-            watch, showtime.booking_url, len(set(times)) > 1
+            watch,
+            showtime.booking_url,
+            covers_movie or len(set(times)) > 1,
         )
         keyboard = watch_alert_keyboard(
             int(watch["id"]),
@@ -373,7 +376,7 @@ class Notifier:
             text = self._watch_reminder_text(watch, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
-                text = f"🎬 ({brand})\n\n\n{text}"
+                text = f"🎬 ({brand})\n\n{text}"
             multiple = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
             booking_url, booking_label = _alert_link(
                 watch, watch.get("booking_url"), multiple

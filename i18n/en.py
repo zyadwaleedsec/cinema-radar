@@ -96,6 +96,22 @@ def _showtimes(value: int) -> str:
     return _count(value, "showtime")
 
 
+def _times_list(times: list[str] | tuple[str, ...], limit: int = 4) -> str:
+    """Show a few showtimes and say exactly how many are left.
+
+    The rest sit behind the "see all showtimes" button, so a big alert stays
+    scannable instead of turning into a wall of times.
+    """
+
+    values = list(times)
+    shown = values[:limit]
+    formatted = " · ".join(format_time(value) for value in shown)
+    hidden = max(0, len(values) - len(shown))
+    if hidden:
+        formatted += f"\n{_count(hidden, 'more showtime', 'more showtimes')}"
+    return formatted
+
+
 def _session_state(status: str, seats: int | None, required_seats: int = 1) -> str:
     """One-line availability label for the post-creation summary."""
 
@@ -258,6 +274,7 @@ BTN_YES_DELETE = "Yes, delete my data"
 BTN_NO = "No, take me back"
 BTN_DONE = "Done ✅"
 BTN_ALL_SHOWTIMES = "All showtimes"
+BTN_ALL_SHOWTIMES_LINK = "🎟️ See all showtimes"
 BTN_ALL_FORMATS = "🎭 All formats"
 BTN_MOVIE_INFO = "🎬 Movie info"
 BTN_TRAILER = "📽️ Watch trailer"
@@ -1410,8 +1427,7 @@ def alert_movie_booking_opened(
     seats: int | None = None,
     opened_date: str | None = None,
 ) -> str:
-    joined = ", ".join(format_time(t) for t in times[:8])
-    more = " and more" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🎟️ <b>Booking opened for this movie</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
@@ -1419,7 +1435,7 @@ def alert_movie_booking_opened(
             f"🏢 {esc(branch)}",
             f"🗓️ Booking opened: {_opened_day(opened_date)}",
             f"📅 Screening: {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
         "Book before it fills up.",
@@ -1433,15 +1449,14 @@ def alert_movie_seats_available(
     times: list[str],
     seats: int | None = None,
 ) -> str:
-    joined = ", ".join(format_time(t) for t in times[:8])
-    more = " and more" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🪑 <b>Seats are available for this movie</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} now available" if seats else "",
         ),
         "Go grab them.",
@@ -1456,8 +1471,7 @@ def alert_new_date(
     hall: str | None = None,
     seats: int | None = None,
 ) -> str:
-    joined = ", ".join(format_time(t) for t in times[:8])
-    more = " and more" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"📅 <b>A new date just opened</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
@@ -1465,7 +1479,7 @@ def alert_new_date(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
         "Open the page and see what's available.",
@@ -1479,15 +1493,14 @@ def alert_new_showtimes(
     times: list[str],
     seats: int | None = None,
 ) -> str:
-    joined = ", ".join(format_time(t) for t in times[:8])
-    more = " and more" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🕐 <b>New showtimes appeared</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
         "Open the page and see what's available.",
@@ -1866,15 +1879,14 @@ def discovery_new_showtimes(
     hall: str | None = None,
     seats: int | None = None,
 ) -> str:
-    joined = " · ".join(format_time(t) for t in times[:6])
-    more = " and more" if len(times) > 6 else ""
+    joined = _times_list(times, limit=6)
     return _blocks(
         "🎟️ <b>New showtimes just dropped</b>",
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
-        f"🕘 {joined}{more}",
+        f"🕘 {joined}",
         f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🍿 <i>Pick your show and go — before the good seats go.</i>",
     )
@@ -1889,8 +1901,7 @@ def discovery_booking_opened(
     hall: str | None = None,
     opened_date: str | None = None,
 ) -> str:
-    joined = " · ".join(format_time(t) for t in times[:6])
-    more = " and more" if len(times) > 6 else ""
+    joined = _times_list(times, limit=6)
     return _blocks(
         "🎟️ <b>Booking just opened</b>",
         DIVIDER,
@@ -1898,7 +1909,7 @@ def discovery_booking_opened(
         f"🗓️ Booking opened: {_opened_day(opened_date)}",
         f"📅 Screening: {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
-        f"🕘 {joined}{more}",
+        f"🕘 {joined}",
         "🏁 <i>Seats are on sale now — book before they go.</i>",
     )
 
@@ -1934,7 +1945,14 @@ def discovery_digest(
     body = "\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
-    page_line = f"📄 Part {page} of {pages}" if pages > 1 else ""
+    page_line = (
+        f"📄 Page {page} of {pages} · {_count(len(lines), 'update', 'updates')}"
+        if pages > 1
+        else ""
+    )
+    footer = "👀 <i>Pick what you like and start watching it.</i>"
+    if page and pages and page < pages:
+        footer = "👀 <i>Pick what you like — the rest arrives in the next message.</i>"
     sections = [
         header,
         page_line,
@@ -1942,7 +1960,7 @@ def discovery_digest(
         DIVIDER,
         body,
         more,
-        "👀 <i>Pick what you like and start watching it.</i>",
+        footer,
     ]
     return "\n\n".join(section for section in sections if section)
 
@@ -2247,7 +2265,7 @@ def discovery_line_new_showtimes(
     shown = times[:6]
     formatted = ", ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
-        formatted += ", and more"
+        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
     if multiline:
         return _event_line_text(
             "🕐",
@@ -2278,7 +2296,7 @@ def discovery_line_booking_opened(
     shown = times[:6]
     formatted = ", ".join(format_time(value) for value in shown)
     if len(times) > len(shown):
-        formatted += ", and more"
+        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
     if multiline:
         return _event_line_text(
             "🎟️",

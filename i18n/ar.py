@@ -255,6 +255,7 @@ BTN_YES_DELETE = "أيوه، امسح بياناتي"
 BTN_NO = "لا، رجعني"
 BTN_DONE = "تم ✅"
 BTN_ALL_SHOWTIMES = "كل الحفلات"
+BTN_ALL_SHOWTIMES_LINK = "🎟️ شوف كل الحفلات"
 BTN_ALL_FORMATS = "🎭 كل الفورمات"
 BTN_MOVIE_INFO = "🎬 معلومات الفيلم"
 BTN_TRAILER = "📽️ شوف التريلر"
@@ -1417,8 +1418,7 @@ def alert_movie_booking_opened(
     seats: int | None = None,
     opened_date: str | None = None,
 ) -> str:
-    joined = "، ".join(format_time(t) for t in times[:8])
-    more = " وغيرها" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🎟️ <b>الحجز فتح لحفلات الفيلم</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
@@ -1426,7 +1426,7 @@ def alert_movie_booking_opened(
             f"🏢 {esc(branch)}",
             f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
             f"📅 العرض: {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("احجز قبل ما يتكمل."),
@@ -1440,15 +1440,14 @@ def alert_movie_seats_available(
     times: list[str],
     seats: int | None = None,
 ) -> str:
-    joined = "، ".join(format_time(t) for t in times[:8])
-    more = " وغيرها" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🪑 <b>فيه كراسي فاضية في حفلات الفيلم</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("احجز قبل ما يتكمل."),
@@ -1463,8 +1462,7 @@ def alert_new_date(
     hall: str | None = None,
     seats: int | None = None,
 ) -> str:
-    joined = "، ".join(format_time(t) for t in times[:8])
-    more = " وغيرها" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"📅 <b>الفيلم نزل في يوم جديد</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
@@ -1472,7 +1470,7 @@ def alert_new_date(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
             f"🎭 {esc(hall)}" if hall else "",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("افتح الصفحة وشوف المتاح."),
@@ -1486,15 +1484,14 @@ def alert_new_showtimes(
     times: list[str],
     seats: int | None = None,
 ) -> str:
-    joined = "، ".join(format_time(t) for t in times[:8])
-    more = " وغيرها" if len(times) > 8 else ""
+    times_text = _times_list(times)
     return _blocks(
         f"🕐 <b>حفلات جديدة ظهرت</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
-            f"🕘 {joined}{more}" if joined else "",
+            f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
         ),
         _rtl("افتح الصفحة وشوف المتاح."),
@@ -1888,15 +1885,14 @@ def discovery_new_showtimes(
     hall: str | None = None,
     seats: int | None = None,
 ) -> str:
-    joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
-    more = " وغيرها" if len(times) > 6 else ""
+    joined = _times_list(times, limit=6)
     return _blocks(
         _rtl("🎟️ <b>حفلات جديدة نزلت</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
         _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🕘 {joined}{more}"),
+        _rtl(f"🕘 {joined}"),
         _rtl(f"🪑 {_seats_state(seats)} في أقرب حفلة") if seats else "",
         _rtl("🍿 <i>اختار حفلتك ويلا بينا… قبل ما الكراسي تطير.</i>"),
     )
@@ -1904,6 +1900,23 @@ def discovery_new_showtimes(
 
 def _ltr_time(value: str) -> str:
     return f"{_LRI}{format_time(value)}{_PDI}"
+
+
+def _times_list(times: list[str] | tuple[str, ...], limit: int = 4) -> str:
+    """Show a few showtimes and say exactly how many are left.
+
+    A big alert should stay scannable: the remaining times sit behind the
+    "see all showtimes" button instead of turning the card into a wall.
+    """
+
+    values = list(times)
+    shown = values[:limit]
+    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
+    hidden = max(0, len(values) - len(shown))
+    if hidden:
+        more = _count(hidden, "حفلة", "حفلتين", "حفلات", "حفلة")
+        formatted += f"\n{_RLM}و{more} كمان"
+    return formatted
 
 
 def discovery_booking_opened(
@@ -1915,8 +1928,7 @@ def discovery_booking_opened(
     hall: str | None = None,
     opened_date: str | None = None,
 ) -> str:
-    joined = f" {_RLM}·{_RLM} ".join(_ltr_time(t) for t in times[:6])
-    more = " وغيرها" if len(times) > 6 else ""
+    joined = _times_list(times, limit=6)
     return _blocks(
         _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
         _rtl(DIVIDER),
@@ -1924,7 +1936,7 @@ def discovery_booking_opened(
         _rtl(f"🗓️ الحجز فتح: {_opened_day(opened_date)}"),
         _rtl(f"📅 العرض: {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🕘 {joined}{more}"),
+        _rtl(f"🕘 {joined}"),
         _rtl("🏁 <i>الكراسي بقت على البيع… احجز قبل ما يخلص.</i>"),
     )
 
@@ -1962,7 +1974,12 @@ def discovery_digest(
     )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     header = f"🍿 <b>عندك {_updates(count)}</b>"
-    page_line = _rtl(f"📄 الجزء {page} من {pages}") if pages > 1 else ""
+    page_line = (
+        _rtl(f"📄 صفحة {page} من {pages} · {_updates(len(lines))}") if pages > 1 else ""
+    )
+    footer = "👀 <i>اختار اللي يعجبك وابدأ مراقبته.</i>"
+    if page and pages and page < pages:
+        footer = "👀 <i>اختار اللي يعجبك، وباقي التحديثات في الرسالة اللي بعدها.</i>"
     sections = [
         _rtl(header),
         page_line,
@@ -1970,7 +1987,7 @@ def discovery_digest(
         _rtl(DIVIDER),
         body,
         more,
-        _rtl("👀 <i>اختار اللي يعجبك وابدأ مراقبته.</i>"),
+        _rtl(footer),
     ]
     return "\n\n".join(section for section in sections if section)
 
@@ -2297,7 +2314,8 @@ def discovery_line_new_showtimes(
     shown = times[:6]
     formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
-        formatted += " وغيرها"
+        more = _count(len(times) - len(shown), "حفلة", "حفلتين", "حفلات", "حفلة")
+        formatted += f" و{more} كمان"
     if multiline:
         return _event_line_text(
             "🕐",
@@ -2328,7 +2346,8 @@ def discovery_line_booking_opened(
     shown = times[:6]
     formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
     if len(times) > len(shown):
-        formatted += " وغيرها"
+        more = _count(len(times) - len(shown), "حفلة", "حفلتين", "حفلات", "حفلة")
+        formatted += f" و{more} كمان"
     if multiline:
         return _event_line_text(
             "🎟️",

@@ -433,7 +433,7 @@ class Broadcaster:
                 # would hide the rest.  Open the movie page and let the reader
                 # pick the session themselves.
                 if movie_url:
-                    booking_url, booking_label = movie_url, strings.BTN_MOVIE_PAGE
+                    booking_url, booking_label = movie_url, strings.BTN_ALL_SHOWTIMES_LINK
                 elif cinema_url:
                     booking_url, booking_label = cinema_url, strings.BTN_CINEMA_PAGE
             else:
@@ -676,7 +676,7 @@ def _event_text(
         event.movie.duration_minutes, event.movie.rating, event.movie.language
     )
     if facts:
-        text += f"\n\n\n{facts}"
+        text += f"\n\n{facts}"
     return text
 
 
