@@ -11,6 +11,21 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.7.14] - 2026-11-09
+
+### Added
+
+- Watch alerts and reminders ("booking just opened", seats available, new date
+  and new showtime) now arrive as photo cards with the movie's poster, the same
+  way discovery cards do. Watches created before artwork was stored resolve the
+  poster from TMDB on their next alert and keep it for later messages.
+
+### Fixed
+
+- Watch-alert captions are trimmed to stay under Telegram's 1024-character photo
+  limit, so a long card still arrives as a photo instead of falling back to
+  plain text.
+
 ## [3.7.13] - 2026-11-09
 
 ### Changed

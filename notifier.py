@@ -22,6 +22,10 @@ from metadata import display_language
 
 logger = logging.getLogger(__name__)
 
+#: Telegram rejects photo captions longer than 1024 characters.  Leave a small
+#: margin so a truncated HTML entity cannot tip a card over the limit.
+MAX_PHOTO_CAPTION = 1000
+
 
 class UserBlocked(Exception):
     def __init__(self, chat_id: int | str) -> None:
@@ -188,11 +192,13 @@ class Notifier:
         db: Database,
         settings: Settings,
         metadata: Any | None = None,
+        posters: Any | None = None,
     ) -> None:
         self.sender = sender
         self.db = db
         self.settings = settings
         self.metadata = metadata
+        self.posters = posters
         self.bot_username = settings.bot_username
 
     def manage_url(self, watch_id: int) -> str | None:
@@ -217,16 +223,50 @@ class Notifier:
             return None
         return movie.title if movie is not None else None
 
+    async def _poster(self, watch: dict[str, Any]) -> str | None:
+        """Resolve artwork for a watch, filling legacy rows that never stored it.
+
+        Older watches can have no ``poster_url`` (they predate the column, or
+        their movie details fetch failed).  Resolving on demand means those
+        alerts finally arrive as picture cards too; the URL is written back so
+        the lookup happens once.
+        """
+
+        stored = str(watch.get("poster_url") or "").strip()
+        if stored:
+            return stored
+        title = str(watch.get("movie_name") or "").strip()
+        if not title or self.posters is None:
+            return None
+        try:
+            url = await self.posters.url(title)
+        except Exception:
+            logger.warning("Could not resolve a poster for watch %s", watch.get("id"))
+            return None
+        if not url:
+            return None
+        watch["poster_url"] = url
+        watch_id = watch.get("id")
+        if watch_id is not None:
+            try:
+                await self.db.set_watch_poster(int(watch_id), url)
+            except Exception:
+                logger.warning("Could not store the poster for watch %s", watch_id)
+        return url
+
     async def send_watch_alert(self, watch: dict[str, Any], event: Any) -> None:
         title = await self._localized_title(watch)
+        poster = await self._poster(watch)
         with i18n.use(watch.get("lang")):
             text, keyboard = self._watch_alert_payload(watch, event, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
                 text = f"🎬 ({brand})\n\n{text}"
+        if poster:
+            text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
             await self.sender.send(
-                int(watch["telegram_id"]), text, keyboard, photo_url=watch.get("poster_url")
+                int(watch["telegram_id"]), text, keyboard, photo_url=poster
             )
         except UserBlocked:
             await self._deactivate(int(watch["telegram_id"]))
@@ -324,6 +364,7 @@ class Notifier:
 
     async def send_watch_reminder(self, watch: dict[str, Any]) -> None:
         title = await self._localized_title(watch)
+        poster = await self._poster(watch)
         with i18n.use(watch.get("lang")):
             text = self._watch_reminder_text(watch, title_override=title)
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
@@ -340,12 +381,14 @@ class Notifier:
                 self.manage_url(int(watch["id"])),
                 booking_label=booking_label,
             )
+        if poster:
+            text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
             await self.sender.send(
                 int(watch["telegram_id"]),
                 text,
                 keyboard,
-                photo_url=watch.get("poster_url"),
+                photo_url=poster,
             )
         except UserBlocked:
             await self._deactivate(int(watch["telegram_id"]))

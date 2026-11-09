@@ -113,9 +113,9 @@ async def run() -> None:
         user_agent=settings.tmdb_user_agent,
     )
     metadata = TmdbMetadataService(tmdb, cache)
-    notifier = Notifier(sender, db, settings, metadata=metadata)
-    http = HttpClient(settings, cache, on_admin_message=notifier.send_admin)
     posters = TmdbPosterService(tmdb, cache, ttl=settings.cache_poster_ttl)
+    notifier = Notifier(sender, db, settings, metadata=metadata, posters=posters)
+    http = HttpClient(settings, cache, on_admin_message=notifier.send_admin)
     imax = None
     if "vox" in settings.providers:
         try:

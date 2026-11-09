@@ -822,6 +822,15 @@ class Database:
             (expires_at, watch_id),
         )
 
+    async def set_watch_poster(self, watch_id: int, poster_url: str) -> None:
+        """Fill a missing poster without overwriting artwork stored earlier."""
+
+        await self.execute(
+            "UPDATE watches SET poster_url = ? "
+            "WHERE id = ? AND (poster_url IS NULL OR poster_url = '')",
+            (poster_url, watch_id),
+        )
+
     async def active_watches_missing_expiry(self, limit: int = 500) -> list[dict[str, Any]]:
         return await self.fetchall(
             """

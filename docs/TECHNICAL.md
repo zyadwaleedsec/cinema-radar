@@ -690,6 +690,15 @@ Movie and all-dates watches apply the threshold to each showtime separately,
 never to a sum across halls. The value is set during the add flow (step 5 of 6)
 and can be changed from **Manage watch**.
 
+Watch alerts and reminders are photo cards: the watcher already selects
+`poster_url` with each row, and the notifier resolves artwork through
+`TmdbPosterService` when a row has none (older watches, or a failed details
+fetch), then writes it back with `Database.set_watch_poster` so the lookup runs
+once. Photo captions are capped at `MAX_PHOTO_CAPTION` (1000 characters) with
+`strings.truncate`, which cuts on a tag/entity boundary; text-only alerts keep
+their full length. If TMDB has no match or no token is configured the alert
+falls back to a text message.
+
 IMAX matching reads a local JSON snapshot and adds no VOX requests. TMDB is
 contacted only when a film has an IMAX screening and its title is not already in
 the snapshot, and the result is cached for 30 days.
