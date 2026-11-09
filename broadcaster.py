@@ -200,10 +200,19 @@ class Broadcaster:
         by_branch: dict[tuple[str, str], list[DiscoveryEvent]] = {}
         for event in matching:
             by_branch.setdefault((event.branch.provider, event.branch.id), []).append(event)
+        start = expiry_iso(day, "00:00", self.settings.timezone) or ""
+        provider_counts = (
+            await self.db.discovery_actions_by_provider(int(sub["telegram_id"]), start)
+            if start
+            else {}
+        )
         sent = 0
-        for branch_events in await self._fair_branch_order(sub, by_branch, now):
+        for branch_events in await self._fair_branch_order(sub, by_branch, now, provider_counts):
             if count >= self.settings.discovery_daily_cap:
                 break
+            provider = branch_events[0].branch.provider or "vox"
+            if provider_counts.get(provider, 0) >= self.settings.discovery_provider_cap:
+                continue
             titles = await self._localized_titles(branch_events, sub.get("lang"))
             with i18n.use(sub.get("lang")):
                 text, keyboard = await self._build_message(
@@ -224,6 +233,7 @@ class Broadcaster:
                 continue
             await self.db.increment_discovery_count(int(sub["user_id"]), day)
             count += 1
+            provider_counts[provider] = provider_counts.get(provider, 0) + 1
             sent += 1
             self.sent += 1
             if self.stats is not None:
@@ -270,6 +280,7 @@ class Broadcaster:
         sub: dict[str, Any],
         by_branch: dict[tuple[str, str], list[DiscoveryEvent]],
         now: float,
+        counts: dict[str, int] | None = None,
     ) -> list[list[DiscoveryEvent]]:
         """Interleave providers so one cinema cannot fill the daily cap first."""
 
@@ -280,12 +291,13 @@ class Broadcaster:
         for branch_events in groups:
             provider = branch_events[0].branch.provider or "vox"
             by_provider.setdefault(provider, []).append(branch_events)
-        start = expiry_iso(self._local_day(now), "00:00", self.settings.timezone) or ""
-        counts = (
-            await self.db.discovery_actions_by_provider(int(sub["telegram_id"]), start)
-            if start
-            else {}
-        )
+        if counts is None:
+            start = expiry_iso(self._local_day(now), "00:00", self.settings.timezone) or ""
+            counts = (
+                await self.db.discovery_actions_by_provider(int(sub["telegram_id"]), start)
+                if start
+                else {}
+            )
         # Providers with the fewest messages today go first; within a provider
         # branches keep their discovery order.  Taking one branch per provider
         # in rounds spreads the last free slots across cinemas.

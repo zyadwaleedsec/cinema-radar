@@ -11,6 +11,15 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [3.11.1] - 2026-11-09
+
+### Fixed
+
+- Discovery alerts now reserve a daily share per cinema: one chatty chain can
+  no longer use the whole allowance before VOX and Premiere are reached. Each
+  provider is capped at ten messages per user per day (`DISCOVERY_PROVIDER_CAP`),
+  inside the overall thirty-message daily limit.
+
 ## [3.11.0] - 2026-11-09
 
 ### Changed

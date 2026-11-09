@@ -629,6 +629,51 @@ async def test_fair_order_gives_the_quietest_cinemas_the_next_slots(db, test_set
     ]
 
 
+async def test_provider_cap_reserves_slots_for_the_other_cinemas(db, test_settings):
+    user = await db.get_or_create_user(972, watch_limit=test_settings.free_watch_limit)
+    sub = {
+        "user_id": int(user["id"]),
+        "telegram_id": 972,
+        "lang": "ar",
+        "branch_ids": "[]",
+        "event_types": "[]",
+        "hall_type": None,
+        "active": 1,
+    }
+    for index in range(test_settings.discovery_provider_cap):
+        await db.add_discovery_action(
+            f"cap-{index}",
+            972,
+            "downtown",
+            "DownTown",
+            "2026-11-16",
+            f"m{index}",
+            f"M{index}",
+            "renaissance",
+        )
+    events = [
+        DiscoveryEvent(
+            kind="NEW_DATE_OPENED",
+            branch=Branch("downtown", "DownTown", "renaissance"),
+            movie=Movie("r", "R", "r"),
+            date="2026-11-20",
+        ),
+        DiscoveryEvent(
+            kind="NEW_DATE_OPENED",
+            branch=Branch("almaza", "Almaza", "vox"),
+            movie=Movie("v", "V", "v"),
+            date="2026-11-20",
+        ),
+    ]
+    sender = _Sender()
+    broadcaster = Broadcaster(test_settings, db, sender)
+
+    sent = await broadcaster._send_subscriber(sub, events, time.time())
+
+    assert sent == 1
+    assert "فوكس" in str(sender.sent[0]["text"])
+
+
 def test_showtime_lines_cap_the_visible_times():
     i18n.set_language("ar")
     line = strings.discovery_line_new_showtimes(

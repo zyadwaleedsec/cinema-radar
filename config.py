@@ -197,6 +197,10 @@ class Settings:
     discovery_confirm_delay: float = 3.0
     discovery_confirm_network: bool = False
     discovery_daily_cap: int = 30
+    #: A single cinema can never use the whole daily allowance: this is the most
+    #: discovery messages one provider may send a user per day.  It keeps a chatty
+    #: chain (Renaissance) from starving the others (VOX, Premiere).
+    discovery_provider_cap: int = 10
     discovery_flap_window: int = 30 * 60
     #: A movie's schedule updates at one cinema are announced at most this
     #: often.  Cinemas publish a day in several waves (a partial schedule,
@@ -328,6 +332,7 @@ class Settings:
             discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 3.0),
             discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),
             discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 30),
+            discovery_provider_cap=_env_int("DISCOVERY_PROVIDER_CAP", 10),
             discovery_flap_window=_env_int("DISCOVERY_FLAP_WINDOW", 30 * 60),
             discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 6 * 60 * 60),
             discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 2),

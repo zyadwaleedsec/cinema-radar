@@ -12,12 +12,12 @@ more than one place: everything reads ``__version__`` from here.
 
 from __future__ import annotations
 
-__version__ = "3.11.0"
+__version__ = "3.11.1"
 
 #: Displayed in ``/help``, the settings screen and the admin panel.
 VERSION = __version__
 
 #: Human readable, used in logs and release notes.
-RELEASE_NAME = "YouTube deep links and a fresh emoji set"
+RELEASE_NAME = "Per-cinema discovery cap"
 
 __all__ = ["RELEASE_NAME", "VERSION", "__version__"]
