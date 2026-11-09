@@ -1950,7 +1950,7 @@ def discovery_digest(
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     header = f"🍿 <b>عندك {_updates(count)}</b>"
     page_line = _rtl(f"📄 الجزء {page} من {pages}") if pages > 1 else ""
-    return _blocks(
+    sections = [
         _rtl(header),
         page_line,
         _cinema_line(branch, provider),
@@ -1958,7 +1958,8 @@ def discovery_digest(
         body,
         more,
         _rtl("👀 <i>اختار اللي يعجبك وابدأ مراقبته.</i>"),
-    )
+    ]
+    return "\n\n".join(section for section in sections if section)
 
 
 def discovery_watch_prompt() -> str:

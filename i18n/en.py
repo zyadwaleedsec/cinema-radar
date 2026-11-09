@@ -1918,7 +1918,7 @@ def discovery_digest(
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
     page_line = f"📄 Part {page} of {pages}" if pages > 1 else ""
-    return _blocks(
+    sections = [
         header,
         page_line,
         _cinema_line(branch, provider),
@@ -1926,7 +1926,8 @@ def discovery_digest(
         body,
         more,
         "👀 <i>Pick what you like and start watching it.</i>",
-    )
+    ]
+    return "\n\n".join(section for section in sections if section)
 
 
 def discovery_watch_prompt() -> str:
