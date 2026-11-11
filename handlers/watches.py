@@ -1387,6 +1387,18 @@ def _confirm_payload(
         branches = data.get("window_branches", [])
         movie_name = data.get("movie_name", data.get("pending_query", ""))
         cinemas = len({br.get("provider") for br in branches})
+        seat_note = ""
+        # Some branches publish live counts and some publish none; the
+        # confirmation must not promise a count for every cinema.
+        if (
+            supports_seats
+            and supports_seat_counts
+            and any(
+                not provider_supports_seat_counts(br.get("provider"))
+                for br in branches
+            )
+        ):
+            seat_note = strings.seat_data_note("all")
         text = strings.confirm_follow_all(
             movie_name,
             len(branches),
@@ -1394,6 +1406,7 @@ def _confirm_payload(
             required_seats,
             supports_seats=supports_seats,
             supports_seat_counts=supports_seat_counts,
+            seat_note=seat_note,
         )
         return text, confirm_follow_keyboard()
     if window:

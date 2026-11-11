@@ -702,6 +702,7 @@ def confirm_follow_all(
     required_seats: int = 1,
     supports_seats: bool = True,
     supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     lines = [
         f"🎬 <b>Follow this movie in every cinema</b>\n{DIVIDER}",
@@ -722,6 +723,10 @@ def confirm_follow_all(
         lines.append(
             "ℹ️ Seats arrive as a \"came back\" alert without a count, because no cinema here publishes live counts."
         )
+    elif seat_note:
+        # A follow can mix VOX-style counts with Premiere-style silence; say
+        # which cinemas give what instead of promising a count everywhere.
+        lines.append(f"ℹ️ {esc(seat_note)}")
     lines.append("➕ Any cinema that starts showing the film is added automatically.")
     lines.append("Looks good? Confirm below ✅")
     return _blocks(*lines)

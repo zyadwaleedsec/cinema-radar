@@ -703,6 +703,7 @@ def confirm_follow_all(
     required_seats: int = 1,
     supports_seats: bool = True,
     supports_seat_counts: bool = True,
+    seat_note: str = "",
 ) -> str:
     lines = [
         f"🎬 <b>متابعة الفيلم في كل السينمات</b>\n{DIVIDER}",
@@ -719,6 +720,10 @@ def confirm_follow_all(
         lines.append("ℹ️ السينمات دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس.")
     elif not supports_seat_counts:
         lines.append("ℹ️ الكراسي هتوصلك كإشعار إنها رجعت، من غير عدد؛ لأن مفيش سينما بتوفر العدد هنا.")
+    elif seat_note:
+        # VOX-style counts and Premiere-style silence can share one follow; say
+        # which cinemas give what instead of promising a count everywhere.
+        lines.append(f"ℹ️ {esc(seat_note)}")
     lines.append("➕ أي سينما جديدة يعرض فيها الفيلم هنضيفها تلقائيًا.")
     lines.append("كله تمام؟ أكد من تحت ✅")
     return _blocks(*lines)
