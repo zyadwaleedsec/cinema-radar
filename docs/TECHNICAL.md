@@ -333,6 +333,11 @@ The parser normalizes:
 - times to 24-hour `HH:MM`,
 - hall types to `MAX`, `Standard`, `IMAX`, etc.
 
+VOX sometimes repeats one physical show under both `GOLD` (a premium
+seat/lounge class) and `Standard`; when both share the same movie, day and
+time, the Standard entry wins so a card does not claim a Gold hall for a
+Standard screening. A time VOX lists only as Gold is kept as Gold.
+
 VOX only renders a session once its day is on sale. A grey
 `<span class="action showtime unavailable">` therefore means the session is
 sold out, not "booking has not opened yet"; a day with no sessions at all is
@@ -727,13 +732,15 @@ bulk query per cycle.
 Every alert also carries a public link button: a single-movie alert points at
 that movie's page on the cinema site, while a digest points at the branch page
 (Premiere falls back to its now-showing listing). When an alert covers several
-screenings of the same film at one cinema, the main button opens the movie page
-instead of deep-linking to one session and hiding the rest; the exact booking
-link is kept for single-session alerts. The same rule applies to watch alerts,
-watch reminders and discovery cards. Renaissance URLs are rewritten to the
-reader's language, and the link is assembled from the slug/id we already hold
-and is never fetched by the bot. The stop button switches all movie alerts off,
-states the scope plainly and offers a one-tap undo.
+screenings of the same film at one cinema, the main button opens the branch's
+own day page instead of deep-linking to one session and hiding the rest; the
+exact booking link is kept for single-session alerts. The branch page is built
+from the alert's own provider, so a stale movie provider can never send a VOX
+card to another cinema. The same rule applies to watch alerts and discovery
+cards. Renaissance URLs are rewritten to the reader's language, and the link is
+assembled from the slug/id we already hold and is never fetched by the bot. The
+stop button switches all movie alerts off, states the scope plainly and offers
+a one-tap undo.
 
 The cross-cinema window watch ("All cinemas") stores one `scope="movie"` row
 per branch that has the movie, all sharing a `group_id` so the watch limit
