@@ -11,6 +11,18 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-11-11
+
+### Fixed
+
+- "🎟️ See all showtimes" now opens the cinema's own day page, so a VOX card
+  can never send the reader to another cinema's site (the movie page link is
+  also forced to the card's provider).
+- VOX listings that repeat one show under **GOLD** (a premium seat/lounge
+  class) and **Standard** no longer label the whole card "Gold": the Standard
+  entry wins when both share the same movie, day and time. A Gold-only
+  screening, such as a real Gold auditorium, keeps its Gold label.
+
 ## [4.1.0] - 2026-11-11
 
 ### Added

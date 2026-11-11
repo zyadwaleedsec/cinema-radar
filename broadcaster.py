@@ -9,6 +9,7 @@ import logging
 import secrets
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ import i18n
 import strings
 from config import Settings
 from db import Database
-from links import cinema_page_url, movie_page_url
+from links import branch_showtimes_url, cinema_page_url, movie_page_url
 from metadata import display_language
 from models import DiscoveryEvent, format_key
 from notifier import TelegramSender, UserBlocked
@@ -429,11 +430,16 @@ class Broadcaster:
         # A single event links straight to the movie; a digest covers several
         # movies at the same branch, so it links to the cinema page instead.
         lang = i18n.current_language()
+        # The card is about one branch, so its links must stay on that
+        # branch's provider even if a cached movie object carries a stale
+        # provider.  Otherwise a VOX card can open another cinema's site.
+        linked_movie = replace(first.movie, provider=first.branch.provider)
         movie_url = (
-            movie_page_url(first.movie, lang, branch_id=first.branch.id)
+            movie_page_url(linked_movie, lang, branch_id=first.branch.id)
             if len(events) == 1
             else None
         )
+        day_url = branch_showtimes_url(first.branch, first.date, lang)
         cinema_url = cinema_page_url(first.branch, lang)
         booking_url: str | None = None
         booking_label: str | None = None
@@ -445,9 +451,11 @@ class Broadcaster:
             )
             if len(sessions) > 1:
                 # The card covers several screenings, so a link to one of them
-                # would hide the rest.  Open the movie page and let the reader
-                # pick the session themselves.
-                if movie_url:
+                # would hide the rest.  The branch's day page lists every
+                # session at the cinema the card is actually about.
+                if day_url:
+                    booking_url, booking_label = day_url, strings.BTN_ALL_SHOWTIMES_LINK
+                elif movie_url:
                     booking_url, booking_label = movie_url, strings.BTN_ALL_SHOWTIMES_LINK
                 elif cinema_url:
                     booking_url, booking_label = cinema_url, strings.BTN_CINEMA_PAGE

@@ -17,8 +17,9 @@ from config import Settings
 from db import Database
 from http_client import TokenBucket
 from keyboards import watch_alert_keyboard, watch_expired_keyboard
-from links import watch_cinema_url, watch_movie_url
+from links import branch_showtimes_url, watch_cinema_url, watch_movie_url
 from metadata import display_language
+from models import Branch
 from timeutil import today_iso
 
 logger = logging.getLogger(__name__)
@@ -67,12 +68,25 @@ def _alert_link(
 
     A card that covers several screenings must not deep-link to one of them:
     the reader would land in a single showtime and never see the rest.  The
-    movie page lets them pick the session themselves.
+    branch's day page keeps every session in one place and can never point at
+    a different cinema; when the watch has no single day (all-dates), the
+    movie page is the closest equivalent.
     """
 
     if not multiple:
         return fallback_url, None
     lang = i18n.current_language()
+    provider = str(watch.get("provider") or "").strip()
+    branch_id = str(watch.get("branch_id") or "").strip()
+    if provider and branch_id:
+        branch = Branch(
+            id=branch_id,
+            name=str(watch.get("branch_name") or ""),
+            provider=provider,
+        )
+        day_url = branch_showtimes_url(branch, str(watch.get("date") or ""), lang)
+        if day_url:
+            return day_url, strings.BTN_ALL_SHOWTIMES_LINK
     movie_url = watch_movie_url(watch, lang)
     if movie_url:
         return movie_url, strings.BTN_ALL_SHOWTIMES_LINK

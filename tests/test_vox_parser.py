@@ -99,6 +99,56 @@ def test_unavailable_sessions_are_kept_as_sold_out_with_hall():
     assert by_time["18:45"].status == SOLD_OUT
 
 
+GOLD_HTML = """
+<html><body>
+  <article class="movie-compare" data-slug="avengers-doomsday">
+    <h2>Avengers: Doomsday</h2>
+    <div class="dates">
+      <ol class="showtimes">
+        <li>
+          <strong>GOLD</strong>
+          <ol>
+            <li data-id="0047-276964">
+              <a class="action showtime" href="https://egy.voxcinemas.com/booking/0047-276964">11:45am</a>
+            </li>
+            <li data-id="0047-276962">
+              <a class="action showtime" href="https://egy.voxcinemas.com/booking/0047-276962">3:00pm</a>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <strong>Standard</strong>
+          <ol>
+            <li data-id="0047-277004">
+              <a class="action showtime" href="https://egy.voxcinemas.com/booking/0047-277004">11:45am</a>
+            </li>
+            <li data-id="0047-277005">
+              <a class="action showtime" href="https://egy.voxcinemas.com/booking/0047-277005">3:30pm</a>
+            </li>
+          </ol>
+        </li>
+      </ol>
+    </div>
+  </article>
+</body></html>
+"""
+
+
+def test_gold_seat_class_does_not_hide_the_standard_hall():
+    shows = parse_showtimes(GOLD_HTML, "city-centre-almaza", "2026-12-22")
+    at_1145 = [s for s in shows if s.time == "11:45"]
+
+    # VOX lists the same physical show twice (Gold lounge entry + Standard
+    # start).  The Standard row is the truthful hall.
+    assert len(at_1145) == 1
+    assert at_1145[0].hall_type == "Standard"
+    assert at_1145[0].booking_url.endswith("0047-277004")
+
+    # A Gold-only time is a real Gold auditorium and stays untouched.
+    assert any(s.time == "15:00" and s.hall_type == "Gold" for s in shows)
+    assert any(s.time == "15:30" and s.hall_type == "Standard" for s in shows)
+
+
 def test_parsers_accept_one_shared_soup():
     soup = BeautifulSoup(HTML, "lxml")
 

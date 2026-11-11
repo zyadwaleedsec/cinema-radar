@@ -385,7 +385,7 @@ async def test_single_event_alert_links_to_the_movie_page(db, test_settings):
     assert "ds:stop" in _callbacks(keyboard)
 
 
-async def test_multi_showtime_alert_links_to_the_movie_page(db, test_settings):
+async def test_multi_showtime_alert_links_to_the_cinemas_day_page(db, test_settings):
     """Several screenings are covered: one session link would hide the rest."""
 
     i18n.set_language("ar")
@@ -416,10 +416,46 @@ async def test_multi_showtime_alert_links_to_the_movie_page(db, test_settings):
     _, keyboard = await broadcaster._build_message(12345, [event])
     urls = _urls(keyboard)
 
-    assert "https://egy.voxcinemas.com/movies/dune" in urls
+    assert "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216" in urls
     assert "https://example/booking/18" not in urls
     labels = [button.text for row in keyboard.inline_keyboard for button in row if button.url]
     assert strings.BTN_ALL_SHOWTIMES_LINK in labels
+
+
+async def test_vox_card_links_never_leave_the_branch_provider(db, test_settings):
+    """A stale movie provider must not send a VOX alert to another cinema."""
+
+    i18n.set_language("ar")
+    broadcaster = Broadcaster(test_settings, db, _Sender())
+    first = Showtime(
+        provider="vox",
+        branch_id="madina",
+        date="2026-12-16",
+        movie_id="dune",
+        movie_name="Dune",
+        time="18:00",
+        hall_type="MAX",
+        status="AVAILABLE",
+        booking_url="https://example/booking/18",
+    )
+    late = replace(first, time="21:30", booking_url="https://example/booking/21")
+    event = DiscoveryEvent(
+        kind="NEW_SHOWTIMES",
+        branch=Branch("madina", "Madinaty", "vox"),
+        movie=Movie("m1", "Dune", "dune", "renaissance"),
+        date="2026-12-16",
+        showtime=first,
+        booking_url="https://example/booking/18",
+        times=("18:00", "21:30"),
+        sessions=(first, late),
+    )
+
+    _, keyboard = await broadcaster._build_message(12345, [event])
+    urls = _urls(keyboard)
+
+    assert urls
+    assert all("rnscinemas.com" not in url for url in urls)
+    assert "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216" in urls
 
 
 async def test_digest_alert_links_to_the_cinema_page(db, test_settings):

@@ -52,7 +52,7 @@ def _urls_by_label(keyboard) -> dict[str, str]:
 
 def test_multi_showtime_watch_alert_opens_every_showtime(test_settings):
     # One specific session's link would hide the other sessions the alert
-    # covers, so the card opens the movie page with an explicit label.
+    # covers, so the card opens the branch's day page with an explicit label.
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)
     event = WatchEvent(
@@ -61,10 +61,15 @@ def test_multi_showtime_watch_alert_opens_every_showtime(test_settings):
         times=("18:00", "21:30"),
     )
 
-    _, keyboard = notifier._watch_alert_payload(_watch(), event)
+    _, keyboard = notifier._watch_alert_payload(
+        {**_watch(), "date": "2026-12-16"}, event
+    )
     urls = _urls_by_label(keyboard)
 
-    assert urls[strings.BTN_ALL_SHOWTIMES_LINK] == "https://egy.voxcinemas.com/movies/dune"
+    assert (
+        urls[strings.BTN_ALL_SHOWTIMES_LINK]
+        == "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216"
+    )
     assert "https://example/booking/1" not in urls.values()
 
 

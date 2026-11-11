@@ -8,6 +8,7 @@ cinema's own public page in the user's browser.
 from __future__ import annotations
 
 import re
+from datetime import date as date_cls
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
@@ -77,6 +78,35 @@ def movie_page_url(
         slug=quote(slug, safe=".-_~"),
         lang=_site_language(lang),
     )
+
+
+def branch_showtimes_url(
+    branch: Branch, date: str | None, lang: str = "en"
+) -> str | None:
+    """The branch's own showtimes page for one day.
+
+    "See all showtimes" must never leave the cinema the card is about.  A
+    movie page is provider-scoped, so a stale or mismatched movie provider can
+    send the reader to another cinema's site; the branch's day page cannot.
+    """
+
+    if not date or date == "*":
+        return None
+    branch_id = quote(str(branch.id or "").strip(), safe="")
+    if not branch_id:
+        return None
+    try:
+        day = date_cls.fromisoformat(str(date))
+    except (TypeError, ValueError):
+        return None
+    if branch.provider == "vox":
+        return f"https://egy.voxcinemas.com/showtimes?c={branch_id}&d={day:%Y%m%d}"
+    if branch.provider == "renaissance":
+        return (
+            f"https://rnscinemas.com/{_site_language(lang)}/cinemas/"
+            f"{branch_id}/{day:%d-%m-%Y}"
+        )
+    return None
 
 
 def cinema_page_url(branch: Branch, lang: str = "en") -> str | None:

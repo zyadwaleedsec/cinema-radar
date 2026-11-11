@@ -874,7 +874,10 @@ def parse_showtimes(html: str | BeautifulSoup, branch_id: str, default_date: str
             sessions.setdefault(showtime.key + "|" + movie_id, showtime)
 
     if sessions:
-        return sorted(sessions.values(), key=lambda s: (s.movie_name, s.time, s.hall_type))
+        return sorted(
+            _prefer_standard_hall(sessions.values()),
+            key=lambda s: (s.movie_name, s.time, s.hall_type),
+        )
 
     # Fallback for older/other layouts: only bookable sessions are visible.
     booking_anchors = soup.find_all("a", href=_BOOKING_HREF)
@@ -948,7 +951,40 @@ def parse_showtimes(html: str | BeautifulSoup, branch_id: str, default_date: str
             # A real page with no sessions is fine; a page that looks nothing
             # like VOX is not.  Callers fall back to cache on the exception.
             logger.debug("No sessions parsed for %s %s", branch_id, default_date)
-    return sorted(sessions.values(), key=lambda s: (s.movie_name, s.time, s.hall_type))
+    return sorted(
+        _prefer_standard_hall(sessions.values()),
+        key=lambda s: (s.movie_name, s.time, s.hall_type),
+    )
+
+
+def _prefer_standard_hall(showtimes: Iterable[Showtime]) -> list[Showtime]:
+    """Drop a premium seat-class duplicate when the same show also has Standard.
+
+    VOX sometimes lists one physical showtime twice: once under ``GOLD`` (a
+    premium seat/lounge class) and once under ``Standard``.  The Gold entry can
+    be sold out while Standard seats are open, and labelling the whole card
+    "Gold" makes the branch look like it has a Gold hall when the reader is
+    really booking a Standard screening.  When both labels share a movie, day
+    and time, the Standard entry is the truthful hall; a Gold-only time (a real
+    Gold auditorium) stays untouched.
+    """
+
+    sessions = list(showtimes)
+    standard = {
+        (session.movie_id, session.date, session.time)
+        for session in sessions
+        if _format_from_text(session.hall_type) == "Standard"
+    }
+    if not standard:
+        return sessions
+    return [
+        session
+        for session in sessions
+        if not (
+            _format_from_text(session.hall_type) == "Gold"
+            and (session.movie_id, session.date, session.time) in standard
+        )
+    ]
 
 
 # ---------------------------------------------------------------------------
