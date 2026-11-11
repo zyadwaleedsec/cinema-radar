@@ -40,6 +40,10 @@ page.
   confirms that monitoring keeps running for new seats and bookings.
 - 🌍 **All-cinemas watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across VOX, Renaissance and Premiere at once.
+- 🎬 **Follow a movie in every cinema** — one watch for every show of that film
+  on every date, in every branch, including a cinema that adds it later. A new
+  showtime, a new day, booking opening or seats coming back all trigger an
+  alert, and the follow uses a single watch slot.
 - 🆕 **Release alerts on by default** for new movies, new dates and Coming Soon
   titles.
 - 🔎 **Search in Arabic or English**, typos included — an Arabic name finds the
@@ -64,7 +68,7 @@ else, and Settings (`/language`) changes it later.
 > provider from every region tested, so enabling it only produces failed scans.
 > Set `PROVIDERS=...,scene` on a network the site accepts if you want to try it.
 
-  Current release: **v4.0.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v4.1.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

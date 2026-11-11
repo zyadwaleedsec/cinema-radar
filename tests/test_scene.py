@@ -224,8 +224,14 @@ async def _provider(cache, test_settings):
     return SceneProvider(FakeHttp(), cache, test_settings)
 
 
-async def test_get_dates_adds_pre_sales_and_the_after_midnight_day(cache, test_settings):
+async def test_get_dates_adds_pre_sales_and_the_after_midnight_day(
+    cache, test_settings, monkeypatch
+):
     provider = await _provider(cache, test_settings)
+    # The fixture pages are dated; pin "today" so the test does not rot.
+    monkeypatch.setattr(
+        "providers.scene.today_iso", lambda tz=None: "2026-11-10", raising=False
+    )
 
     dates = await provider.get_dates("cfc")
 

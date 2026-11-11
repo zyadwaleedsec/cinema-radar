@@ -185,6 +185,13 @@ class Settings:
     #: the provider's own dates cache is refreshed by the day-page fetches the
     #: watcher already makes, so this mostly adds a cache read, not a request.
     all_dates_refresh: int = 2 * 60
+    #: "Follow this movie in every cinema" is re-checked for cinemas that were
+    #: not showing the film when the follow was created.  Hourly is enough: a
+    #: cinema usually lists a film days before its first session.
+    follow_expand_interval: int = 60 * 60
+    #: How many future day pages the expansion reads per branch.  Three days
+    #: catch a film that just started selling without scanning the whole run.
+    follow_expand_dates: int = 3
 
     # --------------------------------------------------------------- discovery
     discovery_enabled: bool = True
@@ -327,6 +334,8 @@ class Settings:
             far_date_days=_env_int("FAR_DATE_DAYS", 7),
             all_dates_max=_env_int("ALL_DATES_MAX", 30),
             all_dates_refresh=_env_int("ALL_DATES_REFRESH", 2 * 60),
+            follow_expand_interval=_env_int("FOLLOW_EXPAND_INTERVAL", 60 * 60),
+            follow_expand_dates=_env_int("FOLLOW_EXPAND_DATES", 3),
             discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
             discovery_interval=_env_int("DISCOVERY_INTERVAL", 60),
             discovery_jitter=_env_float("DISCOVERY_JITTER", 0.10),

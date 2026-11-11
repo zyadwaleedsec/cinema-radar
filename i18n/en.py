@@ -32,6 +32,8 @@ def cinema_name(provider: str | None = None) -> str:
         return "Premiere"
     if code == "scene":
         return "Scene Cinemas"
+    if code == "all":
+        return "All cinemas"
     return "VOX"
 
 
@@ -298,6 +300,7 @@ BTN_LANGUAGE = "🗣️ Language"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
 BTN_ALL_CINEMAS = "🌍 All cinemas"
+BTN_FOLLOW_ALL = "🎬 Follow this movie in every cinema"
 BTN_CONSENT_ACCEPT = "✅ I agree, start"
 BTN_CONSENT_DECLINE = "❌ I don't agree"
 BTN_CONSENT_REVIEW = "🔐 Review consent again"
@@ -306,6 +309,18 @@ BTN_CONSENT_REVIEW = "🔐 Review consent again"
 # ------------------------------------------------------------ keyboard labels
 def all_dates_label() -> str:
     return "📅 Every available date"
+
+
+def _branches(value: int) -> str:
+    return _count(value, "branch", "branches")
+
+
+def _cinemas(value: int) -> str:
+    return _count(value, "cinema", "cinemas")
+
+
+def follow_branch_label(branches: int) -> str:
+    return _branches(int(branches))
 
 
 def donation_amount_label(amount: int) -> str:
@@ -677,6 +692,53 @@ def watch_created_window(
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
         f"All cinemas ({_count(branch_count, 'branch', 'branches')})",
         "I'll message you when a new show opens in this period.",
+    )
+
+
+def confirm_follow_all(
+    movie: str,
+    branches: int,
+    cinemas: int,
+    required_seats: int = 1,
+    supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+) -> str:
+    lines = [
+        f"🎬 <b>Follow this movie in every cinema</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)} across {_cinemas(cinemas)}",
+        "🔔 I'll message you on any change to any show:\n"
+        "• a new showtime appears\n"
+        "• a new day opens for booking\n"
+        "• booking opens\n"
+        "• seats open up or come back",
+    ]
+    if supports_seats and supports_seat_counts:
+        lines.append(required_seats_line(required_seats))
+    if not supports_seats:
+        lines.append(
+            "ℹ️ These cinemas publish no seat data, so alerts cover showtimes and booking only."
+        )
+    elif not supports_seat_counts:
+        lines.append(
+            "ℹ️ Seats arrive as a \"came back\" alert without a count, because no cinema here publishes live counts."
+        )
+    lines.append("➕ Any cinema that starts showing the film is added automatically.")
+    lines.append("Looks good? Confirm below ✅")
+    return _blocks(*lines)
+
+
+def follow_scope_label(branches: int) -> str:
+    return f"{relative_date('*')} — {follow_branch_label(branches)} across all cinemas"
+
+
+def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
+    return _blocks(
+        f"✅ <b>Follow active</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>",
+        f"🌍 {_branches(branches)} across {_cinemas(cinemas)}",
+        "I'm watching every show in every cinema, plus any cinema that adds the film later.",
+        "You'll get a message the moment anything changes.",
+        "Change the alert type or stop the follow from <b>🎟️ My watches</b>.",
     )
 
 
@@ -1284,6 +1346,11 @@ def seat_data_note(provider: str | None = None) -> str:
     code = (provider or "").strip().lower()
     if code == "vox":
         return ""
+    if code == "all":
+        return (
+            "Seat detail depends on the cinema: VOX gives a live count, "
+            "Renaissance reports whether a show is available, and Premiere has no seat data."
+        )
     if code == "renaissance":
         return (
             "Renaissance tells us when a show becomes available again, "

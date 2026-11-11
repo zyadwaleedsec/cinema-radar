@@ -11,6 +11,25 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-11-11
+
+### Added
+
+- **Follow this movie in every cinema.** After picking a date, the movie
+  picker offers one logical watch that covers every show of that film at
+  every cinema, on every date. It alerts on a new showtime, a new day, booking
+  opening, and seats opening or coming back — whichever happens first.
+- A cinema that starts showing the film later joins the same follow
+  automatically (checked hourly), with no extra watch slot used.
+- The follow appears once in **🎟️ My watches** as "كل السينمات · N فرع",
+  and changes to its alert type, seat threshold, snooze or delete apply to
+  every branch at once.
+
+### Changed
+
+- An all-cinemas follow has no expiry date: it stays open as long as the film
+  is playing and as new days open.
+
 ## [4.0.1] - 2026-11-10
 
 ### Fixed

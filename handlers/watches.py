@@ -25,6 +25,7 @@ from keyboards import (
     back_home_keyboard,
     branch_keyboard,
     cinema_keyboard,
+    confirm_follow_keyboard,
     confirm_keyboard,
     confirm_new_day_keyboard,
     confirm_window_keyboard,
@@ -560,7 +561,18 @@ async def window_chosen(
         await answer(callback, strings.error_expired(), alert=True)
         return
     data = await state.get_data()
-    await state.update_data(window=window)
+    await state.update_data(window=window, follow_all=False)
+    await _show_seat_picker(callback, state, data, settings)
+    await answer(callback)
+
+
+@router.callback_query(AddWatch.window, F.data == "win:follow")
+async def follow_chosen(callback: CallbackQuery, state: FSMContext, settings: Settings) -> None:
+    """Watch every show of this movie in every cinema, on every date."""
+
+    await _ack(callback)
+    data = await state.get_data()
+    await state.update_data(window=None, follow_all=True)
     await _show_seat_picker(callback, state, data, settings)
     await answer(callback)
 
@@ -630,6 +642,91 @@ async def confirm_window_watch(
         strings.watch_created_window(
             movie_name, date, window, len(entries), settings.morning_end_hour
         ),
+        watch_created_keyboard(ids[0]),
+    )
+
+
+@router.callback_query(AddWatch.window, F.data == "add:confirm_follow")
+async def confirm_follow_watch(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    """Create one all-dates watch per branch, sharing a single group."""
+
+    await _ack(callback)
+    data = await state.get_data()
+    branches = data.get("window_branches", [])
+    movie_name = data.get("movie_name", data.get("pending_query", ""))
+    required_seats = _required_seats(data.get("required_seats")) or 1
+    if not branches:
+        await edit(callback, strings.no_data(), back_home_keyboard())
+        await state.clear()
+        return
+    user = await db.get_or_create_user(
+        callback.from_user.id, watch_limit=settings.free_watch_limit
+    )
+    details: dict[str, Any] = {}
+    first = branches[0]
+    selected = _selected_provider(
+        providers, provider, {"provider_name": first.get("provider")}
+    )
+    if hasattr(selected, "get_movie_details"):
+        try:
+            base = Movie(
+                id=str(first.get("movie_id") or ""),
+                name=str(first.get("movie_name") or movie_name),
+                slug=str(first.get("movie_id") or ""),
+                provider=str(first.get("provider") or ""),
+            )
+            details = (await selected.get_movie_details(base)).__dict__
+        except Exception:
+            details = {}
+    group_id = secrets.token_urlsafe(16)
+    entries: list[dict[str, Any]] = [
+        {
+            "provider": br["provider"],
+            "branch_id": br["branch_id"],
+            "branch_name": br["branch_name"],
+            "date": "*",
+            "movie_id": br["movie_id"],
+            "movie_name": br["movie_name"],
+            "showtime": "*",
+            "hall_type": "*",
+            "scope": "movie_all_dates",
+            "alert_mode": "all",
+            "group_id": group_id,
+            "required_seats": required_seats,
+            "follow_all": 1,
+            "poster_url": details.get("poster_url"),
+            "duration_minutes": details.get("duration_minutes"),
+            "rating": details.get("rating"),
+            "language": details.get("language"),
+            "synopsis": details.get("synopsis"),
+            "trailer_url": details.get("trailer_url"),
+            "imax_status": details.get("imax_status"),
+        }
+        for br in branches
+    ]
+    try:
+        ids = await db.add_watch_group(
+            int(user["id"]), int(user["watch_limit"]), entries
+        )
+    except WatchLimitReached:
+        await _show_watch_limit(callback, state, user, settings)
+        return
+    except DuplicateWatch:
+        await edit(callback, strings.duplicate_watch())
+        await state.clear()
+        return
+    await state.clear()
+    cinemas = len({br.get("provider") for br in branches})
+    await edit(
+        callback,
+        strings.watch_created_follow(movie_name, len(entries), cinemas),
         watch_created_keyboard(ids[0]),
     )
 
@@ -805,14 +902,26 @@ async def _all_cinemas_date_chosen(
         for s in br["showtimes"]
         if _window_match(s, "evening", settings.morning_end_hour)
     )
+    supports_seats = any(
+        provider_supports_seats(br["provider"]) for br in grouped
+    )
+    supports_seat_counts = any(
+        provider_supports_seat_counts(br["provider"]) for br in grouped
+    )
     await state.update_data(
-        date=chosen, movie_name=movie_name, window_branches=grouped, new_day=False
+        date=chosen,
+        movie_name=movie_name,
+        window_branches=grouped,
+        new_day=False,
+        follow_all=False,
+        supports_seats=supports_seats,
+        seat_counts=supports_seat_counts,
     )
     await state.set_state(AddWatch.window)
     await edit(
         callback,
         strings.choose_window(movie_name, chosen, settings.morning_end_hour),
-        window_keyboard(morning, evening),
+        window_keyboard(morning, evening, len(grouped)),
     )
 
 
@@ -1274,6 +1383,19 @@ def _confirm_payload(
     scope = data.get("scope", "showtime")
     window = data.get("window")
     selected_format = data.get("format")
+    if data.get("follow_all"):
+        branches = data.get("window_branches", [])
+        movie_name = data.get("movie_name", data.get("pending_query", ""))
+        cinemas = len({br.get("provider") for br in branches})
+        text = strings.confirm_follow_all(
+            movie_name,
+            len(branches),
+            cinemas,
+            required_seats,
+            supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+        )
+        return text, confirm_follow_keyboard()
     if window:
         movie_name = data.get("movie_name", data.get("pending_query", ""))
         branch_count = sum(
@@ -1440,7 +1562,11 @@ async def _show_seat_picker(
 async def _show_confirm(callback: CallbackQuery, state: FSMContext, settings: Settings) -> None:
     data = await state.get_data()
     seats = _required_seats(data.get("required_seats")) or 1
-    await state.set_state(AddWatch.window if data.get("window") else AddWatch.showtime)
+    await state.set_state(
+        AddWatch.window
+        if data.get("window") or data.get("follow_all")
+        else AddWatch.showtime
+    )
     text, keyboard = _confirm_payload(data, settings, seats)
     poster = _confirm_poster(data)
     await edit(
@@ -1659,7 +1785,11 @@ async def seats_custom_value(message: Message, state: FSMContext, settings: Sett
         return
     await state.update_data(required_seats=seats)
     data = await state.get_data()
-    await state.set_state(AddWatch.window if data.get("window") else AddWatch.showtime)
+    await state.set_state(
+        AddWatch.window
+        if data.get("window") or data.get("follow_all")
+        else AddWatch.showtime
+    )
     text, keyboard = _confirm_payload(data, settings, seats)
     poster = _confirm_poster(data)
     await send(
@@ -1910,9 +2040,35 @@ async def confirm_add(
 # ------------------------------------------------------------------ my watches
 
 
+def _collapse_follows(watches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per all-cinemas follow instead of one row per branch."""
+
+    counts: dict[str, int] = {}
+    for watch in watches:
+        group_id = watch.get("group_id")
+        if watch.get("follow_all") and group_id:
+            counts[str(group_id)] = counts.get(str(group_id), 0) + 1
+    collapsed: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for watch in watches:
+        group_id = watch.get("group_id")
+        if watch.get("follow_all") and group_id:
+            key = str(group_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            watch = dict(watch)
+            watch["branch_name"] = strings.follow_branch_label(counts[key])
+            watch["provider"] = "all"
+            watch["time_window"] = None
+        collapsed.append(watch)
+    return collapsed
+
+
 def _watches_view(
     watches: list[dict[str, Any]], settings: Settings, page: int = 0
 ) -> tuple[str, Any]:
+    watches = _collapse_follows(watches)
     pages = max(1, (len(watches) + WATCH_PAGE_SIZE - 1) // WATCH_PAGE_SIZE)
     page = max(0, min(page, pages - 1))
     if not watches:
@@ -1999,6 +2155,15 @@ async def _owned_watch(
     return watch, user
 
 
+async def _follow_rows(db: Database, watch: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every active branch row when this is an all-cinemas follow."""
+
+    if not watch.get("follow_all") or not watch.get("group_id"):
+        return [watch]
+    rows = await db.group_watches(str(watch["group_id"]), int(watch["user_id"]))
+    return rows or [watch]
+
+
 def _snooze_clock(value: str | None, settings: Settings) -> str | None:
     if not value:
         return None
@@ -2016,25 +2181,52 @@ async def _watch_detail_payload(
     watch: dict[str, Any],
     settings: Settings,
     metadata: Any = None,
+    db: Database | None = None,
 ) -> tuple[str, Any]:
     title = watch["movie_name"]
     localized = await _localized_movie(metadata, title)
     if localized is not None:
         title = localized.title or title
-    supports_seats = provider_supports_seats(watch.get("provider"))
-    supports_seat_counts = provider_supports_seat_counts(watch.get("provider"))
-    seat_note = strings.seat_data_note(watch.get("provider"))
+    follow_rows: list[dict[str, Any]] = []
+    if watch.get("follow_all") and watch.get("group_id") and db is not None:
+        follow_rows = await db.group_watches(
+            str(watch["group_id"]), int(watch["user_id"])
+        )
+    if follow_rows:
+        branch = strings.follow_branch_label(len(follow_rows))
+        provider = "all"
+        supports_seats = any(
+            provider_supports_seats(row.get("provider")) for row in follow_rows
+        )
+        supports_seat_counts = any(
+            provider_supports_seat_counts(row.get("provider")) for row in follow_rows
+        )
+        seat_note = strings.seat_data_note("all")
+        date = "*"
+        showtime = "*"
+        hall = "*"
+        scope = "movie_all_dates"
+    else:
+        branch = watch["branch_name"]
+        provider = watch.get("provider")
+        supports_seats = provider_supports_seats(provider)
+        supports_seat_counts = provider_supports_seat_counts(provider)
+        seat_note = strings.seat_data_note(provider)
+        date = watch["date"]
+        showtime = watch["showtime"]
+        hall = watch["hall_type"]
+        scope = watch.get("scope")
     return (
         strings.watch_detail(
-            watch["branch_name"],
-            watch["date"],
+            branch,
+            date,
             title,
-            watch["showtime"],
-            watch["hall_type"],
+            showtime,
+            hall,
             watch.get("alert_mode"),
             _snooze_clock(watch.get("snoozed_until"), settings),
-            watch.get("scope"),
-            watch.get("provider"),
+            scope,
+            provider,
             watch.get("required_seats") or 1,
             supports_seats=supports_seats,
             supports_seat_counts=supports_seat_counts,
@@ -2053,8 +2245,9 @@ async def _render_watch_detail(
     watch: dict[str, Any],
     settings: Settings,
     metadata: Any = None,
+    db: Database | None = None,
 ) -> None:
-    text, keyboard = await _watch_detail_payload(watch, settings, metadata)
+    text, keyboard = await _watch_detail_payload(watch, settings, metadata, db)
     await edit(callback, text, keyboard)
 
 
@@ -2076,7 +2269,7 @@ async def watch_settings(
         await _render_watches(callback, db, user, settings)
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await _render_watch_detail(callback, watch, settings, metadata)
+    await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(callback)
 
 
@@ -2096,19 +2289,21 @@ async def watch_alert_modes(
     localized = await _localized_movie(metadata, title)
     if localized is not None:
         title = localized.title or title
+    rows = await _follow_rows(db, watch)
+    follow = bool(watch.get("follow_all"))
+    supports_seats = any(provider_supports_seats(row.get("provider")) for row in rows)
+    provider = "all" if follow else watch.get("provider")
     await edit(
         callback,
         strings.watch_modes(
             title,
-            watch["branch_name"],
-            watch["date"],
-            watch.get("scope"),
-            supports_seats=provider_supports_seats(watch.get("provider")),
-            seat_note=strings.seat_data_note(watch.get("provider")),
+            strings.follow_branch_label(len(rows)) if follow else watch["branch_name"],
+            "*" if follow else watch["date"],
+            "movie_all_dates" if follow else watch.get("scope"),
+            supports_seats=supports_seats,
+            seat_note=strings.seat_data_note(provider),
         ),
-        watch_modes_keyboard(
-            watch, supports_seats=provider_supports_seats(watch.get("provider"))
-        ),
+        watch_modes_keyboard(watch, supports_seats=supports_seats),
     )
     await answer(callback)
 
@@ -2129,9 +2324,12 @@ async def watch_alert_mode(
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    scope = watch.get("scope") or "showtime"
-    if mode == "seats" and not provider_supports_seats(watch.get("provider")):
-        # This cinema never reports seat state; do not switch the watch into a
+    scope = "movie_all_dates" if watch.get("follow_all") else (watch.get("scope") or "showtime")
+    rows = await _follow_rows(db, watch)
+    if mode == "seats" and not any(
+        provider_supports_seats(row.get("provider")) for row in rows
+    ):
+        # No cinema in this watch reports seat state; do not switch it into a
         # mode that cannot produce a single alert.
         await answer(callback, strings.error_expired(), alert=True)
         return
@@ -2140,15 +2338,24 @@ async def watch_alert_mode(
         # this mode would silently switch all its alerts off.
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await db.set_watch_alert_mode(watch_id, int(user["id"]), mode)
-    if mode == MODE_NEW_DATE:
-        # A new-day watch must outlive the last date currently on sale, and a
-        # snooze left over from the old alert type would hide the first alert.
-        await db.set_watch_expires_at(watch_id, None)
-        await db.clear_watch_snooze(watch_id)
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.set_group_alert_mode(
+            str(watch["group_id"]), int(user["id"]), mode
+        )
+        if mode == MODE_NEW_DATE:
+            await db.clear_group_expiry(str(watch["group_id"]), int(user["id"]))
+            await db.clear_group_snooze(str(watch["group_id"]), int(user["id"]))
+    else:
+        await db.set_watch_alert_mode(watch_id, int(user["id"]), mode)
+        if mode == MODE_NEW_DATE:
+            # A new-day watch must outlive the last date currently on sale, and
+            # a snooze left over from the old alert type would hide the first
+            # alert.
+            await db.set_watch_expires_at(watch_id, None)
+            await db.clear_watch_snooze(watch_id)
     watch = await db.get_watch(watch_id)
     if watch is not None:
-        await _render_watch_detail(callback, watch, settings, metadata)
+        await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(callback, strings.watch_mode_set(mode))
 
 
@@ -2165,10 +2372,11 @@ async def watch_seats(
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    if not provider_supports_seats(watch.get("provider")):
+    rows = await _follow_rows(db, watch)
+    if not any(provider_supports_seats(row.get("provider")) for row in rows):
         await answer(callback, strings.error_expired(), alert=True)
         return
-    if not provider_supports_seat_counts(watch.get("provider")):
+    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
         await answer(
             callback, strings.seat_data_note(watch.get("provider")), alert=True
         )
@@ -2198,10 +2406,11 @@ async def watch_seats_chosen(
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    if not provider_supports_seats(watch.get("provider")):
+    rows = await _follow_rows(db, watch)
+    if not any(provider_supports_seats(row.get("provider")) for row in rows):
         await answer(callback, strings.error_expired(), alert=True)
         return
-    if not provider_supports_seat_counts(watch.get("provider")):
+    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
         await answer(
             callback, strings.seat_data_note(watch.get("provider")), alert=True
         )
@@ -2216,10 +2425,15 @@ async def watch_seats_chosen(
     if seats is None:
         await answer(callback, strings.seats_custom_invalid(), alert=True)
         return
-    await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.set_group_required_seats(
+            str(watch["group_id"]), int(user["id"]), seats
+        )
+    else:
+        await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
     watch = await db.get_watch(watch_id)
     if watch is not None:
-        await _render_watch_detail(callback, watch, settings, metadata)
+        await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(callback, strings.seats_updated(seats))
 
 
@@ -2244,11 +2458,12 @@ async def watch_seats_custom_value(
         await state.clear()
         await send(message, strings.error_generic(), back_home_keyboard())
         return
-    if not provider_supports_seats(watch.get("provider")):
+    rows = await _follow_rows(db, watch)
+    if not any(provider_supports_seats(row.get("provider")) for row in rows):
         await state.clear()
         await send(message, strings.error_expired(), back_home_keyboard())
         return
-    if not provider_supports_seat_counts(watch.get("provider")):
+    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
         await state.clear()
         await send(
             message,
@@ -2256,11 +2471,16 @@ async def watch_seats_custom_value(
             back_home_keyboard(),
         )
         return
-    await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.set_group_required_seats(
+            str(watch["group_id"]), int(user["id"]), seats
+        )
+    else:
+        await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
     await state.clear()
     watch = await db.get_watch(watch_id)
     if watch is not None:
-        text, keyboard = await _watch_detail_payload(watch, settings, metadata)
+        text, keyboard = await _watch_detail_payload(watch, settings, metadata, db)
         await send(message, text, keyboard)
 
 
@@ -2277,10 +2497,15 @@ async def watch_snooze(
         await answer(callback, strings.error_generic(), alert=True)
         return
     until = datetime.now(UTC) + timedelta(hours=1)
-    await db.snooze_watch(watch_id, int(user["id"]), until.isoformat(timespec="seconds"))
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.snooze_group(
+            str(watch["group_id"]), int(user["id"]), until.isoformat(timespec="seconds")
+        )
+    else:
+        await db.snooze_watch(watch_id, int(user["id"]), until.isoformat(timespec="seconds"))
     watch = await db.get_watch(watch_id)
     if watch is not None:
-        await _render_watch_detail(callback, watch, settings, metadata)
+        await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(
         callback,
         strings.watch_snoozed(_snooze_clock(until.isoformat(), settings) or ""),
@@ -2299,10 +2524,13 @@ async def watch_unsnooze(
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await db.clear_watch_snooze(watch_id)
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.clear_group_snooze(str(watch["group_id"]), int(watch["user_id"]))
+    else:
+        await db.clear_watch_snooze(watch_id)
     watch = await db.get_watch(watch_id)
     if watch is not None:
-        await _render_watch_detail(callback, watch, settings, metadata)
+        await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(callback, strings.watch_unsnoozed())
 
 
@@ -2317,7 +2545,12 @@ async def alert_snooze(callback: CallbackQuery, db: Database, settings: Settings
         await answer(callback, strings.error_generic(), alert=True)
         return
     until = datetime.now(UTC) + timedelta(hours=1)
-    await db.snooze_watch(watch_id, int(user["id"]), until.isoformat(timespec="seconds"))
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.snooze_group(
+            str(watch["group_id"]), int(user["id"]), until.isoformat(timespec="seconds")
+        )
+    else:
+        await db.snooze_watch(watch_id, int(user["id"]), until.isoformat(timespec="seconds"))
     await answer(
         callback,
         strings.watch_snoozed(_snooze_clock(until.isoformat(), settings) or ""),
@@ -2334,7 +2567,10 @@ async def alert_remove_watch(callback: CallbackQuery, db: Database, settings: Se
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await db.deactivate_watch(watch_id, user_id=int(user["id"]))
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.deactivate_group(str(watch["group_id"]), int(user["id"]))
+    else:
+        await db.deactivate_watch(watch_id, user_id=int(user["id"]))
     await edit(callback, strings.watch_removed_from_alert())
     await answer(callback, strings.watch_removed())
 
@@ -2350,7 +2586,10 @@ async def delete_watch(callback: CallbackQuery, db: Database, settings: Settings
         await answer(callback, strings.error_generic(), alert=True)
         return
     when = strings.relative_date(watch["date"])
-    if watch.get("scope") not in {"movie", "movie_all_dates"} and watch.get("showtime") not in {
+    if watch.get("follow_all"):
+        rows = await _follow_rows(db, watch)
+        when = strings.follow_scope_label(len(rows))
+    elif watch.get("scope") not in {"movie", "movie_all_dates"} and watch.get("showtime") not in {
         "",
         "*",
     }:
@@ -2373,7 +2612,10 @@ async def confirm_delete_watch(callback: CallbackQuery, db: Database, settings: 
     if watch is None:
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await db.deactivate_watch(watch_id, user_id=int(user["id"]))
+    if watch.get("follow_all") and watch.get("group_id"):
+        await db.deactivate_group(str(watch["group_id"]), int(user["id"]))
+    else:
+        await db.deactivate_watch(watch_id, user_id=int(user["id"]))
     await _render_watches(callback, db, user, settings)
     await answer(callback, strings.watch_removed())
 
@@ -2388,7 +2630,7 @@ async def delete_all_watches(callback: CallbackQuery, db: Database, settings: Se
         return
     await edit(
         callback,
-        strings.confirm_delete_all(len(watches)),
+        strings.confirm_delete_all(len(_collapse_follows(watches))),
         watches_clear_confirm_keyboard(),
     )
     await answer(callback)
@@ -2421,7 +2663,7 @@ async def send_watch_detail_message(
     if not watch or int(watch["user_id"]) != int(user["id"]) or not watch.get("active"):
         await send(message, strings.error_expired(), back_home_keyboard())
         return
-    text, keyboard = await _watch_detail_payload(watch, settings, metadata)
+    text, keyboard = await _watch_detail_payload(watch, settings, metadata, db)
     await send(message, text, keyboard)
 
 

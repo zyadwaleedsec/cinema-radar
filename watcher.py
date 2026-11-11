@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import search
 from cache import Cache, alert_key, snapshot_key
 from config import Settings
 from db import Database
@@ -371,6 +372,7 @@ class Watcher:
         self._semaphore = asyncio.Semaphore(max(concurrency, 1))
         self._dates_cache: dict[tuple[str, str], tuple[float, list[str]]] = {}
         self._last_sync: float | None = None
+        self._last_follow_expand: float | None = None
         self.last_run: float | None = None
         self.last_error: str | None = None
 
@@ -407,6 +409,7 @@ class Watcher:
                 # waiting a full (possibly 15 minute) far-date interval.
                 self.scheduler.add(target, status=None, interval=0.0, now=self._clock())
         await self._expand_all_dates(today, active_keys)
+        await self._expand_followed_movies(today)
         removed = self.scheduler.remove_missing(active_keys)
         self._last_sync = self._clock()
         return len(rows) + removed
@@ -488,7 +491,11 @@ class Watcher:
                 watch_id = int(watch["id"])
                 # "New day only" watches must outlive the last date currently
                 # on sale; otherwise they would close before the next day opens.
-                open_ended = (watch.get("alert_mode") or MODE_ALL) == MODE_NEW_DATE
+                # An all-cinemas follow also has no natural end: the film keeps
+                # playing and new dates open all the time.
+                open_ended = (watch.get("alert_mode") or MODE_ALL) == MODE_NEW_DATE or bool(
+                    watch.get("follow_all")
+                )
                 if not open_ended:
                     if expires and watch.get("expires_at") != expires:
                         await self.db.set_watch_expires_at(watch_id, expires)
@@ -529,6 +536,103 @@ class Watcher:
             return cached[1] if cached is not None else []
         self._dates_cache[(provider_name, branch_id)] = (now, dates)
         return dates
+
+    async def _expand_followed_movies(self, today: str) -> None:
+        """Add a branch to an all-cinemas follow once that cinema lists the film.
+
+        The follow is created from the branches that show the film today.  A
+        cinema can add the same film days later, so the group is re-checked on
+        a slow schedule and every new branch joins the same logical watch.
+        """
+
+        now = self._clock()
+        interval = max(self.settings.follow_expand_interval, 0)
+        if (
+            self._last_follow_expand is not None
+            and now - self._last_follow_expand < interval
+        ):
+            return
+        self._last_follow_expand = now
+        groups = await self.db.active_follow_groups()
+        if not groups:
+            return
+        supported = getattr(self.providers, "names", None)
+        supported = list(supported()) if callable(supported) else None
+        for representative in groups:
+            group_id = str(representative.get("group_id") or "")
+            user_id = int(representative.get("user_id") or 0)
+            if not group_id or not user_id:
+                continue
+            rows = await self.db.group_watches(group_id, user_id)
+            if not rows:
+                continue
+            known = {(row["provider"], row["branch_id"]) for row in rows}
+            movie_name = str(rows[0].get("movie_name") or "")
+            if not movie_name:
+                continue
+            for provider_name in supported or [rows[0]["provider"]]:
+                provider = self.providers.get(provider_name)
+                try:
+                    branches = await provider.get_branches()
+                except Exception:
+                    continue
+                for branch in branches:
+                    if (provider_name, branch.id) in known:
+                        continue
+                    movie = await self._find_movie(
+                        provider, branch.id, movie_name, today
+                    )
+                    if movie is None:
+                        continue
+                    added = await self.db.add_follow_watch(
+                        user_id=user_id,
+                        group_id=group_id,
+                        provider=provider_name,
+                        branch_id=branch.id,
+                        branch_name=branch.name,
+                        movie_id=movie.id or movie.slug,
+                        movie_name=movie.name or movie_name,
+                        required_seats=int(rows[0].get("required_seats") or 1),
+                        poster_url=movie.poster_url or rows[0].get("poster_url"),
+                        duration_minutes=movie.duration_minutes,
+                        rating=movie.rating,
+                        language=movie.language,
+                        synopsis=movie.synopsis or rows[0].get("synopsis"),
+                        trailer_url=movie.trailer_url,
+                        imax_status=movie.imax_status,
+                    )
+                    known.add((provider_name, branch.id))
+                    if added is not None:
+                        logger.info(
+                            "Follow %s: added %s branch %s (%s)",
+                            group_id,
+                            provider_name,
+                            branch.id,
+                            movie.name,
+                        )
+
+    async def _find_movie(
+        self, provider: Any, branch_id: str, movie_name: str, today: str
+    ) -> Any | None:
+        """Return the branch's own movie entry matching *movie_name*, if any."""
+
+        try:
+            dates = sorted(set(await provider.get_dates(branch_id)))
+        except Exception:
+            return None
+        future = [value for value in dates if value >= today]
+        for date in future[: max(self.settings.follow_expand_dates, 1)]:
+            try:
+                movies = await provider.get_movies(branch_id, date)
+            except Exception:
+                continue
+            # The title already comes from a cinema listing, so only a very
+            # close match joins the follow.  A wrong film here would ping the
+            # user about something they never asked for.
+            hits = search.rank(movie_name, movies, limit=1, min_score=0.9)
+            if hits:
+                return hits[0].item
+        return None
 
     async def _maybe_sync(self, now: float) -> None:
         """Reconcile the scheduler at a low cadence instead of every tick.

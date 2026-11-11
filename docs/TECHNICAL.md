@@ -633,7 +633,7 @@ Parser and provider tests live in `tests/test_scene.py`.
 All-days watches are expanded into one ordinary target per branch/day (capped
 at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
-list itself is refreshed at most once per `ALL_DATES_REFRESH` (5 minutes by
+list itself is refreshed at most once per `ALL_DATES_REFRESH` (two minutes by
 default), so a booking day that just opened is picked up within a few minutes.
 The provider's own dates cache is refreshed by the day-page fetches the watcher
 already makes, so this mostly adds a cache read rather than a new request.
@@ -741,6 +741,21 @@ counts them once. The watcher filters the diff by `time_window` (morning /
 evening, split by `MORNING_END_HOUR`) so only shows in the chosen period alert.
 The day list and the movie's shows are read once per branch from the normal
 cached pages — no extra endpoints.
+
+**Follow this movie in every cinema** (`follow_all=1`) is the open-ended
+version of that group: one `scope="movie_all_dates"`, `date="*"` row per
+branch, all sharing the `group_id`. The rows carry the movie id each cinema
+uses for the same film, so each branch is scanned with its own target and
+dedupe key. The all-days expansion schedules them, and because a follow has no
+natural end it is stored with `expires_at=NULL` (like a new-day watch). Every
+`FOLLOW_EXPAND_INTERVAL` (one hour) `Watcher._expand_followed_movies` re-reads
+the enabled providers' branch lists, ranks the film against the first
+`FOLLOW_EXPAND_DATES` (three) future day pages per branch with the same fuzzy
+matcher as search, and inserts a row for every cinema that now lists it —
+reusing a closed row when the slot already exists. The group counts as one
+watch (`COUNT(DISTINCT COALESCE(group_id, 'id:' || id))`), appears once in My
+Watches, and alert mode, seat threshold, snooze and delete fan out to every
+branch row through the `*_group` database methods.
 
 Seat alerts compare the freed-seat count with the watch's `required_seats`
 (1–10, default `1`). `SEATS_AVAILABLE` fires when a showtime newly reaches the

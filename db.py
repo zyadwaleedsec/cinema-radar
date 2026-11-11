@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS watches (
     last_alert_at TEXT,
     group_id TEXT,
     time_window TEXT,
+    follow_all INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     UNIQUE(user_id, provider, branch_id, date, movie_id, showtime, hall_type)
 );
@@ -243,6 +244,7 @@ class Database:
         await self._ensure_column("watches", "group_id", "TEXT")
         await self._ensure_column("watches", "time_window", "TEXT")
         await self._ensure_column("watches", "required_seats", "INTEGER NOT NULL DEFAULT 1")
+        await self._ensure_column("watches", "follow_all", "INTEGER NOT NULL DEFAULT 0")
         if deactivated_added:
             # Give watches that were already closed a short grace period
             # instead of deleting them the moment the feature ships, and never
@@ -604,12 +606,214 @@ class Database:
         count = await self.count_active_watches(user_id)
         if count >= watch_limit:
             raise WatchLimitReached
-        ids: list[int] = list(
-            await asyncio.gather(
-                *(self._insert_watch(user_id=user_id, **entry) for entry in entries)
+        # Detect a clash before inserting anything: the rows must land as one
+        # group, never as a half-written set the user cannot manage.
+        for entry in entries:
+            existing = await self.find_watch_by_key(
+                user_id=user_id,
+                provider=entry["provider"],
+                branch_id=entry["branch_id"],
+                date=entry["date"],
+                movie_id=entry["movie_id"],
+                showtime=entry["showtime"],
+                hall_type=entry["hall_type"],
             )
-        )
+            if existing is not None and int(existing["active"]):
+                raise DuplicateWatch
+        ids: list[int] = []
+        for entry in entries:
+            existing = await self.find_watch_by_key(
+                user_id=user_id,
+                provider=entry["provider"],
+                branch_id=entry["branch_id"],
+                date=entry["date"],
+                movie_id=entry["movie_id"],
+                showtime=entry["showtime"],
+                hall_type=entry["hall_type"],
+            )
+            if existing is not None:
+                # A closed row still owns the slot; reopen it in this group.
+                watch_id = int(existing["id"])
+                await self.execute(
+                    """
+                    UPDATE watches SET active = 1, deactivated_at = NULL,
+                        expiry_notified = 0, baseline_done = 0, expires_at = NULL,
+                        group_id = ?, follow_all = ?, alert_mode = ?,
+                        required_seats = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        entry.get("group_id"),
+                        1 if entry.get("follow_all") else 0,
+                        entry.get("alert_mode", "all"),
+                        entry.get("required_seats", 1),
+                        watch_id,
+                    ),
+                )
+                await self.execute(
+                    "DELETE FROM watch_baselines WHERE watch_id = ?", (watch_id,)
+                )
+                ids.append(watch_id)
+                continue
+            ids.append(await self._insert_watch(user_id=user_id, **entry))
         return ids
+
+    async def add_follow_watch(
+        self,
+        *,
+        user_id: int,
+        group_id: str,
+        provider: str,
+        branch_id: str,
+        branch_name: str,
+        movie_id: str,
+        movie_name: str,
+        required_seats: int = 1,
+        poster_url: str | None = None,
+        duration_minutes: int | None = None,
+        rating: str | None = None,
+        language: str | None = None,
+        synopsis: str | None = None,
+        trailer_url: str | None = None,
+        imax_status: str | None = None,
+    ) -> int | None:
+        """Add one branch to an existing all-cinemas movie follow.
+
+        Returns the new row id, or ``None`` when the branch is already active.
+        A branch that closed earlier is reopened with a fresh silent baseline,
+        so a film returning to a cinema does not stay invisible.
+        """
+
+        existing = await self.fetchone(
+            """
+            SELECT * FROM watches
+            WHERE user_id = ? AND provider = ? AND branch_id = ?
+              AND date = '*' AND movie_id = ? AND showtime = '*' AND hall_type = '*'
+            """,
+            (user_id, provider, branch_id, movie_id),
+        )
+        if existing is not None:
+            if int(existing["active"]):
+                return None
+            watch_id = int(existing["id"])
+            await self.execute(
+                """
+                UPDATE watches SET active = 1, deactivated_at = NULL,
+                    expiry_notified = 0, baseline_done = 0, expires_at = NULL,
+                    group_id = ?, follow_all = 1, scope = 'movie_all_dates',
+                    alert_mode = 'all', required_seats = ?
+                WHERE id = ?
+                """,
+                (group_id, required_seats, watch_id),
+            )
+            await self.execute(
+                "DELETE FROM watch_baselines WHERE watch_id = ?", (watch_id,)
+            )
+            return watch_id
+        return await self._insert_watch(
+            user_id=user_id,
+            provider=provider,
+            branch_id=branch_id,
+            branch_name=branch_name,
+            date="*",
+            movie_id=movie_id,
+            movie_name=movie_name,
+            showtime="*",
+            hall_type="*",
+            alert_mode="all",
+            scope="movie_all_dates",
+            group_id=group_id,
+            required_seats=required_seats,
+            follow_all=1,
+            poster_url=poster_url,
+            duration_minutes=duration_minutes,
+            rating=rating,
+            language=language,
+            synopsis=synopsis,
+            trailer_url=trailer_url,
+            imax_status=imax_status,
+        )
+
+    async def active_follow_groups(self) -> list[dict[str, Any]]:
+        """One representative row per active all-cinemas follow group."""
+
+        return await self.fetchall(
+            """
+            SELECT w.* FROM watches w
+            JOIN (
+                SELECT group_id, MIN(id) AS id
+                FROM watches
+                WHERE active = 1 AND follow_all = 1 AND group_id IS NOT NULL
+                GROUP BY group_id
+            ) groups ON groups.id = w.id
+            ORDER BY w.id
+            """
+        )
+
+    async def group_watches(
+        self, group_id: str, user_id: int | None = None, active_only: bool = True
+    ) -> list[dict[str, Any]]:
+        clause = "AND active = 1" if active_only else ""
+        params: list[Any] = [group_id]
+        owner = ""
+        if user_id is not None:
+            owner = "AND user_id = ?"
+            params.append(user_id)
+        return await self.fetchall(
+            f"SELECT * FROM watches WHERE group_id = ? {owner} {clause} ORDER BY id",
+            tuple(params),
+        )
+
+    async def set_group_alert_mode(self, group_id: str, user_id: int, mode: str) -> int:
+        cur = await self.execute(
+            "UPDATE watches SET alert_mode = ? WHERE group_id = ? AND user_id = ? AND active = 1",
+            (mode, group_id, user_id),
+        )
+        return cur.rowcount
+
+    async def set_group_required_seats(
+        self, group_id: str, user_id: int, seats: int
+    ) -> int:
+        cur = await self.execute(
+            "UPDATE watches SET required_seats = ? "
+            "WHERE group_id = ? AND user_id = ? AND active = 1",
+            (seats, group_id, user_id),
+        )
+        return cur.rowcount
+
+    async def snooze_group(self, group_id: str, user_id: int, until: str) -> int:
+        cur = await self.execute(
+            "UPDATE watches SET snoozed_until = ? "
+            "WHERE group_id = ? AND user_id = ? AND active = 1",
+            (until, group_id, user_id),
+        )
+        return cur.rowcount
+
+    async def clear_group_snooze(self, group_id: str, user_id: int) -> int:
+        cur = await self.execute(
+            "UPDATE watches SET snoozed_until = NULL "
+            "WHERE group_id = ? AND user_id = ? AND active = 1",
+            (group_id, user_id),
+        )
+        return cur.rowcount
+
+    async def deactivate_group(self, group_id: str, user_id: int) -> int:
+        cur = await self.execute(
+            """
+            UPDATE watches SET active = 0, deactivated_at = ?, expiry_notified = 1
+            WHERE group_id = ? AND user_id = ? AND active = 1
+            """,
+            (utc_now_iso(), group_id, user_id),
+        )
+        return cur.rowcount
+
+    async def clear_group_expiry(self, group_id: str, user_id: int) -> int:
+        cur = await self.execute(
+            "UPDATE watches SET expires_at = NULL "
+            "WHERE group_id = ? AND user_id = ? AND active = 1",
+            (group_id, user_id),
+        )
+        return cur.rowcount
 
     async def _insert_watch(
         self,
@@ -637,6 +841,7 @@ class Database:
         group_id: str | None = None,
         time_window: str | None = None,
         required_seats: int = 1,
+        follow_all: int = 0,
     ) -> int:
         try:
             cur = await self.execute(
@@ -646,9 +851,10 @@ class Database:
                     movie_name, poster_url, duration_minutes, rating, language,
                     synopsis, trailer_url, imax_status, expires_at,
                     scope, showtime, hall_type, booking_url,
-                    alert_mode, group_id, time_window, required_seats, active, created_at
+                    alert_mode, group_id, time_window, required_seats, follow_all,
+                    active, created_at
                 ) VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
                 )
                 """,
                 (
@@ -675,6 +881,7 @@ class Database:
                     group_id,
                     time_window,
                     required_seats,
+                    int(follow_all),
                     utc_now_iso(),
                 ),
             )

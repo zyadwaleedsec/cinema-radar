@@ -65,6 +65,10 @@ def _branches(value: int) -> str:
     return _count(value, "فرع", "فرعين", "فروع", "فرع")
 
 
+def _cinemas(value: int) -> str:
+    return _count(value, "سينما", "سينيمتين", "سينيمات", "سينما")
+
+
 def _seats(value: int) -> str:
     return _count(value, "كرسي", "كرسيين", "كراسي", "كرسي")
 
@@ -128,6 +132,8 @@ def cinema_name(provider: str | None = None) -> str:
         return "بريمير"
     if code == "scene":
         return "سينما سين"
+    if code == "all":
+        return "كل السينمات"
     return "فوكس"
 
 
@@ -279,6 +285,7 @@ BTN_LANGUAGE = "🗣️ اللغة"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
 BTN_ALL_CINEMAS = "🌍 كل السينمات"
+BTN_FOLLOW_ALL = "🎬 تابع الفيلم في كل السينمات"
 BTN_CONSENT_ACCEPT = "✅ موافق، ابدأ"
 BTN_CONSENT_DECLINE = "❌ مش موافق"
 BTN_CONSENT_REVIEW = "🔐 راجع الموافقة تاني"
@@ -287,6 +294,10 @@ BTN_CONSENT_REVIEW = "🔐 راجع الموافقة تاني"
 # ------------------------------------------------------------ keyboard labels
 def all_dates_label() -> str:
     return "📅 كل الأيام المتاحة"
+
+
+def follow_branch_label(branches: int) -> str:
+    return _branches(int(branches))
 
 
 def donation_amount_label(amount: int) -> str:
@@ -682,6 +693,49 @@ def watch_created_window(
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
         f"كل السينمات ({_branches(branch_count)})",
         "أول ما يفتح حجز أو يظهر وقت جديد في الفترة دي،\nهتوصلك رسالة.",
+    )
+
+
+def confirm_follow_all(
+    movie: str,
+    branches: int,
+    cinemas: int,
+    required_seats: int = 1,
+    supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+) -> str:
+    lines = [
+        f"🎬 <b>متابعة الفيلم في كل السينمات</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)} في {_cinemas(cinemas)}",
+        "🔔 هنبعتلك عند أي تغيير في أي حفلة:\n"
+        "• حفلة جديدة تتضاف\n"
+        "• يوم جديد يفتح للحجز\n"
+        "• الحجز يفتح\n"
+        "• كراسي تتاح أو ترجع",
+    ]
+    if supports_seats and supports_seat_counts:
+        lines.append(required_seats_line(required_seats))
+    if not supports_seats:
+        lines.append("ℹ️ السينمات دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس.")
+    elif not supports_seat_counts:
+        lines.append("ℹ️ الكراسي هتوصلك كإشعار إنها رجعت، من غير عدد؛ لأن مفيش سينما بتوفر العدد هنا.")
+    lines.append("➕ أي سينما جديدة يعرض فيها الفيلم هنضيفها تلقائيًا.")
+    lines.append("كله تمام؟ أكد من تحت ✅")
+    return _blocks(*lines)
+
+
+def follow_scope_label(branches: int) -> str:
+    return f"{relative_date('*')} — {follow_branch_label(branches)} في كل السينمات"
+
+
+def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
+    return _blocks(
+        f"✅ <b>المتابعة اشتغلت</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>",
+        f"🌍 {_branches(branches)} في {_cinemas(cinemas)}",
+        "هنراقب كل حفلة في كل سينما، وأي سينما جديدة يعرض فيها الفيلم.",
+        "أول ما يحصل أي تغيير هتوصلك رسالة.",
+        "تقدر تغيّر نوع التنبيه أو توقف المتابعة من <b>🎟️ مراقباتي</b>.",
     )
 
 
@@ -1274,6 +1328,11 @@ def seat_data_note(provider: str | None = None) -> str:
     code = (provider or "").strip().lower()
     if code == "vox":
         return ""
+    if code == "all":
+        return (
+            "الكراسي بتختلف حسب السينما: VOX بعدد، رينيسانس بحالة الحفلة، "
+            "وبريمير بدون بيانات كراسي."
+        )
     if code == "renaissance":
         return "رينيسانس بتقولنا لما حفلة ترجع متاحة، بس مش بتوفر عدد الكراسي."
     return "السينما دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس."

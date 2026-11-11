@@ -222,14 +222,20 @@ def cinema_keyboard(providers: list[str], current: str | None = None) -> Any:
     return _markup(rows)
 
 
-def window_keyboard(morning_count: int, evening_count: int) -> Any:
-    """Morning / evening choice for the cross-cinema watch flow."""
+def window_keyboard(
+    morning_count: int, evening_count: int, follow_count: int = 0
+) -> Any:
+    """Morning / evening / every-show choice for the cross-cinema flow."""
 
     rows = []
     if morning_count > 0:
         rows.append([_btn(strings.BTN_MORNING(morning_count), "win:morning")])
     if evening_count > 0:
         rows.append([_btn(strings.BTN_EVENING(evening_count), "win:evening")])
+    if follow_count > 0:
+        rows.append(
+            [_btn(f"{strings.BTN_FOLLOW_ALL} ({follow_count})", "win:follow", style="primary")]
+        )
     rows.append([_btn(strings.BTN_BACK, "ab:date"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 
@@ -364,6 +370,15 @@ def confirm_window_keyboard() -> Any:
     return _markup(
         [
             [_btn(strings.BTN_CONFIRM, "add:confirm_window", style="success")],
+            [_btn(strings.BTN_BACK, "ab:date"), _btn(strings.BTN_HOME, "menu:home")],
+        ]
+    )
+
+
+def confirm_follow_keyboard() -> Any:
+    return _markup(
+        [
+            [_btn(strings.BTN_CONFIRM, "add:confirm_follow", style="success")],
             [_btn(strings.BTN_BACK, "ab:date"), _btn(strings.BTN_HOME, "menu:home")],
         ]
     )
