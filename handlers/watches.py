@@ -552,7 +552,7 @@ async def window_movie_query(
     )
 
 
-@router.callback_query(AddWatch.window, F.data.startswith("win:"))
+@router.callback_query(AddWatch.window, F.data.in_({"win:morning", "win:evening"}))
 async def window_chosen(
     callback: CallbackQuery, state: FSMContext, settings: Settings
 ) -> None:
