@@ -1,8 +1,8 @@
 # Deploying Cinema Radar on Fly.io
 
-This guide deploys the bot as a **single long-polling worker** with a **1 GB
-volume** that keeps the SQLite database across deploys. No domain, webhook,
-public port or TLS certificate is needed.
+This guide deploys the bot as a **single long-polling worker** with a **512 MB
+machine** and a **1 GB volume** that keeps the SQLite database across deploys.
+No domain, webhook, public port or TLS certificate is needed.
 
 > The bot must run as **one process per `BOT_TOKEN`**. Two instances polling the
 > same token make Telegram answer `409 Conflict` to both.
@@ -18,9 +18,19 @@ public port or TLS certificate is needed.
 | `ADMIN_ID` | your numeric id from [@userinfobot](https://t.me/userinfobot) |
 | The repo | `https://github.com/zyadwaleedsec/cinema-radar` |
 
-Cost: a 1 GB machine running 24/7 is roughly **$5–6/month** plus a few cents
-for the volume. Do not go below 1 GB: at 256 MB and 512 MB the bot gets
-OOM-killed while scraping (`INFO Process appears to have been OOM killed!`). Fly has no permanent free tier for new organisations.
+Cost: a 512 MB machine running 24/7 costs about **$4.25/month** in `fra`, plus
+about **$0.15/month** for the volume — roughly **$4.40–4.60/month** in total.
+
+Fly.io **waives the whole bill** when a *personal* organization's monthly total
+is under **$5** (Pay As You Go with a card on file). This app is owned by a
+personal org, so it is effectively **free**. Any extra resource that pushes the
+monthly total to $5 or more makes the full amount payable — check before adding
+machines, volumes or a second app.
+
+Measured production usage: RSS ≈ **290 MB** (peak headroom below 512 MB), CPU
+≈ **10%** of one shared core, database ≈ **27 MB**. 256 MB is *not* enough.
+If a future change pushes memory near 512 MB, go back to `memory = "1gb"` — at
+1 GB the monthly total is about $7.70, which is **not** waived.
 
 ---
 
@@ -171,7 +181,7 @@ fly scale count 1 --region fra   # must be 1, never 2
 fly logs
 ```
 
-`fly logs` should show `Cinema Radar v2.6.0 starting` and no traceback.
+`fly logs` should show `Cinema Radar v4.2.0 starting` and no traceback.
 
 ---
 
@@ -225,7 +235,7 @@ fly sftp get /data/backup.sqlite3 .\cinemaradar-backup.sqlite3
 | `Missing or invalid check type` | old `[checks]` block | this repo has no checks; the bot has no HTTP server |
 | `needs volumes with name 'cinema_data_fra'` | volume not created, or in another region | `fly volumes create cinema_data_fra --region fra --size 1 --yes` |
 | `409 Conflict: terminated by other getUpdates request` | two machines or two machines running the bot | `fly scale count 1`, and stop any local instance |
-| `Process appears to have been OOM killed!` | less than 1 GB is not enough for Python + lxml + the cache | set `memory = "1gb"` in `[[vm]]`, then `fly deploy` |
+| `Process appears to have been OOM killed!` | 256 MB is not enough for Python + lxml + the cache | set `memory = "512mb"` in `[[vm]]` (the tested value), then `fly deploy` |
 | VOX requests time out (`فوكس واقعة`, `ReadTimeout`) | `HTTP_IMPERSONATE` is unset, so plain httpx is used | keep `HTTP_IMPERSONATE = "chrome124"` in `[env]` of `fly.toml` |
 
 ### Check upstream access from the machine
