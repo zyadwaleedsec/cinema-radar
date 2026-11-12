@@ -173,6 +173,10 @@ class Settings:
     poll_jitter: float = 0.20
     watch_confirm_delay: float = 1.5
     watch_alert_cooldown: int = 300
+    #: Similar alerts about one movie inside this window are marked as a
+    #: follow-up with the time of the previous alert, so a burst of cards is
+    #: clearly new information instead of looking resent.
+    alert_followup_window: int = 12 * 60 * 60
     watcher_tick: float = 1.0
     #: Reconcile watches, expire finished ones and prune old rows this often.
     #: New watches are scheduled as soon as they are created, so this is only a
@@ -329,6 +333,7 @@ class Settings:
             poll_jitter=_env_float("POLL_JITTER", 0.20),
             watch_confirm_delay=_env_float("WATCH_CONFIRM_DELAY", 1.5),
             watch_alert_cooldown=_env_int("WATCH_ALERT_COOLDOWN", 300),
+            alert_followup_window=_env_int("ALERT_FOLLOWUP_WINDOW", 12 * 60 * 60),
             watcher_tick=_env_float("WATCHER_TICK", 1.0),
             watcher_sync_interval=_env_float("WATCHER_SYNC_INTERVAL", 30.0),
             far_date_days=_env_int("FAR_DATE_DAYS", 7),

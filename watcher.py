@@ -387,6 +387,11 @@ class Watcher:
         # net; the normal path uses ``expires_at`` so the user gets one notice.
         await self.db.close_past_date_watches(today, now_iso)
         await self.db.prune_watch_baselines(today)
+        await self.db.prune_alert_log(
+            (datetime.fromtimestamp(now, tz=UTC) - timedelta(days=7)).isoformat(
+                timespec="seconds"
+            )
+        )
         await self._delete_old_watches(now)
         rows = await self.db.active_watch_targets()
         active_keys: set[str] = set()

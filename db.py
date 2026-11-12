@@ -171,6 +171,17 @@ CREATE TABLE IF NOT EXISTS discovery_actions (
     payload TEXT,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS alert_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    telegram_id INTEGER NOT NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    movie_id TEXT NOT NULL DEFAULT '',
+    movie_name TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT '',
+    sent_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_alert_log_movie ON alert_log(telegram_id, sent_at);
 """
 
 
@@ -472,6 +483,9 @@ class Database:
             return False
         async with self._write_lock:
             await self.conn.execute("DELETE FROM discovery_alerts WHERE user_id = ?", (user["id"],))
+            await self.conn.execute(
+                "DELETE FROM alert_log WHERE telegram_id = ?", (telegram_id,)
+            )
             await self.conn.execute("DELETE FROM feedback WHERE user_id = ?", (user["id"],))
             await self.conn.execute("DELETE FROM donations WHERE user_id = ?", (user["id"],))
             await self.conn.execute("DELETE FROM subscriptions WHERE user_id = ?", (user["id"],))
@@ -1217,6 +1231,60 @@ class Database:
             "UPDATE watches SET last_alert_at = ? WHERE id = ?",
             (at or utc_now_iso(), watch_id),
         )
+
+    # -------------------------------------------------------------- alert log
+    async def record_alert(
+        self,
+        telegram_id: int,
+        provider: str | None,
+        movie_id: str | None,
+        movie_name: str | None,
+        kind: str | None = None,
+        at: str | None = None,
+    ) -> None:
+        """Remember that this user just received an alert about a movie.
+
+        Repeated alerts for one film are marked as follow-ups, so a chat full
+        of similar cards always shows which one is the newest.
+        """
+
+        await self.execute(
+            """
+            INSERT INTO alert_log
+                (telegram_id, provider, movie_id, movie_name, kind, sent_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                telegram_id,
+                provider or "",
+                movie_id or "",
+                movie_name or "",
+                kind or "",
+                at or utc_now_iso(),
+            ),
+        )
+
+    async def previous_alert_for_movie(
+        self,
+        telegram_id: int,
+        provider: str | None,
+        movie_id: str | None,
+        since: str,
+    ) -> dict[str, Any] | None:
+        """The newest alert about this movie for this user since *since*."""
+
+        return await self.fetchone(
+            """
+            SELECT * FROM alert_log
+            WHERE telegram_id = ? AND provider = ? AND movie_id = ? AND sent_at >= ?
+            ORDER BY sent_at DESC, id DESC
+            LIMIT 1
+            """,
+            (telegram_id, provider or "", movie_id or "", since),
+        )
+
+    async def prune_alert_log(self, before: str) -> None:
+        await self.execute("DELETE FROM alert_log WHERE sent_at < ?", (before,))
 
     async def set_watch_alert_mode(self, watch_id: int, user_id: int, mode: str) -> bool:
         cur = await self.execute(

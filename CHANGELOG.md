@@ -11,6 +11,19 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-11-12
+
+### Added
+
+- **Repeated alerts are now unmistakably new.** Every alert carries the time it
+  was sent, and when the same movie was already announced to that user in the
+  last 12 hours the card opens with "🔁 إشعار جديد عن نفس الفيلم" plus the time
+  of the previous alert. A burst of cards about one film can no longer look
+  like the same message delivered twice.
+- Watch alerts and discovery cards share one alert history, so a discovery
+  alert followed by a watch alert for the same movie is marked as a follow-up
+  too.
+
 ## [4.1.1] - 2026-11-11
 
 ### Fixed

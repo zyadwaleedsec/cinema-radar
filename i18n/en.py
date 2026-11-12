@@ -195,6 +195,23 @@ def format_time(value: str) -> str:
     return esc(value)
 
 
+def format_clock(value: str) -> str:
+    """A 24-hour ``HH:MM`` as ``9:15 PM``, without the after-midnight note.
+
+    Used for "this alert was sent at" so two similar cards never look like the
+    same message delivered twice.
+    """
+
+    raw = (value or "").strip()
+    parts = raw.split(":")
+    if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+        hour = int(parts[0]) % 24
+        minute = int(parts[1][:2])
+        suffix = "PM" if hour >= 12 else "AM"
+        return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+    return esc(value)
+
+
 def format_date(value: str) -> str:
     if value == "*":
         return "All days"
@@ -1769,6 +1786,21 @@ def alert_footer() -> str:
     return "Cinema Radar · we only alert — booking happens on the cinema site."
 
 
+def alert_followup(previous_clock: str) -> str:
+    """Say plainly that this is a newer alert about the same film."""
+
+    return (
+        "🔁 <b>New alert about the same movie</b>\n"
+        f"The previous alert was at {previous_clock} — the details below are newer."
+    )
+
+
+def alert_sent_at(clock: str) -> str:
+    """One small timestamp that tells two similar cards apart."""
+
+    return f"🕒 Alert sent at {clock}"
+
+
 # ------------------------------------------------------------------- settings
 def settings_text(
     notify_cancellations: bool,
@@ -2166,10 +2198,12 @@ def discovery_digest(
     hidden: int = 0,
     page: int = 0,
     pages: int = 0,
+    sent_at: str | None = None,
 ) -> str:
     body = "\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
     header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
+    stamp = alert_sent_at(format_clock(sent_at)) if sent_at else ""
     page_line = (
         f"📄 Page {page} of {pages} · {_count(len(lines), 'update', 'updates')}"
         if pages > 1
@@ -2180,6 +2214,7 @@ def discovery_digest(
         footer = "👀 <i>Pick what you like — the rest arrives in the next message.</i>"
     sections = [
         header,
+        stamp,
         page_line,
         _cinema_line(branch, provider),
         DIVIDER,

@@ -803,6 +803,19 @@ once. Photo captions are capped at `MAX_PHOTO_CAPTION` (1000 characters) with
 their full length. If TMDB has no match or no token is configured the alert
 falls back to a text message.
 
+Similar cards can arrive back to back for one film (a booking opening, then a
+new day, then a seat return), and a reader must never mistake the newest one for
+a repeat. Every watch card and single-movie discovery card ends with
+**"إشعار الساعة 9:15 م"** / *"Alert sent at 9:15 PM"*, and digests carry the same
+stamp under the header. Every delivered alert is stored in `alert_log`
+(`telegram_id`, provider, movie, kind, UTC `sent_at`). When an alert about the
+same movie was sent to that user inside `ALERT_FOLLOWUP_WINDOW` (12 hours by
+default), the card opens with **"🔁 إشعار جديد عن نفس الفيلم — آخر إشعار كان
+الساعة ..."** so the new information is explicit rather than looking like the
+previous message arrived twice. Watch alerts use the same table, so a discovery
+card followed by a watch alert for that film is marked too. The log is pruned
+with the watcher's maintenance pass and deleted with the user.
+
 IMAX matching reads a local JSON snapshot and adds no VOX requests. TMDB is
 contacted only when a film has an IMAX screening and its title is not already in
 the snapshot, and the result is cached for 30 days.
@@ -855,6 +868,7 @@ from `.env`. Secrets are only read from the environment.
 | `WATCHER_TICK` | `1` | Seconds between scheduler ticks |
 | `WATCHER_SYNC_INTERVAL` | `30` | Seconds between watch reconciliation/expiry sweeps |
 | `WATCH_ALERT_COOLDOWN` | `300` | Per-watch duplicate cooldown |
+| `ALERT_FOLLOWUP_WINDOW` | `43200` | Alerts about one movie inside this window (12 h) name the previous alert |
 | `WATCH_RETENTION_DAYS` | `3` | Days a closed watch is kept before hard deletion |
 | `MORNING_END_HOUR` | `17` | Split hour: shows before it are "morning", at/after "evening" |
 | `IMAX_DATA_PATH` | `data/imax_films.json` | Local IMAX snapshot path |

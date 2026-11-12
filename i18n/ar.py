@@ -169,6 +169,23 @@ def format_time(value: str) -> str:
     return esc(value)
 
 
+def format_clock(value: str) -> str:
+    """A 24-hour ``HH:MM`` as ``9:15 م``, without the after-midnight note.
+
+    Used for "this alert was sent at" so two similar cards never look like the
+    same message delivered twice.
+    """
+
+    raw = (value or "").strip()
+    parts = raw.split(":")
+    if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+        hour = int(parts[0]) % 24
+        minute = int(parts[1][:2])
+        suffix = "م" if hour >= 12 else "ص"
+        return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+    return esc(value)
+
+
 def format_date(value: str) -> str:
     if value == "*":
         return "كل الأيام"
@@ -1747,6 +1764,21 @@ def alert_footer() -> str:
     return "سينما رادار · إحنا بننبّه بس، والحجز على موقع السينما."
 
 
+def alert_followup(previous_clock: str) -> str:
+    """Say plainly that this is a newer alert about the same film."""
+
+    return _rtl(
+        "🔁 <b>إشعار جديد عن نفس الفيلم</b>\n"
+        f"آخر إشعار كان الساعة {previous_clock} — التفاصيل اللي تحت أحدث."
+    )
+
+
+def alert_sent_at(clock: str) -> str:
+    """One small timestamp that tells two similar cards apart."""
+
+    return _rtl(f"🕒 إشعار الساعة {clock}")
+
+
 # ------------------------------------------------------------------- settings
 def settings_text(
     notify_cancellations: bool,
@@ -2183,12 +2215,14 @@ def discovery_digest(
     hidden: int = 0,
     page: int = 0,
     pages: int = 0,
+    sent_at: str | None = None,
 ) -> str:
     body = "\n\n".join(
         "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
     )
     more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
     header = f"🍿 <b>عندك {_updates(count)}</b>"
+    stamp = _rtl(alert_sent_at(format_clock(sent_at))) if sent_at else ""
     page_line = (
         _rtl(f"📄 صفحة {page} من {pages} · {_updates(len(lines))}") if pages > 1 else ""
     )
@@ -2197,6 +2231,7 @@ def discovery_digest(
         footer = "👀 <i>اختار اللي يعجبك، وباقي التحديثات في الرسالة اللي بعدها.</i>"
     sections = [
         _rtl(header),
+        stamp,
         page_line,
         _cinema_line(branch, provider),
         _rtl(DIVIDER),

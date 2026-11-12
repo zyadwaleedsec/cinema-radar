@@ -25,6 +25,26 @@ def local_date(epoch: float, name: str) -> date_cls:
     return datetime.fromtimestamp(epoch, tz=resolve_timezone(name)).date()
 
 
+def clock_text(epoch: float, name: str) -> str:
+    """``HH:MM`` in the user-facing timezone, without a day suffix."""
+
+    return datetime.fromtimestamp(epoch, tz=resolve_timezone(name)).strftime("%H:%M")
+
+
+def clock_from_iso(value: str | None, name: str) -> str | None:
+    """A stored UTC timestamp as local ``HH:MM``, or ``None`` if malformed."""
+
+    if not value:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(resolve_timezone(name)).strftime("%H:%M")
+
+
 def today_iso(name: str) -> str:
     return local_now(name).date().isoformat()
 

@@ -7,6 +7,7 @@ import logging
 import os
 import time
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiogram.types import FSInputFile
@@ -20,7 +21,7 @@ from keyboards import watch_alert_keyboard, watch_expired_keyboard
 from links import branch_showtimes_url, watch_cinema_url, watch_movie_url
 from metadata import display_language
 from models import Branch
-from timeutil import today_iso
+from timeutil import clock_from_iso, clock_text, today_iso
 
 logger = logging.getLogger(__name__)
 
@@ -208,12 +209,14 @@ class Notifier:
         settings: Settings,
         metadata: Any | None = None,
         posters: Any | None = None,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self.sender = sender
         self.db = db
         self.settings = settings
         self.metadata = metadata
         self.posters = posters
+        self._clock = clock
         self.bot_username = settings.bot_username
 
     def manage_url(self, watch_id: int) -> str | None:
@@ -272,27 +275,84 @@ class Notifier:
     async def send_watch_alert(self, watch: dict[str, Any], event: Any) -> None:
         title = await self._localized_title(watch)
         poster = await self._poster(watch)
+        now = self._clock()
+        sent_at = clock_text(now, self.settings.timezone)
+        previous_clock = await self._previous_alert_clock(watch, now)
+        telegram_id = int(watch["telegram_id"])
         with i18n.use(watch.get("lang")):
-            text, keyboard = self._watch_alert_payload(watch, event, title_override=title)
+            followup = (
+                strings.alert_followup(strings.format_clock(previous_clock))
+                if previous_clock
+                else None
+            )
+            text, keyboard = self._watch_alert_payload(
+                watch,
+                event,
+                title_override=title,
+                followup=followup,
+                sent_at=sent_at,
+            )
             brand = strings.cinema_name(watch.get("provider")) if watch.get("provider") else ""
             if brand:
                 text = f"🎬 ({brand})\n\n{text}"
         if poster:
             text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
-            await self.sender.send(
-                int(watch["telegram_id"]), text, keyboard, photo_url=poster
-            )
+            await self.sender.send(telegram_id, text, keyboard, photo_url=poster)
         except UserBlocked:
-            await self._deactivate(int(watch["telegram_id"]))
+            await self._deactivate(telegram_id)
             logger.info("Deactivated blocked user %s", watch["telegram_id"])
             raise
+        await self._remember_alert(watch, event, now)
+
+    async def _previous_alert_clock(
+        self, watch: dict[str, Any], now: float
+    ) -> str | None:
+        """Local send time of a recent alert about this same movie, if any."""
+
+        if self.db is None or not watch.get("movie_id"):
+            return None
+        since = (
+            datetime.fromtimestamp(now, tz=UTC)
+            - timedelta(seconds=self.settings.alert_followup_window)
+        ).isoformat(timespec="seconds")
+        try:
+            previous = await self.db.previous_alert_for_movie(
+                int(watch["telegram_id"]),
+                watch.get("provider"),
+                watch.get("movie_id"),
+                since,
+            )
+        except Exception:
+            logger.warning("Could not read the alert history for %s", watch.get("id"))
+            return None
+        if not previous:
+            return None
+        return clock_from_iso(previous.get("sent_at"), self.settings.timezone)
+
+    async def _remember_alert(self, watch: dict[str, Any], event: Any, now: float) -> None:
+        if self.db is None:
+            return
+        try:
+            await self.db.record_alert(
+                int(watch["telegram_id"]),
+                watch.get("provider"),
+                watch.get("movie_id"),
+                watch.get("movie_name"),
+                getattr(event, "kind", None),
+                at=datetime.fromtimestamp(now, tz=UTC).isoformat(timespec="seconds"),
+            )
+        except Exception:
+            logger.warning("Could not store the alert history for %s", watch.get("id"))
 
     def _watch_alert_payload(
         self,
         watch: dict[str, Any],
         event: Any,
         title_override: str | None = None,
+        *,
+        followup: str | None = None,
+        sent_at: str | None = None,
     ) -> tuple[str, Any]:
         showtime = event.showtime
         movie_title = (
@@ -388,7 +448,11 @@ class Notifier:
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
             text += f"\n\n{imax}"
+        if sent_at:
+            text += f"\n\n{strings.alert_sent_at(strings.format_clock(sent_at))}"
         text += f"\n\n<i>{strings.alert_footer()}</i>"
+        if followup:
+            text = f"{followup}\n\n{text}"
         # One link per alert.  When the watch covers a movie or several
         # screenings, a single showtime's link would hide the rest, so open the
         # movie page and let the reader pick the session themselves.

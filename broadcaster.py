@@ -10,6 +10,7 @@ import secrets
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,13 @@ from links import branch_showtimes_url, cinema_page_url, movie_page_url
 from metadata import display_language
 from models import DiscoveryEvent, format_key
 from notifier import TelegramSender, UserBlocked
-from timeutil import expiry_iso, local_date, today_iso
+from timeutil import (
+    clock_from_iso,
+    clock_text,
+    expiry_iso,
+    local_date,
+    today_iso,
+)
 from utils import json_list
 from watcher import BOOKING_OPENED, NEW_DATE_OPENED, NEW_SHOWTIMES, alert_allowed
 
@@ -222,18 +229,36 @@ class Broadcaster:
             if provider_counts.get(provider, 0) >= self.settings.discovery_provider_cap:
                 continue
             titles = await self._localized_titles(branch_events, sub.get("lang"))
-            with i18n.use(sub.get("lang")):
-                messages = await self._build_messages(
-                    int(sub["telegram_id"]), branch_events, titles=titles, now=now
-                )
+            opened_date = (
+                local_date(now, self.settings.timezone).isoformat()
+                if now is not None
+                else today_iso(self.settings.timezone)
+            )
+            pages = _paginate_events(branch_events, titles, opened_date)
             # The overview strips cinema-scraped artwork, so every alert
             # resolves official artwork from TMDB (cached for a month).  A
             # digest that covers several movies uses the bot logo instead.
             photo = await self._digest_photo(branch_events)
             blocked = False
-            for text, keyboard in messages:
+            for index, page in enumerate(pages, 1):
                 if count >= self.settings.discovery_daily_cap:
                     break
+                with i18n.use(sub.get("lang")):
+                    followup = (
+                        await self._followup_note(int(sub["telegram_id"]), page, now)
+                        if len(page) == 1
+                        else None
+                    )
+                    text, keyboard = await self._build_message(
+                        int(sub["telegram_id"]),
+                        page,
+                        titles=titles,
+                        now=now,
+                        total_events=len(branch_events),
+                        page_index=index,
+                        page_count=len(pages),
+                        followup=followup,
+                    )
                 try:
                     await self.sender.send(
                         int(sub["telegram_id"]), text, keyboard, photo_url=photo
@@ -249,6 +274,7 @@ class Broadcaster:
                     logger.exception("Broadcast failed for %s", sub["telegram_id"])
                     continue
                 await self.db.increment_discovery_count(int(sub["user_id"]), day)
+                await self._remember_page(int(sub["telegram_id"]), page, now)
                 count += 1
                 provider_counts[provider] = provider_counts.get(provider, 0) + 1
                 sent += 1
@@ -383,6 +409,7 @@ class Broadcaster:
         total_events: int | None = None,
         page_index: int = 1,
         page_count: int = 1,
+        followup: str | None = None,
     ) -> tuple[str, Any]:
         from keyboards import discovery_keyboard
 
@@ -395,10 +422,17 @@ class Broadcaster:
             if now is not None
             else today_iso(self.settings.timezone)
         )
+        sent_at = clock_text(now, self.settings.timezone) if now is not None else None
         total = len(events) if total_events is None else total_events
         visible, lines = _digest_page(events, titles, opened_date)
         if len(events) == 1 and total == 1:
-            text = _event_text(first, first_title, opened_date)
+            text = _event_text(
+                first,
+                first_title,
+                opened_date,
+                followup=followup,
+                sent_at=sent_at,
+            )
         else:
             # A paged digest already carries its own share of the updates, so
             # nothing is hidden behind a "and N more" line.
@@ -411,6 +445,7 @@ class Broadcaster:
                 hidden,
                 page=page_index,
                 pages=page_count,
+                sent_at=sent_at,
             )
 
         token = secrets.token_urlsafe(16)
@@ -507,6 +542,60 @@ class Broadcaster:
             )
             messages.append((text, keyboard))
         return messages
+
+    async def _followup_note(
+        self, telegram_id: int, events: list[DiscoveryEvent], now: float | None
+    ) -> str | None:
+        """Mark a card as a newer alert when the user heard about it before."""
+
+        if now is None or not events:
+            return None
+        event = events[0]
+        if not event.movie.id:
+            return None
+        since = (
+            datetime.fromtimestamp(now, tz=UTC)
+            - timedelta(seconds=self.settings.alert_followup_window)
+        ).isoformat(timespec="seconds")
+        try:
+            previous = await self.db.previous_alert_for_movie(
+                telegram_id, event.branch.provider, event.movie.id, since
+            )
+        except Exception:
+            logger.warning("Could not read the alert history for %s", telegram_id)
+            return None
+        if not previous:
+            return None
+        clock = clock_from_iso(previous.get("sent_at"), self.settings.timezone)
+        if not clock:
+            return None
+        return strings.alert_followup(strings.format_clock(clock))
+
+    async def _remember_page(
+        self, telegram_id: int, events: list[DiscoveryEvent], now: float | None
+    ) -> None:
+        """Remember the movies in a delivered card so its next alert is marked."""
+
+        if now is None:
+            return
+        at = datetime.fromtimestamp(now, tz=UTC).isoformat(timespec="seconds")
+        seen: set[tuple[str, str]] = set()
+        for event in events:
+            key = (event.branch.provider, event.movie.id)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                await self.db.record_alert(
+                    telegram_id,
+                    event.branch.provider,
+                    event.movie.id,
+                    event.movie.name,
+                    event.kind,
+                    at=at,
+                )
+            except Exception:
+                logger.warning("Could not store the alert history for %s", telegram_id)
 
     async def _post_to_channel(self, events: list[DiscoveryEvent]) -> None:
         channel = self.settings.channel_chat_id
@@ -658,6 +747,9 @@ def _event_text(
     event: DiscoveryEvent,
     title_override: str | None = None,
     opened_date: str | None = None,
+    *,
+    followup: str | None = None,
+    sent_at: str | None = None,
 ) -> str:
     provider = event.branch.provider
     movie_name = (title_override or event.movie.name or "").strip()
@@ -700,6 +792,10 @@ def _event_text(
     )
     if facts:
         text += f"\n\n{facts}"
+    if sent_at:
+        text += f"\n\n{strings.alert_sent_at(strings.format_clock(sent_at))}"
+    if followup:
+        text = f"{followup}\n\n{text}"
     return text
 
 
