@@ -20,7 +20,10 @@ kill_timeout = "20s"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "1gb"
+  # Measured production RSS is ~290 MB with peak headroom well under 512 MB.
+  # Halving the old 1 GB allocation is the single biggest hosting saving; the
+  # volume and SQLite page cache keep the rest of the machine idle.
+  memory = "512mb"
   cpu_kind = "shared"
 
 # Keeps cinemaradar.sqlite3 alive across deploys.  This volume was restored from
@@ -37,3 +40,12 @@ kill_timeout = "20s"
   # VOX Egypt resets plain TLS clients; curl_cffi gives the bot a real Chrome
   # fingerprint. Without this the VOX requests time out.
   HTTP_IMPERSONATE = "chrome124"
+  # Production load tuning.  Watch alerts stay fast (today/tomorrow at 15 s),
+  # while far dates and branch-discovery scans (the bulk of the traffic) run
+  # several times less often.  New movies/dates are not time-critical; seat
+  # changes for watched shows still arrive within the fast lane.
+  DISCOVERY_INTERVAL = "300"
+  DISCOVERY_FUTURE_DATES = "3"
+  POLL_FAR_MIN = "180"
+  POLL_FAR_MAX = "300"
+  ALL_DATES_REFRESH = "300"
