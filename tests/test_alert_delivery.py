@@ -170,6 +170,64 @@ async def test_a_movie_is_not_repeated_beyond_the_daily_limit(db, test_settings,
     i18n.set_language("ar")
 
 
+async def test_new_subscription_defaults_to_hourly(db):
+    user = await db.get_or_create_user(4106)
+    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None
+    assert sub["delivery"] == "hourly"
+
+
+async def test_default_migration_is_one_time(db):
+    user = await db.get_or_create_user(4107)
+    await db.upsert_subscription(int(user["id"]), [], [], None, True, delivery="instant")
+    await db.execute("DELETE FROM bot_meta WHERE key = 'delivery_hourly_default'")
+
+    await db.init_schema()
+
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None
+    assert sub["delivery"] == "hourly"
+
+    # A deliberate choice made later is not rewritten on the next start.
+    await db.set_subscription_delivery(int(user["id"]), "instant")
+    await db.init_schema()
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None
+    assert sub["delivery"] == "instant"
+
+
+async def test_single_card_adds_synopsis_and_trailer(db, test_settings, clock):
+    i18n.set_language("ar")
+    await _subscriber(db, test_settings, 4108)
+    sender = Sender()
+    broadcaster = Broadcaster(test_settings, db, sender, clock=clock)
+    movie = Movie(
+        "m1",
+        "Dune",
+        "dune",
+        "vox",
+        synopsis="A young heir travels to a desert planet to protect his family.",
+        trailer_url="https://video.example/dune",
+        duration_minutes=155,
+    )
+    event = _event("NEW_DATE_OPENED", Branch("madina", "Madinaty", "vox"), movie)
+
+    assert await broadcaster.process([event], now=clock()) == 1
+
+    text = str(sender.sent[0]["text"])
+    assert "📝" in text and "desert planet" in text
+    urls = [
+        button.url
+        for row in sender.sent[0]["keyboard"].inline_keyboard
+        for button in row
+        if button.url
+    ]
+    assert "https://video.example/dune" in urls
+    i18n.set_language("ar")
+
+
 async def test_switching_delivery_never_turns_alerts_on(db):
     user = await db.get_or_create_user(4105)
     await db.upsert_subscription(int(user["id"]), [], [], None, False)

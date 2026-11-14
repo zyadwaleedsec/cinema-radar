@@ -590,7 +590,7 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
 
 
 def delivery_keyboard(current: str | None = None) -> Any:
-    current = (current or "instant").lower()
+    current = (current or "hourly").lower()
 
     def label(mode: str, text: str) -> str:
         return f"{'✅' if current == mode else '•'} {text}"
@@ -711,6 +711,7 @@ def discovery_keyboard(
     page_url: str | None = None,
     page_label: str | None = None,
     booking_label: str | None = None,
+    trailer_url: str | None = None,
 ) -> Any:
     rows = []
     if booking_url:
@@ -719,6 +720,8 @@ def discovery_keyboard(
         )
     if page_url:
         rows.append([_btn(page_label or strings.BTN_MOVIE_PAGE, url=page_url)])
+    if trailer_url:
+        rows.append([_btn(strings.BTN_TRAILER, url=trailer_url)])
     rows.append([_btn(strings.BTN_WATCH_MOVIE, f"dw:{token}")])
     rows.append([_btn(strings.BTN_STOP_ALERTS, "ds:stop")])
     return _markup(rows)

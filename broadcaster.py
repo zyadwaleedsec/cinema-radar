@@ -181,7 +181,7 @@ class Broadcaster:
                 matching = self._filter_events(sub, events, sub_watches)
                 if not matching:
                     continue
-                if str(sub.get("delivery") or "instant").lower() == "instant":
+                if str(sub.get("delivery") or "hourly").lower() == "instant":
                     # A film's first showtimes usually appear at several
                     # branches within one scan pass.  Hold only that kind for a
                     # short window so the user gets one "started in N branches"
@@ -249,7 +249,7 @@ class Broadcaster:
                 # Alerts were switched off after these events were queued.
                 await self.db.delete_discovery_queue([int(row["id"]) for row in items])
                 continue
-            delivery = str(sub.get("delivery") or "instant").lower()
+            delivery = str(sub.get("delivery") or "hourly").lower()
             if delivery == "instant":
                 due = [row for row in items if float(row["due_at"] or 0) <= now]
                 if not due:
@@ -386,6 +386,12 @@ class Broadcaster:
                 )
                 if facts:
                     text += f"\n\n{facts}"
+                synopsis = strings.synopsis_line(first.movie.synopsis)
+                if synopsis:
+                    text += f"\n\n{synopsis}"
+                imax = strings.imax_line(first.movie.imax_status)
+                if imax:
+                    text += f"\n\n{imax}"
                 text += f"\n\n{strings.alert_sent_at(strings.format_clock(clock_text(now, self.settings.timezone)))}"
                 followup = await self._followup_note(telegram_id, [first], now)
                 if followup:
@@ -411,9 +417,12 @@ class Broadcaster:
                     booking_url=None,
                     page_url=movie_url,
                     page_label=strings.BTN_MOVIE_PAGE,
+                    trailer_url=first.movie.trailer_url,
                 )
                 if movie_url
-                else discovery_keyboard(token=token, booking_url=None)
+                else discovery_keyboard(
+                    token=token, booking_url=None, trailer_url=first.movie.trailer_url
+                )
             )
             try:
                 await self.sender.send(
@@ -780,6 +789,7 @@ class Broadcaster:
             page_url=page_url,
             page_label=page_label,
             booking_label=booking_label,
+            trailer_url=first.movie.trailer_url if len(events) == 1 else None,
         )
         return text, keyboard
 
@@ -1062,6 +1072,12 @@ def _event_text(
     )
     if facts:
         text += f"\n\n{facts}"
+    synopsis = strings.synopsis_line(event.movie.synopsis)
+    if synopsis:
+        text += f"\n\n{synopsis}"
+    imax = strings.imax_line(event.movie.imax_status)
+    if imax:
+        text += f"\n\n{imax}"
     if sent_at:
         text += f"\n\n{strings.alert_sent_at(strings.format_clock(sent_at))}"
     if followup:

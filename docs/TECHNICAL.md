@@ -696,7 +696,10 @@ alert; several updates about one movie keep that movie's poster. The digest
 stores each movie's
 branch, date, every showtime seen, artwork and booking URL as JSON in
 `discovery_actions.payload`; tapping "watch a movie" therefore creates the
-watch locally instead of fetching showtimes again.
+watch locally instead of fetching showtimes again. A single-movie card also
+shows a short synopsis line (220 characters, cut at a word boundary), the IMAX
+verdict when it is known, and a **Watch trailer** button next to the movie and
+watch buttons. Multi-movie digests stay compact and keep those extras off.
 
 To keep one cinema from repeating itself, a movie's schedule updates at the
 same branch are announced at most once per `DISCOVERY_MOVIE_COOLDOWN` (six
@@ -707,13 +710,15 @@ waves are still recorded in the branch state, so they are not announced late;
 a different film at that cinema alerts normally.
 
 Users choose how discovery cards arrive from **Settings → Alert frequency**:
-`instant` (default), `hourly` or `daily` (at `DISCOVERY_DIGEST_HOUR`, 21:00
+`hourly` (default), `instant` or `daily` (at `DISCOVERY_DIGEST_HOUR`, 21:00
 local by default). Watch alerts are always instant; the setting only affects
 discovery. Deferred cards are stored as JSON in `discovery_queue` (one row per
 event, joined to its subscription), so a deploy or restart inside the window
 does not lose them. A worker checks the queue every `DELIVERY_FLUSH_SECONDS`
 and sends one digest per subscriber when its hour or day is due. The queue
 keeps rows for three days at most, then the maintenance pass removes them.
+The hourly default is applied once to installations that still carry the
+original `instant` default; a later explicit choice is never rewritten.
 
 A film's first showtime at several branches would otherwise produce one
 `NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait

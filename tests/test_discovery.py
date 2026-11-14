@@ -453,7 +453,7 @@ async def test_5000_subscribers_respect_telegram_rate(db, test_settings, clock):
 async def test_existing_all_types_subscription_is_upgraded(db):
     old = '["NEW_MOVIE","NEW_DATE_OPENED","NEW_SHOWTIMES"]'
     user = await db.get_or_create_user(904)
-    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+    await db.upsert_subscription(int(user["id"]), [], [], None, True, delivery="instant")
     await db.execute(
         "UPDATE subscriptions SET event_types = ? WHERE user_id = ?",
         (old, user["id"]),
@@ -470,7 +470,7 @@ async def test_deliberate_subset_is_not_upgraded(db):
     await db.get_or_create_user(905)
     user = await db.get_user(905)
     assert user is not None
-    await db.upsert_subscription(int(user["id"]), [], ["NEW_MOVIE", "NEW_SHOWTIMES"], None, True)
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_MOVIE", "NEW_SHOWTIMES"], None, True, delivery="instant")
 
     await db.init_schema()
 

@@ -11,6 +11,22 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-11-15
+
+### Added
+
+- **Richer alert cards.** A single-movie card now carries a short synopsis
+  (220 characters, cut at a word boundary), the IMAX verdict when it is known,
+  and a **Watch trailer** button. Watch alerts and reminders show the synopsis
+  too; multi-movie digests stay compact.
+
+### Changed
+
+- **Hourly digest is now the default** for discovery alerts, for new and
+  existing users. The original `instant` default is migrated once, so a user
+  who explicitly picks instant later keeps it. Watches are still instant, and
+  Settings still offers instant, hourly and daily.
+
 ## [4.4.1] - 2026-11-15
 
 ### Changed

@@ -179,7 +179,7 @@ def test_booking_opened_card_has_its_own_copy():
 async def test_new_showtimes_subscribers_also_hear_when_booking_opens(db, test_settings):
     user = await db.get_or_create_user(953, watch_limit=test_settings.free_watch_limit)
     await db.set_user_language(953, "en")
-    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True)
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant")
 
     sender = _Sender()
     broadcaster = Broadcaster(test_settings, db, sender)
@@ -201,7 +201,7 @@ async def test_one_broken_subscriber_does_not_block_the_rest(db, test_settings):
     for telegram_id in (961, 962):
         user = await db.get_or_create_user(telegram_id, watch_limit=test_settings.free_watch_limit)
         await db.set_user_language(telegram_id, "ar")
-        await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True)
+        await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant")
 
     sender = _Sender()
     broadcaster = Broadcaster(test_settings, db, sender)
@@ -232,7 +232,7 @@ async def test_one_broken_subscriber_does_not_block_the_rest(db, test_settings):
 async def test_broadcast_resolves_and_sends_the_tmdb_poster(db, test_settings):
     user = await db.get_or_create_user(950, watch_limit=test_settings.free_watch_limit)
     await db.set_user_language(950, "ar")
-    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True)
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant")
 
     sender = _Sender()
     posters = _Posters()
@@ -260,7 +260,7 @@ async def test_multi_movie_digest_uses_the_bot_logo(db, test_settings):
 
     user = await db.get_or_create_user(952, watch_limit=test_settings.free_watch_limit)
     await db.set_user_language(952, "ar")
-    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+    await db.upsert_subscription(int(user["id"]), [], [], None, True, delivery="instant")
 
     sender = _Sender()
     posters = _Posters()
@@ -292,7 +292,7 @@ async def test_multi_movie_digest_uses_the_bot_logo(db, test_settings):
 async def test_many_updates_about_one_movie_keep_its_poster(db, test_settings):
     user = await db.get_or_create_user(953, watch_limit=test_settings.free_watch_limit)
     await db.set_user_language(953, "ar")
-    await db.upsert_subscription(int(user["id"]), [], [], None, True)
+    await db.upsert_subscription(int(user["id"]), [], [], None, True, delivery="instant")
 
     sender = _Sender()
     posters = _Posters()
@@ -486,7 +486,7 @@ async def test_digest_alert_links_to_the_cinema_page(db, test_settings):
 async def _subscribe(db, test_settings, telegram_id: int, kinds: list[str]) -> dict:
     user = await db.get_or_create_user(telegram_id, watch_limit=test_settings.free_watch_limit)
     await db.set_user_language(telegram_id, "ar")
-    await db.upsert_subscription(int(user["id"]), [], kinds, None, True)
+    await db.upsert_subscription(int(user["id"]), [], kinds, None, True, delivery="instant")
     return user
 
 

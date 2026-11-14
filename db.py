@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     event_types TEXT NOT NULL DEFAULT '["NEW_MOVIE","NEW_DATE_OPENED","NEW_SHOWTIMES","UPCOMING_MOVIE"]',
     hall_type TEXT,
     active INTEGER NOT NULL DEFAULT 0,
-    delivery TEXT NOT NULL DEFAULT 'instant',
+    delivery TEXT NOT NULL DEFAULT 'hourly',
     last_digest_at TEXT,
     created_at TEXT NOT NULL
 );
@@ -294,7 +294,7 @@ class Database:
         await self._ensure_column("discovery_actions", "provider", "TEXT NOT NULL DEFAULT 'vox'")
         await self._ensure_column("discovery_actions", "payload", "TEXT")
         await self._ensure_column(
-            "subscriptions", "delivery", "TEXT NOT NULL DEFAULT 'instant'"
+            "subscriptions", "delivery", "TEXT NOT NULL DEFAULT 'hourly'"
         )
         await self._ensure_column("subscriptions", "last_digest_at", "TEXT")
         await self.execute(
@@ -327,6 +327,13 @@ class Database:
         )
         await self._migrate_subscription_event_types()
         await self._migrate_subscription_branch_ids()
+        if await self.get_meta("delivery_hourly_default") != "done":
+            # The feature shipped with "instant"; hourly is the calmer default.
+            # This runs once, so a user who later picks instant keeps it.
+            await self.execute(
+                "UPDATE subscriptions SET delivery = 'hourly' WHERE delivery = 'instant'"
+            )
+            await self.set_meta("delivery_hourly_default", "done")
 
     async def _migrate_subscription_event_types(self) -> None:
         """Add the Coming Soon release event to rows holding the old default.
@@ -1361,11 +1368,13 @@ class Database:
     ) -> None:
         created = utc_now_iso()
         if delivery is None:
-            # Filters and toggles never change the delivery mode.
+            # Filters and toggles never change the delivery mode; a brand new
+            # row starts with the hourly default.
             await self.execute(
                 """
-                INSERT INTO subscriptions (user_id, branch_ids, event_types, hall_type, active, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO subscriptions
+                    (user_id, branch_ids, event_types, hall_type, active, delivery, created_at)
+                VALUES (?, ?, ?, ?, ?, 'hourly', ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     branch_ids = excluded.branch_ids,
                     event_types = excluded.event_types,

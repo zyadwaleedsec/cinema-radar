@@ -445,6 +445,9 @@ class Notifier:
         )
         if facts:
             text += f"\n\n{facts}"
+        synopsis = strings.synopsis_line(watch.get("synopsis"))
+        if synopsis:
+            text += f"\n\n{synopsis}"
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
             text += f"\n\n{imax}"
@@ -521,6 +524,9 @@ class Notifier:
         )
         if facts:
             text += f"\n\n\n{facts}"
+        synopsis = strings.synopsis_line(watch.get("synopsis"))
+        if synopsis:
+            text += f"\n\n\n{synopsis}"
         imax = strings.imax_line(watch.get("imax_status"))
         if imax:
             text += f"\n\n\n{imax}"

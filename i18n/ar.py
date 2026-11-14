@@ -1777,6 +1777,18 @@ def movie_facts(
     return " · ".join(parts)
 
 
+def synopsis_line(text: str | None, limit: int = 220) -> str:
+    """A short, readable plot line for a single-movie card."""
+
+    value = (text or "").strip()
+    if not value:
+        return ""
+    if len(value) > limit:
+        cut = value[:limit].rsplit(" ", 1)[0].rstrip(" ,.;،")
+        value = f"{cut}…"
+    return f"📝 <i>{esc(value)}</i>"
+
+
 def alert_footer() -> str:
     return "🔔 تنبيه من مراقبة طلبتها · إحنا بنبلغك بالتغيير بس، والحجز على موقع السينما."
 
@@ -1801,7 +1813,7 @@ def delivery_label(mode: str | None) -> str:
     return {
         "hourly": "ملخص كل ساعة",
         "daily": "ملخص يومي",
-    }.get((mode or "instant").lower(), "فوري")
+    }.get((mode or "hourly").lower(), "فوري")
 
 
 def delivery_text(current: str | None = None, hour: int = 21) -> str:
@@ -1823,7 +1835,7 @@ def settings_text(
     branch_count: int,
     event_types: list[str],
     language: str | None = None,
-    delivery: str | None = "instant",
+    delivery: str | None = "hourly",
 ) -> str:
     types = "، ".join(event_type_label(t) for t in event_types) or "كل الأنواع"
     branches = "كل الفروع" if branch_count == 0 else _branches(branch_count)

@@ -159,7 +159,7 @@ def test_choices_read_the_payload_and_fall_back_to_the_row():
 async def test_broadcast_action_belongs_to_the_telegram_user(db, test_settings):
     user = await db.get_or_create_user(949)
     await db.set_user_language(949, "ar")
-    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True)
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant")
 
     broadcaster = Broadcaster(test_settings, db, _Sender())
     await broadcaster.process([_event()])
@@ -314,7 +314,7 @@ async def test_expired_alert_token_gets_a_clear_message(db):
 async def test_stopping_is_explicit_and_undo_restores_alerts(db, test_settings):
     i18n.set_language("ar")
     user = await db.get_or_create_user(953)
-    await db.upsert_subscription(int(user["id"]), [], ["NEW_MOVIE"], None, True)
+    await db.upsert_subscription(int(user["id"]), [], ["NEW_MOVIE"], None, True, delivery="instant")
     edits: list[tuple[str, object]] = []
 
     async def fake_answer(callback, text="", alert=False):

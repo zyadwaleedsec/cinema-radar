@@ -65,7 +65,7 @@ def _subscription_values(sub: dict[str, Any] | None, **overrides: Any) -> dict[s
         # and saving any preference clears a value left by an older version.
         "hall_type": None,
         "active": bool(sub.get("active")) if sub else False,
-        "delivery": (sub or {}).get("delivery") or "instant",
+        "delivery": (sub or {}).get("delivery") or "hourly",
     }
     values.update(overrides)
     return values
@@ -89,7 +89,7 @@ def _settings_view(
         len(branches),
         types or ALL_EVENT_TYPES,
         i18n.get_language(),
-        (sub or {}).get("delivery") or "instant",
+        (sub or {}).get("delivery") or "hourly",
     )
     return text, settings_keyboard(user, sub)
 
@@ -147,7 +147,7 @@ async def delivery_menu(
     await edit(
         callback,
         strings.delivery_text(
-            (sub or {}).get("delivery") or "instant", settings.discovery_digest_hour
+            (sub or {}).get("delivery") or "hourly", settings.discovery_digest_hour
         ),
         delivery_keyboard((sub or {}).get("delivery")),
     )

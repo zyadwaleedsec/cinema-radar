@@ -147,8 +147,8 @@ Detection:
 Subscriptions (in Settings):
 
 - Toggle plus filters: branches (multi-select), event types, optional format.
-- Delivery frequency: instant, hourly digest or daily digest (21:00 local by
-  default). Watch alerts stay instant.
+- Delivery frequency: hourly digest (default), instant, or daily digest (21:00
+  local by default). Watch alerts stay instant.
 - Default: ON for new users - the subscription is created automatically when
   onboarding finishes, so every cinema is covered from day one. Anyone can turn
   it off in Settings.

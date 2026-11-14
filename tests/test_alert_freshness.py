@@ -175,7 +175,7 @@ async def test_second_discovery_card_for_one_movie_is_marked_as_a_follow_up(
         user = await db.get_or_create_user(960, watch_limit=test_settings.free_watch_limit)
         await db.set_user_language(960, "en")
         await db.upsert_subscription(
-            int(user["id"]), [], ["NEW_SHOWTIMES"], None, True
+            int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant"
         )
         sender = RecordingSender()
         broadcaster = Broadcaster(test_settings, db, sender, clock=clock)
