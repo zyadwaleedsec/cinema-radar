@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.4.1] - 2026-11-15
+
+### Changed
+
+- The new-movie gathering window is now **five minutes** instead of ten, so a
+  film that opens in several branches is summarised sooner. The value stays
+  configurable with `MOVIE_OPEN_GROUP_SECONDS`.
+
 ## [4.4.0] - 2026-11-15
 
 ### Added

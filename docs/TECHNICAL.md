@@ -717,7 +717,7 @@ keeps rows for three days at most, then the maintenance pass removes them.
 
 A film's first showtime at several branches would otherwise produce one
 `NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait
-`MOVIE_OPEN_GROUP_SECONDS` (ten minutes) for that event kind only: branches that
+`MOVIE_OPEN_GROUP_SECONDS` (five minutes) for that event kind only: branches that
 list the film inside the window are merged into one card that names the cinema
 and every branch ("started in 5 branches"), with the movie page and a watch
 button for the first branch. A single-branch opening still ships the normal
@@ -919,7 +919,7 @@ from `.env`. Secrets are only read from the environment.
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
 | `CACHE_SWEEP_HOURS` | `168` | Hours between cache prunes; entries untouched for a week are dropped |
 | `DISCOVERY_DIGEST_HOUR` | `21` | Local hour of the daily discovery digest |
-| `MOVIE_OPEN_GROUP_SECONDS` | `600` | How long a new-movie card waits for other branches |
+| `MOVIE_OPEN_GROUP_SECONDS` | `300` | How long a new-movie card waits for other branches |
 | `MOVIE_ALERT_DAILY_LIMIT` | `3` | Discovery cards one movie may send a user per day |
 | `DELIVERY_FLUSH_SECONDS` | `60` | Seconds between deferred discovery queue checks |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |

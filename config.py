@@ -230,7 +230,7 @@ class Settings:
     discovery_digest_hour: int = 21
     #: How long a "new movie" alert waits so branches that list the film in the
     #: same pass are summarised as one card ("started in 5 branches").
-    movie_open_group_seconds: int = 600
+    movie_open_group_seconds: int = 5 * 60
     #: Most discovery cards a single movie may receive per user per day.
     movie_alert_daily_limit: int = 3
     #: Seconds between checks of the deferred discovery queue.
@@ -366,7 +366,7 @@ class Settings:
             discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 4),
             coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 1800),
             discovery_digest_hour=_env_int("DISCOVERY_DIGEST_HOUR", 21),
-            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 600),
+            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 5 * 60),
             movie_alert_daily_limit=_env_int("MOVIE_ALERT_DAILY_LIMIT", 3),
             delivery_flush_seconds=_env_int("DELIVERY_FLUSH_SECONDS", 60),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
