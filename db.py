@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import sqlite3
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -194,6 +195,8 @@ CREATE TABLE IF NOT EXISTS alert_log (
 );
 CREATE INDEX IF NOT EXISTS idx_alert_log_movie ON alert_log(telegram_id, sent_at);
 """
+
+logger = logging.getLogger(__name__)
 
 
 class DuplicateWatch(Exception):
@@ -1701,8 +1704,7 @@ class Database:
             await queued.close()
             await self.conn.commit()
             await self.conn.execute("PRAGMA optimize")
-            checkpoint = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-            await checkpoint.close()
+            checkpointed = await self._checkpoint()
 
         vacuumed = False
         last_vacuum = await self.get_meta("last_vacuum_at")
@@ -1717,8 +1719,7 @@ class Database:
         if due:
             async with self._write_lock:
                 await self.conn.execute("VACUUM")
-                checkpoint = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                await checkpoint.close()
+                checkpointed = await self._checkpoint()
             await self.set_meta("last_vacuum_at", now.isoformat(timespec="seconds"))
             vacuumed = True
 
@@ -1726,8 +1727,21 @@ class Database:
             "discovery_alerts_deleted": deleted,
             "discovery_queue_deleted": queued_deleted,
             "vacuumed": vacuumed,
-            "checkpointed": True,
+            "checkpointed": checkpointed,
         }
+
+    async def _checkpoint(self) -> bool:
+        """TRUNCATE the WAL unless another reader holds the table right now."""
+
+        try:
+            cursor = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            await cursor.close()
+            return True
+        except sqlite3.OperationalError as exc:
+            # The watcher or the cache can hold a read lock during startup;
+            # the next maintenance pass will checkpoint instead.
+            logger.warning("WAL checkpoint skipped: %s", exc)
+            return False
 
     # ----------------------------------------------------------------- feedback
     async def add_feedback(self, user_id: int, username: str | None, text: str) -> int:

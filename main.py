@@ -295,6 +295,9 @@ async def run() -> None:
             await asyncio.sleep(10)
 
     async def maintenance_loop() -> None:
+        # Let startup finish (cache load, first scan) before taking write and
+        # checkpoint locks on the database.
+        await asyncio.sleep(60)
         while True:
             try:
                 result = await db.run_maintenance(
