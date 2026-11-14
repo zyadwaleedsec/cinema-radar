@@ -309,6 +309,28 @@ async def run() -> None:
                 logger.exception("Database maintenance error")
             await asyncio.sleep(max(1, int(settings.maintenance_interval_hours)) * 3600)
 
+    async def cache_loop() -> None:
+        """Weekly: drop cache entries nobody refreshed for a week.
+
+        ``load()`` already sweeps truly expired rows at startup.  This job is
+        the deliberate cleanup that keeps the memory working set small without
+        touching data the bot is still using.
+        """
+
+        while True:
+            try:
+                dropped = await cache.prune(settings.cache_stale_ttl)
+                logger.info(
+                    "Cache cleanup removed %s cold entries; %s remain in memory",
+                    dropped,
+                    len(cache),
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Cache cleanup error")
+            await asyncio.sleep(max(1, int(settings.cache_sweep_hours)) * 3600)
+
     async def stats_loop() -> None:
         last_day = None
         while True:
@@ -318,9 +340,6 @@ async def run() -> None:
                 if today != last_day and now.hour >= settings.stats_update_hour:
                     await stats.record_daily(today)
                     last_day = today
-                dropped = await cache.sweep()
-                if dropped:
-                    logger.info("Cache sweep removed %s stale entries", dropped)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -358,6 +377,7 @@ async def run() -> None:
         tasks.append(asyncio.create_task(discovery_loop(), name="discovery-loop"))
         tasks.append(asyncio.create_task(stats_loop(), name="stats-loop"))
         tasks.append(asyncio.create_task(maintenance_loop(), name="maintenance-loop"))
+        tasks.append(asyncio.create_task(cache_loop(), name="cache-loop"))
         tasks.append(asyncio.create_task(freshness_loop(), name="freshness-loop"))
         tasks.append(asyncio.create_task(health_loop(), name="health-loop"))
         await watcher.sync_targets()

@@ -274,6 +274,9 @@ class Settings:
     maintenance_interval_hours: int = 6
     discovery_alert_days: int = 30
     vacuum_days: int = 7
+    #: Delete cache entries that were not refreshed for a week.  The job runs
+    #: at this interval (hours) and keeps the memory working set small.
+    cache_sweep_hours: int = 7 * 24
     # Cross-cinema watch: showtimes before this hour are "morning", at/after are
     # "evening".
     morning_end_hour: int = 17
@@ -374,6 +377,7 @@ class Settings:
             maintenance_interval_hours=_env_int("MAINTENANCE_INTERVAL_HOURS", 6),
             discovery_alert_days=_env_int("DISCOVERY_ALERT_DAYS", 30),
             vacuum_days=_env_int("VACUUM_DAYS", 7),
+            cache_sweep_hours=_env_int("CACHE_SWEEP_HOURS", 7 * 24),
             morning_end_hour=_env_int("MORNING_END_HOUR", 17),
         )
 

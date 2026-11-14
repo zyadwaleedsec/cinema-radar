@@ -68,7 +68,7 @@ else, and Settings (`/language`) changes it later.
 > provider from every region tested, so enabling it only produces failed scans.
 > Set `PROVIDERS=...,scene` on a network the site accepts if you want to try it.
 
-  Current release: **v4.2.0** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v4.3.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

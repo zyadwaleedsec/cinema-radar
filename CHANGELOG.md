@@ -11,6 +11,31 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-11-15
+
+### Added
+
+- **Weekly cache cleanup.** A background job drops every cache entry that was
+  not refreshed for seven days (old day pages, posters, closed menus, expired
+  alert-dedupe keys). The bot's memory working set stays small between
+  restarts instead of growing for weeks. The interval is configurable with
+  `CACHE_SWEEP_HOURS` (default `168`).
+
+### Changed
+
+- **Clearer alert copy in Arabic and English.** Every watch alert now says what
+  the change means and what to do next ("Booking opened for this show", "These
+  showtimes are bookable now", "the show was full and seats came back") instead
+  of short generic lines. The footer states plainly that the message comes from
+  a watch the user created and that booking happens on the cinema's site.
+- **Discovery cards explain themselves.** New-movie, new-day, new-showtime and
+  booking-opened cards say whether the first showtimes appeared, a whole day
+  went on sale, or extra sessions were added. The digest header names the
+  cinema source and the footer explains that tapping "Watch movie" sends
+  alerts for that film.
+- Reminder cards open with "Reminder about the watch you set" and explain that
+  the status shown is the latest the bot has.
+
 ## [4.2.0] - 2026-11-12
 
 ### Added

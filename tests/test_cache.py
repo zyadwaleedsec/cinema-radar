@@ -27,6 +27,21 @@ async def test_sweep_drops_entries_expired_past_the_stale_window(db):
     assert await db.scalar("SELECT COUNT(*) FROM state_cache", default=0) == 1
 
 
+async def test_prune_drops_entries_not_refreshed_for_a_week(db):
+    clock = StepClock()
+    cache = Cache(db, now=clock, max_stale=100.0)
+
+    await cache.put("cold", "x", ttl=10_000.0)
+    clock.value += 50.0
+    await cache.put("warm", "y", ttl=10_000.0)
+    clock.value += 100.0
+
+    assert await cache.prune(max_age=120.0) == 1
+    assert await cache.get("cold") is None
+    assert await cache.get("warm") is not None
+    assert await db.scalar("SELECT COUNT(*) FROM state_cache", default=0) == 1
+
+
 async def test_load_prunes_rows_that_expired_long_ago(db):
     await db.set_cache_row(
         key="ancient",

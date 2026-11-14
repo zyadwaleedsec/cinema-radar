@@ -78,6 +78,22 @@ class Cache:
         cur = await self.db.execute("DELETE FROM state_cache WHERE fetched_at + ttl < ?", (cutoff,))
         return max(int(cur.rowcount or 0), 0)
 
+    async def prune(self, max_age: float | None = None) -> int:
+        """Drop everything that has not been refreshed for ``max_age`` seconds.
+
+        The weekly maintenance job uses this instead of :meth:`sweep`: the
+        stale window keeps an entry readable for a few days after it expires,
+        while a prune removes cold data (old posters, expired menus, day pages
+        nobody opened) so memory returns to its working set.
+        """
+
+        cutoff = self._now() - (self.max_stale if max_age is None else max_age)
+        for key, entry in list(self._memory.items()):
+            if entry.fetched_at < cutoff:
+                del self._memory[key]
+        cur = await self.db.execute("DELETE FROM state_cache WHERE fetched_at < ?", (cutoff,))
+        return max(int(cur.rowcount or 0), 0)
+
     async def get(
         self, key: str, ttl: float | None = None, allow_stale: bool = False
     ) -> CacheEntry | None:

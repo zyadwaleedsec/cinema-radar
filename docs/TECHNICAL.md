@@ -898,6 +898,7 @@ from `.env`. Secrets are only read from the environment.
 | `MAINTENANCE_INTERVAL_HOURS` | `6` | Hours between database maintenance passes |
 | `DISCOVERY_ALERT_DAYS` | `30` | Days of per-user discovery counters kept |
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
+| `CACHE_SWEEP_HOURS` | `168` | Hours between cache prunes; entries untouched for a week are dropped |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
 | `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |
@@ -1152,6 +1153,10 @@ if you rely on alerts overnight.
   `VACUUM_DAYS` (the last vacuum date is stored in `bot_meta`).
 - Top-level menu callbacks are acknowledged before any rendering, so a slow
   cache build cannot leave the button spinning.
+- A dedicated cache job runs every `CACHE_SWEEP_HOURS` (weekly by default). It
+  deletes `state_cache` rows that have not been refreshed for
+  `CACHE_STALE_TTL` (seven days), so old day pages, posters and closed menus do
+  not keep accumulating in memory.
 
 ---
 

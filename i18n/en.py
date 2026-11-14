@@ -1541,7 +1541,7 @@ def watch_reminder(
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
     lines = [
-        f"⏰ <b>Here's the watch you asked about</b>\n{DIVIDER}",
+        f"⏰ <b>Reminder about the watch you set</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
@@ -1551,7 +1551,7 @@ def watch_reminder(
     ]
     if scope != "movie_all_dates":
         lines.append(f"📊 Status now: {esc(state)}")
-    lines.append("Open the page and see what's available.")
+    lines.append("That's the latest status we have — open the page to check it yourself.")
     return _blocks(*lines)
 
 
@@ -1610,7 +1610,7 @@ def alert_booking_opened(
     opened_date: str | None = None,
 ) -> str:
     return _blocks(
-        f"🎟️ <b>Booking opened</b>\n{DIVIDER}",
+        f"🎟️ <b>Booking opened for this show</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
@@ -1619,7 +1619,7 @@ def alert_booking_opened(
             f"🕐 {format_time(time)} · {esc(hall)}",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
-        "Book before it fills up.",
+        "This show is bookable now. Tap the button below and pick your seats before it fills up.",
     )
 
 
@@ -1632,18 +1632,21 @@ def alert_seats_available(
     date: str,
     previous_status: str | None = None,
 ) -> str:
-    seat_text = f"<b>{_seats(seats)}</b> available now" if seats else "Seats are available now"
     came_back = previous_status == SOLD_OUT
     title = (
         "🪑 <b>Seats came back to a show</b>"
         if came_back
         else "🪑 <b>Seats are available now</b>"
     )
-    body = (
-        f"Seats came back to this show — {seat_text}."
-        if came_back
-        else f"{seat_text} — grab them before they go."
-    )
+    if came_back and seats:
+        body = (
+            f"This show was full, and now <b>{_seats(seats)}</b> came back. "
+            "Book before it fills up again."
+        )
+    elif seats:
+        body = f"<b>{_seats(seats)}</b> are available for this show. Pick your seat below."
+    else:
+        body = "Seats are available for this show now. Open the page and pick your seat."
     return _blocks(
         f"{title}\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
@@ -1675,7 +1678,7 @@ def alert_movie_booking_opened(
             f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
-        "Book before it fills up.",
+        "These showtimes are bookable now — pick the one that suits you below.",
     )
 
 
@@ -1694,6 +1697,13 @@ def alert_movie_seats_available(
         if came_back
         else "🪑 <b>Seats are available for this movie</b>"
     )
+    if came_back:
+        body = (
+            "These shows were full, and seats are available again. "
+            "Pick your showtime below."
+        )
+    else:
+        body = "Seats are available for this movie now. Pick your showtime below."
     return _blocks(
         f"{title}\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
@@ -1703,7 +1713,7 @@ def alert_movie_seats_available(
             f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} now available" if seats else "",
         ),
-        "Go grab them.",
+        body,
     )
 
 
@@ -1724,7 +1734,7 @@ def alert_new_date(
             f"🎭 {esc(hall)}" if hall else "",
             f"🕘 {times_text}" if times_text else "",
         ),
-        "Booking is now open for the whole day — pick your showtime.",
+        "Booking is now open for every show that day — pick your showtime below.",
     )
 
 
@@ -1745,7 +1755,7 @@ def alert_new_showtimes(
             f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
         ),
-        "Open the page and see what's available.",
+        "These showtimes are bookable now. Open the list below and pick the one that suits you.",
     )
 
 
@@ -1783,7 +1793,7 @@ def movie_facts(
 
 
 def alert_footer() -> str:
-    return "Cinema Radar · we only alert — booking happens on the cinema site."
+    return "🔔 An alert from a watch you created · We only report changes; booking happens on the cinema's site."
 
 
 def alert_followup(previous_clock: str) -> str:
@@ -2105,7 +2115,7 @@ def discovery_new_movie(
         f"📅 From {relative_date(date)}" if date else "",
         f"🎭 {esc(hall)}" if hall else "",
         f"🪑 {_seats(seats)} available" if seats else "",
-        "✨ <i>First showtimes are live — book early.</i>",
+        "✨ <i>Its first showtimes are live — you can book now.</i>",
     )
 
 
@@ -2123,7 +2133,7 @@ def discovery_new_date(
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
-        "🎟️ <i>Booking is now open for that day — pick your showtime.</i>",
+        "🎟️ <i>Booking is now open for a whole new day — pick your showtime below.</i>",
     )
 
 
@@ -2145,7 +2155,7 @@ def discovery_new_showtimes(
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}",
         f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
-        "🍿 <i>Pick your show and go — before the good seats go.</i>",
+        "🍿 <i>These showtimes are bookable now — pick the one that suits you.</i>",
     )
 
 
@@ -2167,7 +2177,7 @@ def discovery_booking_opened(
         f"📅 Screening: {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}",
-        "🏁 <i>Seats are on sale now — book before they go.</i>",
+        "🏁 <i>These shows are on sale now — book below before they fill up.</i>",
     )
 
 
@@ -2180,13 +2190,13 @@ def discovery_upcoming_released(
     seats: int | None = None,
 ) -> str:
     return _blocks(
-        "🍿 <b>Finally — the movie you were waiting for is here</b>",
+        "🍿 <b>The movie you were waiting for is here</b>",
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 From {relative_date(date)}" if date else "",
         f"🎭 {esc(hall)}" if hall else "",
         f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
-        "🎬 <i>Book before it fills up.</i>",
+        "🎬 <i>Its first showtimes are live — you can book now.</i>",
     )
 
 
@@ -2202,16 +2212,22 @@ def discovery_digest(
 ) -> str:
     body = "\n\n".join(lines)
     more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
-    header = f"🍿 <b>{_count(count, 'new update', 'new updates')}</b>"
+    header = f"🍿 <b>{_count(count, 'new update', 'new updates')} from your cinemas</b>"
     stamp = alert_sent_at(format_clock(sent_at)) if sent_at else ""
     page_line = (
         f"📄 Page {page} of {pages} · {_count(len(lines), 'update', 'updates')}"
         if pages > 1
         else ""
     )
-    footer = "👀 <i>Pick what you like and start watching it.</i>"
+    footer = (
+        "👀 <i>If a movie catches your eye, tap “Watch movie” and we'll alert you "
+        "when anything changes.</i>"
+    )
     if page and pages and page < pages:
-        footer = "👀 <i>Pick what you like — the rest arrives in the next message.</i>"
+        footer = (
+            "👀 <i>If a movie catches your eye, tap “Watch movie” — the rest of the "
+            "updates arrive in the next message.</i>"
+        )
     sections = [
         header,
         stamp,
@@ -2229,7 +2245,7 @@ def discovery_watch_prompt() -> str:
     return _blocks(
         "🔔 <b>Which movie do you want to watch?</b>",
         DIVIDER,
-        "Pick a movie from the updates above:",
+        "Pick the movie you want to hear about:",
     )
 
 
