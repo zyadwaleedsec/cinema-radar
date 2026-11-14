@@ -24,8 +24,8 @@ from keyboards import (
 
 router = Router(name="common")
 
-# Resolve the copy at call time so onboarding follows the chosen language.
-ONBOARD_SCREENS = ("onboard_intro", "onboard_alerts", "onboard_safety")
+# A new user sees one welcome screen, then the real three-step add flow.
+ONBOARD_SCREENS = ("onboard_intro",)
 
 
 async def ensure_default_subscription(db: Database, user_id: int) -> None:
@@ -142,7 +142,7 @@ async def start(
         deeplinks.remember(message.from_user.id, payload)
     await send(
         message,
-        f"{strings.onboard_progress(0)}\n\n\n{strings.onboard_intro(_telegram_name(message))}",
+        f"{strings.onboard_intro(_telegram_name(message))}",
         onboarding_keyboard(0),
     )
 
@@ -164,39 +164,45 @@ async def onboarding_step(
 ) -> None:
     step = (callback.data or "").split(":", 1)[1]
     if step == "done":
-        await db.mark_user_onboarded(callback.from_user.id)
-        await state.clear()
-        user = await db.get_or_create_user(
-            callback.from_user.id, watch_limit=settings.free_watch_limit
+        handled = await _finish_onboarding(
+            callback,
+            state,
+            db,
+            settings,
+            cache,
+            provider,
+            providers,
+            metadata,
         )
-        # Movie/showtime alerts are on by default for new users, so a fresh
-        # account hears about every cinema from day one without extra taps.
-        await ensure_default_subscription(db, int(user["id"]))
-        payload = deeplinks.take(callback.from_user.id)
-        if (
-            payload
-            and callback.message is not None
-            and await handle_deep_link(
-                callback.message,
-                payload,
-                state,
-                db,
-                settings,
-                cache,
-                provider,
-                telegram_id=callback.from_user.id,
-                providers=providers,
-                metadata=metadata,
+        if not handled and callback.message is not None:
+            user = await db.get_or_create_user(
+                callback.from_user.id, watch_limit=settings.free_watch_limit
             )
-        ):
+            await edit(
+                callback,
+                await dashboard_text(db, user, settings, _telegram_name_callback(callback)),
+                main_menu_keyboard(),
+            )
+        await callback.answer()
+        return
+    if step == "start":
+        handled = await _finish_onboarding(
+            callback,
+            state,
+            db,
+            settings,
+            cache,
+            provider,
+            providers,
+            metadata,
+        )
+        if handled:
             await callback.answer()
             return
-        await edit(
-            callback,
-            await dashboard_text(db, user, settings, _telegram_name_callback(callback)),
-            main_menu_keyboard(),
-        )
-        await callback.answer()
+        # Straight into the real flow: cinema → branch → ... → watch.
+        from handlers.watches import add_start
+
+        await add_start(callback, state, cache, settings, provider, providers)
         return
     if not step.isdigit() or not (0 <= int(step) < len(ONBOARD_SCREENS)):
         await callback.answer(strings.error_expired(), show_alert=True)
@@ -204,12 +210,47 @@ async def onboarding_step(
     index = int(step)
     screen = getattr(strings, ONBOARD_SCREENS[index])
     text = screen(_telegram_name_callback(callback)) if index == 0 else screen()
-    await edit(
-        callback,
-        f"{strings.onboard_progress(index)}\n\n\n{text}",
-        onboarding_keyboard(index),
-    )
+    await edit(callback, text, onboarding_keyboard(index))
     await callback.answer()
+
+
+async def _finish_onboarding(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    cache: Any,
+    provider: Any,
+    providers: Any,
+    metadata: Any,
+) -> bool:
+    """Mark the account ready and resume a parked deep link if there is one."""
+
+    await db.mark_user_onboarded(callback.from_user.id)
+    await state.clear()
+    user = await db.get_or_create_user(
+        callback.from_user.id, watch_limit=settings.free_watch_limit
+    )
+    # Movie/showtime alerts are on by default for new users, so a fresh
+    # account hears about every cinema from day one without extra taps.
+    await ensure_default_subscription(db, int(user["id"]))
+    payload = deeplinks.take(callback.from_user.id)
+    if not payload or callback.message is None:
+        return False
+    return bool(
+        await handle_deep_link(
+            callback.message,
+            payload,
+            state,
+            db,
+            settings,
+            cache,
+            provider,
+            telegram_id=callback.from_user.id,
+            providers=providers,
+            metadata=metadata,
+        )
+    )
 
 
 def _telegram_name_callback(callback: CallbackQuery) -> str:

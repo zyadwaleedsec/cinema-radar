@@ -434,6 +434,11 @@ async def test_5000_subscribers_respect_telegram_rate(db, test_settings, clock):
         event_key="NEW_MOVIE:almaza:HO9",
     )
     sent = await broadcaster.process([event], now=clock())
+    # A new-movie card waits briefly so branches listing it in the same pass
+    # are summarised in one card; the queued card then goes out on the flush.
+    assert sent == 0
+    clock.advance(test_settings.movie_open_group_seconds + 1)
+    sent = await broadcaster.flush_due(now=clock())
     assert sent == 5000
     assert len(bot.times) == 5000
 

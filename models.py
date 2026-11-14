@@ -192,6 +192,56 @@ class DiscoveryEvent:
     #: session is often Standard even when a MAX one exists).
     sessions: tuple[Showtime, ...] = ()
 
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-safe snapshot used by the deferred discovery queue."""
+
+        return {
+            "kind": self.kind,
+            "branch": asdict(self.branch),
+            "movie": asdict(self.movie),
+            "date": self.date,
+            "showtime": self.showtime.to_dict() if self.showtime is not None else None,
+            "booking_url": self.booking_url,
+            "event_key": self.event_key,
+            "times": list(self.times),
+            "released": self.released,
+            "sessions": [session.to_dict() for session in self.sessions],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DiscoveryEvent:
+        """Rebuild a queued event; unknown future fields are ignored."""
+
+        branch_data = data.get("branch") or {}
+        movie_data = data.get("movie") or {}
+        showtime_data = data.get("showtime")
+        return cls(
+            kind=str(data.get("kind") or ""),
+            branch=Branch(
+                **{
+                    key: branch_data.get(key)
+                    for key in Branch.__dataclass_fields__
+                    if key in branch_data
+                }
+            ),
+            movie=Movie(
+                **{
+                    key: movie_data.get(key)
+                    for key in Movie.__dataclass_fields__
+                    if key in movie_data
+                }
+            ),
+            date=data.get("date"),
+            showtime=Showtime.from_dict(showtime_data) if showtime_data else None,
+            booking_url=data.get("booking_url"),
+            event_key=str(data.get("event_key") or ""),
+            times=tuple(data.get("times") or ()),
+            released=bool(data.get("released")),
+            sessions=tuple(
+                Showtime.from_dict(session) for session in data.get("sessions") or ()
+            ),
+        )
+
 
 def showtime_map(showtimes: Iterable[Showtime]) -> dict[str, Showtime]:
     return {st.key: st for st in showtimes}

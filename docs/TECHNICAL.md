@@ -706,6 +706,25 @@ near-identical "new showtimes" card for the same film and cinema. The suppressed
 waves are still recorded in the branch state, so they are not announced late;
 a different film at that cinema alerts normally.
 
+Users choose how discovery cards arrive from **Settings → Alert frequency**:
+`instant` (default), `hourly` or `daily` (at `DISCOVERY_DIGEST_HOUR`, 21:00
+local by default). Watch alerts are always instant; the setting only affects
+discovery. Deferred cards are stored as JSON in `discovery_queue` (one row per
+event, joined to its subscription), so a deploy or restart inside the window
+does not lose them. A worker checks the queue every `DELIVERY_FLUSH_SECONDS`
+and sends one digest per subscriber when its hour or day is due. The queue
+keeps rows for three days at most, then the maintenance pass removes them.
+
+A film's first showtime at several branches would otherwise produce one
+`NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait
+`MOVIE_OPEN_GROUP_SECONDS` (ten minutes) for that event kind only: branches that
+list the film inside the window are merged into one card that names the cinema
+and every branch ("started in 5 branches"), with the movie page and a watch
+button for the first branch. A single-branch opening still ships the normal
+card at the end of the window. Independent of the mode, one movie can generate
+at most `MOVIE_ALERT_DAILY_LIMIT` (three) discovery cards per user per day,
+counted from `alert_log`; this stops a rolling release from filling the chat.
+
 The state also records which sessions already carry a real booking link
 (`bookable`, plus the dates whose booking state is fully known in
 `bookable_dates`). VOX lists a pre-sale session as a grey placeholder long
@@ -899,6 +918,10 @@ from `.env`. Secrets are only read from the environment.
 | `DISCOVERY_ALERT_DAYS` | `30` | Days of per-user discovery counters kept |
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
 | `CACHE_SWEEP_HOURS` | `168` | Hours between cache prunes; entries untouched for a week are dropped |
+| `DISCOVERY_DIGEST_HOUR` | `21` | Local hour of the daily discovery digest |
+| `MOVIE_OPEN_GROUP_SECONDS` | `600` | How long a new-movie card waits for other branches |
+| `MOVIE_ALERT_DAILY_LIMIT` | `3` | Discovery cards one movie may send a user per day |
+| `DELIVERY_FLUSH_SECONDS` | `60` | Seconds between deferred discovery queue checks |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
 | `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |

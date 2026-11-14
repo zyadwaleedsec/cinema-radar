@@ -147,7 +147,9 @@ Detection:
 Subscriptions (in Settings):
 
 - Toggle plus filters: branches (multi-select), event types, optional format.
-- Default: ON for new users — the subscription is created automatically when
+- Delivery frequency: instant, hourly digest or daily digest (21:00 local by
+  default). Watch alerts stay instant.
+- Default: ON for new users - the subscription is created automatically when
   onboarding finishes, so every cinema is covered from day one. Anyone can turn
   it off in Settings.
 
@@ -218,8 +220,8 @@ Inline keyboards only, minimal typing, three short onboarding screens on first
   the matching movie.
 - **My watches**: paged list with per-watch management (format filter, alert
   mode, remove), "remove all" with confirmation, and a clear empty state.
-- **Settings**: cancellation alerts, discovery subscription and its filters,
-  data controls.
+- **Settings**: cancellation alerts, discovery subscription, delivery frequency
+  and its filters, data controls.
 - **Support**: the manual donation flow.
 - **Feedback**: one free-text message forwarded to the admin.
 - Every screen keeps Back/Home navigation and breadcrumbs.

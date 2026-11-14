@@ -94,9 +94,20 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     event_types TEXT NOT NULL DEFAULT '["NEW_MOVIE","NEW_DATE_OPENED","NEW_SHOWTIMES","UPCOMING_MOVIE"]',
     hall_type TEXT,
     active INTEGER NOT NULL DEFAULT 0,
+    delivery TEXT NOT NULL DEFAULT 'instant',
+    last_digest_at TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_subscriptions_active ON subscriptions(active);
+
+CREATE TABLE IF NOT EXISTS discovery_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscription_id INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+    due_at REAL NOT NULL DEFAULT 0,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_discovery_queue_sub ON discovery_queue(subscription_id, id);
 
 CREATE TABLE IF NOT EXISTS known_state (
     branch_id TEXT PRIMARY KEY,
@@ -279,6 +290,14 @@ class Database:
         await self._ensure_column("discovery_actions", "user_id", "INTEGER")
         await self._ensure_column("discovery_actions", "provider", "TEXT NOT NULL DEFAULT 'vox'")
         await self._ensure_column("discovery_actions", "payload", "TEXT")
+        await self._ensure_column(
+            "subscriptions", "delivery", "TEXT NOT NULL DEFAULT 'instant'"
+        )
+        await self._ensure_column("subscriptions", "last_digest_at", "TEXT")
+        await self.execute(
+            "CREATE INDEX IF NOT EXISTS idx_discovery_queue_sub "
+            "ON discovery_queue(subscription_id, id)"
+        )
         await self.execute(
             "CREATE INDEX IF NOT EXISTS idx_discovery_actions_created "
             "ON discovery_actions(created_at)"
@@ -1335,16 +1354,42 @@ class Database:
         event_types: list[str],
         hall_type: str | None,
         active: bool,
+        delivery: str | None = None,
     ) -> None:
+        created = utc_now_iso()
+        if delivery is None:
+            # Filters and toggles never change the delivery mode.
+            await self.execute(
+                """
+                INSERT INTO subscriptions (user_id, branch_ids, event_types, hall_type, active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    branch_ids = excluded.branch_ids,
+                    event_types = excluded.event_types,
+                    hall_type = excluded.hall_type,
+                    active = excluded.active
+                """,
+                (
+                    user_id,
+                    json.dumps(branch_ids, ensure_ascii=False),
+                    json.dumps(event_types, ensure_ascii=False),
+                    hall_type,
+                    1 if active else 0,
+                    created,
+                ),
+            )
+            return
         await self.execute(
             """
-            INSERT INTO subscriptions (user_id, branch_ids, event_types, hall_type, active, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO subscriptions
+                (user_id, branch_ids, event_types, hall_type, active, delivery, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
                 branch_ids = excluded.branch_ids,
                 event_types = excluded.event_types,
                 hall_type = excluded.hall_type,
-                active = excluded.active
+                active = excluded.active,
+                delivery = excluded.delivery
             """,
             (
                 user_id,
@@ -1352,7 +1397,8 @@ class Database:
                 json.dumps(event_types, ensure_ascii=False),
                 hall_type,
                 1 if active else 0,
-                utc_now_iso(),
+                delivery,
+                created,
             ),
         )
 
@@ -1379,6 +1425,82 @@ class Database:
             WHERE s.active = 1
             """
         )
+
+    async def set_subscription_delivery(self, user_id: int, delivery: str) -> None:
+        """Change how discovery alerts are delivered; never touches ``active``."""
+
+        await self.execute(
+            "UPDATE subscriptions SET delivery = ? WHERE user_id = ?",
+            (delivery, user_id),
+        )
+
+    async def set_subscription_digest_at(self, subscription_id: int, at: str) -> None:
+        await self.execute(
+            "UPDATE subscriptions SET last_digest_at = ? WHERE id = ?",
+            (at, subscription_id),
+        )
+
+    # --------------------------------------------------- deferred discovery queue
+    async def enqueue_discovery_events(
+        self, subscription_id: int, payloads: Sequence[str], due_at: float = 0.0
+    ) -> None:
+        if not payloads:
+            return
+        created = utc_now_iso()
+        await self.conn.executemany(
+            """
+            INSERT INTO discovery_queue (subscription_id, due_at, payload, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            [(subscription_id, due_at, payload, created) for payload in payloads],
+        )
+        await self.conn.commit()
+
+    async def pending_discovery_queue(self) -> list[dict[str, Any]]:
+        return await self.fetchall(
+            """
+            SELECT q.id, q.subscription_id, q.due_at, q.payload,
+                   s.delivery, s.last_digest_at, s.branch_ids, s.event_types,
+                   s.active AS subscription_active,
+                   s.user_id, u.telegram_id, u.is_supporter, u.lang
+            FROM discovery_queue q
+            JOIN subscriptions s ON s.id = q.subscription_id
+            JOIN users u ON u.id = s.user_id
+            ORDER BY q.id
+            """
+        )
+
+    async def delete_discovery_queue(self, ids: Sequence[int]) -> None:
+        if not ids:
+            return
+        placeholders = ", ".join("?" for _ in ids)
+        await self.execute(
+            f"DELETE FROM discovery_queue WHERE id IN ({placeholders})", tuple(ids)
+        )
+
+    async def prune_discovery_queue(self, before_iso: str) -> int:
+        """Drop queued events older than the retention cutoff."""
+
+        cur = await self.execute(
+            "DELETE FROM discovery_queue WHERE created_at < ?", (before_iso,)
+        )
+        return max(int(cur.rowcount or 0), 0)
+
+    async def movie_alert_counts(
+        self, telegram_id: int, since_iso: str
+    ) -> dict[tuple[str, str], int]:
+        """How many cards already covered each movie for this user today."""
+
+        rows = await self.fetchall(
+            """
+            SELECT provider, movie_id, COUNT(*) AS total
+            FROM alert_log
+            WHERE telegram_id = ? AND sent_at >= ?
+            GROUP BY provider, movie_id
+            """,
+            (telegram_id, since_iso),
+        )
+        return {(row["provider"], row["movie_id"]): int(row["total"]) for row in rows}
 
     # -------------------------------------------------------------------- cache
     async def set_cache_row(
@@ -1571,6 +1693,12 @@ class Database:
             )
             deleted = max(0, int(cur.rowcount or 0))
             await cur.close()
+            queue_cutoff = (now - timedelta(days=3)).isoformat(timespec="seconds")
+            queued = await self.conn.execute(
+                "DELETE FROM discovery_queue WHERE created_at < ?", (queue_cutoff,)
+            )
+            queued_deleted = max(0, int(queued.rowcount or 0))
+            await queued.close()
             await self.conn.commit()
             await self.conn.execute("PRAGMA optimize")
             checkpoint = await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -1596,6 +1724,7 @@ class Database:
 
         return {
             "discovery_alerts_deleted": deleted,
+            "discovery_queue_deleted": queued_deleted,
             "vacuumed": vacuumed,
             "checkpointed": True,
         }

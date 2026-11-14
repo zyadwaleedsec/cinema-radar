@@ -73,13 +73,13 @@ async def language_chosen(
         await edit(callback, text, keyboard)
         return
 
-    # Picker flow: always follow the choice with the three welcome screens in
-    # the new language.  Any deep link parked by the gate stays in ``deeplinks``
+    # Picker flow: the choice is followed by the single welcome screen in the
+    # new language.  Any deep link parked by the gate stays in ``deeplinks``
     # and is resumed when onboarding finishes.
     await state.clear()
     name = (callback.from_user.first_name or "") if callback.from_user else ""
     await edit(
         callback,
-        f"{strings.onboard_progress(0)}\n\n\n{strings.onboard_intro(name)}",
+        strings.onboard_intro(name),
         onboarding_keyboard(0),
     )

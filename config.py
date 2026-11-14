@@ -225,6 +225,16 @@ class Settings:
     #: remembered, so a full cycle costs one request per date, not per pass.
     discovery_future_dates: int = 4
     coming_soon_interval: int = 1800
+    #: How discovery alerts are delivered by default.  Users can switch to an
+    #: hourly or daily digest from Settings; watches always stay instant.
+    discovery_digest_hour: int = 21
+    #: How long a "new movie" alert waits so branches that list the film in the
+    #: same pass are summarised as one card ("started in 5 branches").
+    movie_open_group_seconds: int = 600
+    #: Most discovery cards a single movie may receive per user per day.
+    movie_alert_daily_limit: int = 3
+    #: Seconds between checks of the deferred discovery queue.
+    delivery_flush_seconds: int = 60
 
     # ------------------------------------------------------------------- limits
     free_watch_limit: int = 2
@@ -355,6 +365,10 @@ class Settings:
             discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 3 * 60 * 60),
             discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 4),
             coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 1800),
+            discovery_digest_hour=_env_int("DISCOVERY_DIGEST_HOUR", 21),
+            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 600),
+            movie_alert_daily_limit=_env_int("MOVIE_ALERT_DAILY_LIMIT", 3),
+            delivery_flush_seconds=_env_int("DELIVERY_FLUSH_SECONDS", 60),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
             supporter_watch_limit=_env_int("SUPPORTER_WATCH_LIMIT", 10),
             user_rate_limit_per_minute=_env_int("USER_RATE_LIMIT_PER_MINUTE", 30),

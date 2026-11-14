@@ -20,6 +20,7 @@ from db import Database
 from handlers.utils import answer, edit, int_part, json_list, send, split_cb
 from keyboards import (
     branches_filter_keyboard,
+    delivery_keyboard,
     event_types_keyboard,
     settings_keyboard,
 )
@@ -64,6 +65,7 @@ def _subscription_values(sub: dict[str, Any] | None, **overrides: Any) -> dict[s
         # and saving any preference clears a value left by an older version.
         "hall_type": None,
         "active": bool(sub.get("active")) if sub else False,
+        "delivery": (sub or {}).get("delivery") or "instant",
     }
     values.update(overrides)
     return values
@@ -87,6 +89,7 @@ def _settings_view(
         len(branches),
         types or ALL_EVENT_TYPES,
         i18n.get_language(),
+        (sub or {}).get("delivery") or "instant",
     )
     return text, settings_keyboard(user, sub)
 
@@ -131,6 +134,41 @@ async def toggle_discovery(callback: CallbackQuery, db: Database, settings: Sett
         # The only place that opts a user in.  Filters chosen while the feature
         # was off are kept and take effect now.
         await db.upsert_subscription(int(user["id"]), **_subscription_values(sub, active=True))
+    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await _render(callback, user, sub, settings)
+    await answer(callback, strings.setting_saved())
+
+
+@router.callback_query(F.data == "set:delivery")
+async def delivery_menu(
+    callback: CallbackQuery, db: Database, settings: Settings
+) -> None:
+    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await edit(
+        callback,
+        strings.delivery_text(
+            (sub or {}).get("delivery") or "instant", settings.discovery_digest_hour
+        ),
+        delivery_keyboard((sub or {}).get("delivery")),
+    )
+    await answer(callback)
+
+
+@router.callback_query(F.data.regexp(r"^dl:(instant|hourly|daily)$"))
+async def set_delivery(
+    callback: CallbackQuery, db: Database, settings: Settings
+) -> None:
+    value = split_cb(callback.data, 2)[1]
+    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    if sub is None:
+        # Keep the alert switch untouched: opening Settings must not opt a
+        # user into alerts.
+        await db.upsert_subscription(
+            int(user["id"]),
+            **_subscription_values(None, delivery=value),
+        )
+    else:
+        await db.set_subscription_delivery(int(user["id"]), value)
     user, sub = await _user_and_sub(db, callback.from_user.id, settings)
     await _render(callback, user, sub, settings)
     await answer(callback, strings.setting_saved())

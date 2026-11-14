@@ -265,7 +265,7 @@ BTN_PREV = "Previous"
 BTN_RETRY = "🔁 Try again"
 BTN_ONBOARD_NEXT = "Next ⏭️"
 BTN_ONBOARD_SKIP = "Skip"
-BTN_ONBOARD_START = "Let's start 🍿"
+BTN_ONBOARD_START = "🎬 Start — pick a cinema"
 BTN_CONFIRM = "Confirm watch ✅"
 BTN_DELETE_ALL = "🧹 Delete all"
 BTN_CONFIRM_DELETE_ALL = "Yes, delete all"
@@ -304,6 +304,10 @@ BTN_VODAFONE_CASH = "Vodafone Cash"
 BTN_INSTAPAY = "InstaPay"
 BTN_CANCELLATIONS = "🪑 Seats back"
 BTN_DISCOVERY_ALERTS = "🍿 Movie and showtime alerts"
+BTN_DELIVERY = "⏱️ Alert frequency"
+BTN_DELIVERY_INSTANT = "⚡ Instant"
+BTN_DELIVERY_HOURLY = "🕐 Hourly digest"
+BTN_DELIVERY_DAILY = "🌙 Daily digest"
 BTN_BRANCHES_FILTER = "📍 Branches"
 BTN_TYPES_FILTER = "🏷️ Types"
 BTN_DELETE_MY_DATA = "🧹 Erase my data"
@@ -480,11 +484,17 @@ def page_label(page: int, pages: int) -> str:
 def onboard_intro(name: str = "") -> str:
     who = f", {esc(name)}" if name else ""
     return _blocks(
-        f"🎬 <b>Cinema Radar</b>\n{DIVIDER}",
-        f"Welcome{who} 👋",
-        "I watch <b>VOX</b>, <b>Renaissance</b> and <b>Premiere</b> in Egypt,\n"
-        "and message you the moment booking opens or a seat frees up.",
-        "No more refreshing the site yourself.",
+        f"🍿 <b>Welcome{who}</b>\n{DIVIDER}",
+        "I'm Cinema Radar. I watch <b>VOX</b>, <b>Renaissance</b> and <b>Premiere</b> "
+        "and tell you the moment something changes.",
+        _stack(
+            "<b>Three steps and you're in:</b>",
+            "1️⃣ Pick the cinema and branch.",
+            "2️⃣ Pick the movie and showtime you care about.",
+            "3️⃣ Set the alert type from the watch screen.",
+        ),
+        "I never book or take payment — I only report changes; booking happens on the cinema's site.",
+        "In a hurry? Skip this and explore the bot on your own.",
     )
 
 
@@ -1812,12 +1822,34 @@ def alert_sent_at(clock: str) -> str:
 
 
 # ------------------------------------------------------------------- settings
+# ------------------------------------------------------------------- settings
+def delivery_label(mode: str | None) -> str:
+    return {
+        "hourly": "Hourly digest",
+        "daily": "Daily digest",
+    }.get((mode or "instant").lower(), "Instant")
+
+
+def delivery_text(current: str | None = None, hour: int = 21) -> str:
+    return _blocks(
+        f"⏱️ <b>Movie alert frequency</b>\n{DIVIDER}",
+        _stack(
+            "<b>⚡ Instant</b> — every new movie, date or showtime arrives right away.",
+            "<b>🕐 Hourly digest</b> — one message every hour with everything new.",
+            f"<b>🌙 Daily digest</b> — one message every day at {format_clock(f'{hour % 24:02d}:00')}.",
+        ),
+        "Alerts from watches you create yourself always arrive instantly.",
+        f"Current: <b>{delivery_label(current)}</b>",
+    )
+
+
 def settings_text(
     notify_cancellations: bool,
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
     language: str | None = None,
+    delivery: str | None = "instant",
 ) -> str:
     types = ", ".join(event_type_label(t) for t in event_types) or "All types"
     branches = "All branches" if branch_count == 0 else _count(branch_count, "branch", "branches")
@@ -1833,6 +1865,7 @@ def settings_text(
             "<b>🔔 Alerts</b>",
             f"Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}",
             f"New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
+            f"Movie and showtime frequency: {delivery_label(delivery)}",
         ),
         hint,
         _stack("<b>🪑 Seat data</b>", seat_data_summary()),
@@ -2197,6 +2230,34 @@ def discovery_upcoming_released(
         f"🎭 {esc(hall)}" if hall else "",
         f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🎬 <i>Its first showtimes are live — you can book now.</i>",
+    )
+
+
+def discovery_movie_opening(
+    movie: str,
+    provider: str | None,
+    branches: list[str],
+    dates: list[str | None],
+    hidden: int = 0,
+) -> str:
+    """One card for a film that opened in several branches at once."""
+
+    lines = []
+    for index, branch in enumerate(branches):
+        when = dates[index] if index < len(dates) else None
+        suffix = f" — from {relative_date(when)}" if when else ""
+        lines.append(f"• {esc(branch)}{suffix}")
+    more = f"➕ and {_branches(hidden)} more" if hidden > 0 else ""
+    return _blocks(
+        f"🍿 <b>A new movie is now booking</b>\n{DIVIDER}",
+        f"🎬 <b>{esc(movie)}</b>",
+        _stack(
+            f"🏢 <b>{cinema_name(provider)}</b> · started in "
+            f"<b>{_branches(len(branches) + hidden)}</b>",
+            *lines,
+            more,
+        ),
+        "🍿 <i>Tap “Watch movie” and we'll alert you the moment anything changes.</i>",
     )
 
 

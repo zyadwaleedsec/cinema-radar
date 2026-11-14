@@ -268,13 +268,13 @@ async def test_multi_movie_digest_uses_the_bot_logo(db, test_settings):
     branch = Branch("madina", "Madinaty", "vox")
     events = [
         DiscoveryEvent(
-            kind="NEW_MOVIE",
+            kind="NEW_DATE_OPENED",
             branch=branch,
             movie=Movie("m1", "Dune", "dune", "vox", poster_url="https://assets/1.jpg"),
             date="2026-12-16",
         ),
         DiscoveryEvent(
-            kind="NEW_MOVIE",
+            kind="NEW_DATE_OPENED",
             branch=branch,
             movie=Movie("m2", "Arrival", "arrival", "vox", poster_url="https://assets/2.jpg"),
             date="2026-12-16",

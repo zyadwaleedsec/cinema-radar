@@ -33,17 +33,14 @@ async def test_new_user_is_not_onboarded_until_marked(db):
     assert refreshed is not None and refreshed["onboarded"] == 1
 
 
-def test_onboarding_has_three_screens_with_skip():
-    first = _texts(onboarding_keyboard(0))
-    assert strings.BTN_ONBOARD_NEXT in first
-    assert strings.BTN_ONBOARD_SKIP in first
+def test_onboarding_is_one_welcome_screen_with_start_and_skip():
+    buttons = _texts(onboarding_keyboard(0))
+    assert strings.BTN_ONBOARD_START in buttons
+    assert strings.BTN_ONBOARD_SKIP in buttons
 
-    last = _texts(onboarding_keyboard(2))
-    assert strings.BTN_ONBOARD_START in last
-    assert strings.BTN_ONBOARD_SKIP in last
-
-    assert "ob:1" in _callbacks(onboarding_keyboard(0))
-    assert "ob:done" in _callbacks(onboarding_keyboard(2))
+    callbacks = _callbacks(onboarding_keyboard(0))
+    assert "ob:start" in callbacks
+    assert "ob:done" in callbacks
 
 
 def test_suggestions_are_clickable_movie_buttons():

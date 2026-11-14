@@ -11,6 +11,33 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-11-15
+
+### Added
+
+- **Choose how often discovery alerts arrive.** Settings now offers
+  **instant**, **hourly** or **daily** delivery (daily at 21:00 local by
+  default). Watch alerts stay instant; the setting only quiets movie, new-day
+  and new-showtime news. Deferred cards are stored in the database, so a
+  redeploy inside the window does not lose them.
+- **One card for a film that opens in several branches.** A new-movie alert
+  waits ten minutes, then merges every branch that listed the film into a
+  single card that names the cinema and the branches ("started in 5 branches").
+  A single-branch opening still ships normally at the end of the window.
+- **Per-movie daily limit.** One movie can produce at most three discovery
+  cards per user per day, so a rolling release on many branches no longer fills
+  the chat.
+- **Guided start.** New users see one welcome screen with three steps and a
+  button that starts the real flow immediately (cinema → branch → movie),
+  instead of three informational screens.
+
+### Changed
+
+- Settings shows the current discovery frequency next to the alert toggles,
+  and the picker explains what each mode does.
+- Long movie titles that opened in several branches are disambiguated with the
+  branch name on the "watch movie" buttons.
+
 ## [4.3.0] - 2026-11-15
 
 ### Added

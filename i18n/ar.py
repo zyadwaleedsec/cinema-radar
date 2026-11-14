@@ -250,7 +250,7 @@ BTN_PREV = "السابق"
 BTN_RETRY = "🔁 جرّب تاني"
 BTN_ONBOARD_NEXT = "التالي ⏭️"
 BTN_ONBOARD_SKIP = "تخطي"
-BTN_ONBOARD_START = "يلا نبدأ 🍿"
+BTN_ONBOARD_START = "🎬 ابدأ — اختار سينما"
 BTN_CONFIRM = "أكد المراقبة ✅"
 BTN_DELETE_ALL = "🧹 امسح الكل"
 BTN_CONFIRM_DELETE_ALL = "أيوه، امسح الكل"
@@ -289,6 +289,10 @@ BTN_VODAFONE_CASH = "فودافون كاش"
 BTN_INSTAPAY = "إنستاباي"
 BTN_CANCELLATIONS = "🪑 رجوع الكراسي"
 BTN_DISCOVERY_ALERTS = "🍿 تنبيهات الأفلام والمواعيد"
+BTN_DELIVERY = "⏱️ وتيرة التنبيهات"
+BTN_DELIVERY_INSTANT = "⚡ فوري"
+BTN_DELIVERY_HOURLY = "🕐 ملخص كل ساعة"
+BTN_DELIVERY_DAILY = "🌙 ملخص يومي"
 BTN_BRANCHES_FILTER = "📍 الفروع"
 BTN_TYPES_FILTER = "🏷️ الأنواع"
 BTN_DELETE_MY_DATA = "🧹 امسح بياناتي"
@@ -456,11 +460,16 @@ def page_label(page: int, pages: int) -> str:
 def onboard_intro(name: str = "") -> str:
     who = f" يا {esc(name)}" if name else ""
     return _blocks(
-        f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
-        f"أهلاً بيك{who} 👋",
-        "بتابع <b>VOX</b> و<b>رينيسانس</b> و<b>بريمير</b> في مصر،\n"
-        "وأبعتلك أول ما الحجز يفتح أو كرسي يرجع.",
-        "من غير ما تفتح الموقع كل شوية.",
+        f"🍿 <b>أهلاً بيك{who}</b>\n{DIVIDER}",
+        "أنا سينما رادار — بتابع <b>VOX</b> و<b>رينيسانس</b> و<b>بريمير</b> وأقولك أول ما يحصل جديد.",
+        _stack(
+            "<b>3 خطوات وتبدأ:</b>",
+            "1️⃣ اختار السينما والفرع.",
+            "2️⃣ اختار الفيلم والحفلة اللي تهمك.",
+            "3️⃣ ظبط نوع التنبيه من صفحة المراقبة.",
+        ),
+        "مش باحجز ومش باخد فلوس — بابلغك بالتغيير، والحجز على موقع السينما.",
+        "لو مستعجل، تقدر تتخطى وتستكشف البوت بنفسك.",
     )
 
 
@@ -1788,12 +1797,33 @@ def alert_sent_at(clock: str) -> str:
 
 
 # ------------------------------------------------------------------- settings
+def delivery_label(mode: str | None) -> str:
+    return {
+        "hourly": "ملخص كل ساعة",
+        "daily": "ملخص يومي",
+    }.get((mode or "instant").lower(), "فوري")
+
+
+def delivery_text(current: str | None = None, hour: int = 21) -> str:
+    return _blocks(
+        f"⏱️ <b>وتيرة تنبيهات الأفلام</b>\n{DIVIDER}",
+        _stack(
+            "<b>⚡ فوري</b> — كل فيلم أو يوم أو حفلة جديدة توصلك على طول.",
+            "<b>🕐 ملخص كل ساعة</b> — رسالة واحدة كل ساعة بكل الجديد.",
+            f"<b>🌙 ملخص يومي</b> — رسالة واحدة كل يوم الساعة {format_clock(f'{hour % 24:02d}:00')}.",
+        ),
+        "تنبيهات المراقبات اللي بتعملها بنفسك بتوصل فورًا في كل الحالات.",
+        f"الحالي: <b>{delivery_label(current)}</b>",
+    )
+
+
 def settings_text(
     notify_cancellations: bool,
     discovery_enabled: bool,
     branch_count: int,
     event_types: list[str],
     language: str | None = None,
+    delivery: str | None = "instant",
 ) -> str:
     types = "، ".join(event_type_label(t) for t in event_types) or "كل الأنواع"
     branches = "كل الفروع" if branch_count == 0 else _branches(branch_count)
@@ -1808,6 +1838,7 @@ def settings_text(
             "<b>🔔 التنبيهات</b>",
             f"رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}",
             f"الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
+            f"وتيرة الأفلام والمواعيد: {delivery_label(delivery)}",
         ),
         hint,
         _stack("<b>🪑 بيانات الكراسي</b>", seat_data_summary()),
@@ -2212,6 +2243,33 @@ def discovery_upcoming_released(
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
         _rtl("🎬 <i>أول حفلاته ظهرت في السينما — تقدر تحجز دلوقتي.</i>"),
+    )
+
+
+def discovery_movie_opening(
+    movie: str,
+    provider: str | None,
+    branches: list[str],
+    dates: list[str | None],
+    hidden: int = 0,
+) -> str:
+    """One card for a film that opened in several branches at once."""
+
+    lines = []
+    for index, branch in enumerate(branches):
+        when = dates[index] if index < len(dates) else None
+        suffix = f" — من {relative_date(when)}" if when else ""
+        lines.append(f"• {esc(branch)}{suffix}")
+    more = _rtl(f"➕ و{_branches(hidden)} كمان") if hidden > 0 else ""
+    return _blocks(
+        f"🍿 <b>فيلم جديد بدأ حجزه</b>\n{DIVIDER}",
+        _rtl(f"🎬 <b>{esc(movie)}</b>"),
+        _stack(
+            f"🏢 <b>{cinema_name(provider)}</b> · بدأ في <b>{_branches(len(branches) + hidden)}</b>",
+            *lines,
+            more,
+        ),
+        _rtl("🍿 <i>دوس «راقب فيلم» وهنبعتلك تنبيهاته أول ما يحصل جديد.</i>"),
     )
 
 

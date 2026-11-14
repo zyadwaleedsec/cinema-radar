@@ -27,6 +27,7 @@ from timeutil import (
     clock_text,
     expiry_iso,
     local_date,
+    resolve_timezone,
     today_iso,
 )
 from utils import json_list
@@ -115,18 +116,23 @@ class Broadcaster:
             maxsize=MAX_QUEUED_BATCHES
         )
         self._worker: asyncio.Task[Any] | None = None
+        self._flusher: asyncio.Task[Any] | None = None
         self.sent = 0
 
     async def start(self) -> None:
         if self._worker is None or self._worker.done():
             self._worker = asyncio.create_task(self._run(), name="broadcaster")
+        if self._flusher is None or self._flusher.done():
+            self._flusher = asyncio.create_task(self._flush_loop(), name="broadcaster-flush")
 
     async def stop(self) -> None:
-        if self._worker is not None:
-            self._worker.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._worker
-            self._worker = None
+        for task_name in ("_flusher", "_worker"):
+            task = getattr(self, task_name)
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+                setattr(self, task_name, None)
 
     async def enqueue_events(self, events: Iterable[DiscoveryEvent]) -> None:
         batch = list(events)
@@ -171,16 +177,265 @@ class Broadcaster:
         sent = 0
         for sub in subscriptions:
             try:
+                sub_watches = watches.get(int(sub["user_id"]), ())
+                matching = self._filter_events(sub, events, sub_watches)
+                if not matching:
+                    continue
+                if str(sub.get("delivery") or "instant").lower() == "instant":
+                    # A film's first showtimes usually appear at several
+                    # branches within one scan pass.  Hold only that kind for a
+                    # short window so the user gets one "started in N branches"
+                    # card instead of a separate card per branch.
+                    openings = [event for event in matching if event.kind == "NEW_MOVIE"]
+                    if openings:
+                        await self._defer(
+                            sub,
+                            openings,
+                            now,
+                            now + max(0, self.settings.movie_open_group_seconds),
+                        )
+                    immediate = [event for event in matching if event.kind != "NEW_MOVIE"]
+                else:
+                    await self._defer(sub, matching, now, 0.0)
+                    immediate = []
                 sent += await self._send_subscriber(
-                    sub,
-                    events,
-                    now,
-                    watches=watches.get(int(sub["user_id"]), ()),
+                    sub, immediate, now, watches=sub_watches
                 )
             except Exception:
                 # One broken row (bad preference, database hiccup, unexpected
                 # payload) must not stop the rest of the fan-out.
                 logger.exception("Discovery broadcast failed for %s", sub.get("telegram_id"))
+        return sent
+
+    async def _defer(
+        self,
+        sub: dict[str, Any],
+        events: list[DiscoveryEvent],
+        now: float,
+        due_at: float,
+    ) -> None:
+        payloads = [
+            json.dumps(event.to_dict(), ensure_ascii=False, separators=(",", ":"))
+            for event in events
+        ]
+        await self.db.enqueue_discovery_events(int(sub["id"]), payloads, due_at=due_at)
+
+    async def _flush_loop(self) -> None:
+        while True:
+            await asyncio.sleep(max(5, int(self.settings.delivery_flush_seconds)))
+            try:
+                sent = await self.flush_due()
+                if sent:
+                    logger.info("Deferred discovery digest sent %s cards", sent)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Deferred discovery flush failed")
+
+    async def flush_due(self, now: float | None = None) -> int:
+        """Send queued discovery events whose window has arrived."""
+
+        now = self._clock() if now is None else now
+        rows = await self.db.pending_discovery_queue()
+        if not rows:
+            return 0
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for row in rows:
+            grouped.setdefault(int(row["subscription_id"]), []).append(row)
+        sent = 0
+        for items in grouped.values():
+            sub = items[0]
+            if not int(sub.get("subscription_active") or 0):
+                # Alerts were switched off after these events were queued.
+                await self.db.delete_discovery_queue([int(row["id"]) for row in items])
+                continue
+            delivery = str(sub.get("delivery") or "instant").lower()
+            if delivery == "instant":
+                due = [row for row in items if float(row["due_at"] or 0) <= now]
+                if not due:
+                    continue
+            elif not self._digest_due(sub, delivery, now):
+                continue
+            else:
+                due = items
+            events = []
+            for row in due:
+                try:
+                    events.append(DiscoveryEvent.from_dict(json.loads(row["payload"])))
+                except (TypeError, ValueError):
+                    logger.warning("Dropping an unreadable queued discovery event")
+            if events:
+                sent += await self._send_deferred(sub, events, now)
+            await self.db.delete_discovery_queue([int(row["id"]) for row in due])
+            await self.db.set_subscription_digest_at(
+                int(sub["subscription_id"]),
+                datetime.fromtimestamp(now, tz=UTC).isoformat(timespec="seconds"),
+            )
+        return sent
+
+    def _digest_due(self, sub: dict[str, Any], delivery: str, now: float) -> bool:
+        raw = sub.get("last_digest_at")
+        if raw:
+            try:
+                last = datetime.fromisoformat(str(raw))
+            except (TypeError, ValueError):
+                last = None
+            if last is not None:
+                if last.tzinfo is None:
+                    last = last.replace(tzinfo=UTC)
+                stamp = last.timestamp()
+                if delivery == "hourly" and now - stamp < 3600:
+                    return False
+                if delivery == "daily":
+                    today = local_date(now, self.settings.timezone)
+                    if local_date(stamp, self.settings.timezone) == today:
+                        return False
+        if delivery == "daily":
+            hour = datetime.fromtimestamp(
+                now, tz=resolve_timezone(self.settings.timezone)
+            ).hour
+            return hour >= int(self.settings.discovery_digest_hour)
+        return True
+
+    async def _send_deferred(
+        self, sub: dict[str, Any], events: list[DiscoveryEvent], now: float
+    ) -> int:
+        """Send one queued batch: aggregated openings first, then the rest."""
+
+        watches = await self._watches_by_user([sub])
+        sub_watches = watches.get(int(sub["user_id"]), ())
+        openings: dict[tuple[str, str], list[DiscoveryEvent]] = {}
+        rest: list[DiscoveryEvent] = []
+        for event in events:
+            if event.kind == "NEW_MOVIE":
+                key = (event.branch.provider, event.movie.id or event.movie.slug)
+                openings.setdefault(key, []).append(event)
+            else:
+                rest.append(event)
+        aggregated = []
+        for group in openings.values():
+            branches = {event.branch.id for event in group}
+            if len(branches) > 1:
+                aggregated.append(group)
+            else:
+                rest.extend(group)
+        sent = await self._send_openings(sub, aggregated, now, sub_watches)
+        sent += await self._send_subscriber(sub, rest, now, watches=sub_watches)
+        return sent
+
+    async def _send_openings(
+        self,
+        sub: dict[str, Any],
+        groups: list[list[DiscoveryEvent]],
+        now: float,
+        watches: Iterable[dict[str, Any]] = (),
+    ) -> int:
+        """One card per film: "started in N branches" with the branch list."""
+
+        if not groups:
+            return 0
+        from keyboards import discovery_keyboard
+
+        telegram_id = int(sub["telegram_id"])
+        day = self._local_day(now)
+        sent = 0
+        limit = int(self.settings.movie_alert_daily_limit)
+        start = expiry_iso(day, "00:00", self.settings.timezone) or ""
+        counts = (
+            await self.db.movie_alert_counts(telegram_id, start) if start and limit > 0 else {}
+        )
+        for group in groups:
+            group = self._filter_events(sub, group, watches)
+            if not group:
+                continue
+            count = await self.db.get_discovery_count(int(sub["user_id"]), day)
+            if count >= self.settings.discovery_daily_cap:
+                break
+            first = group[0]
+            provider = first.branch.provider or "vox"
+            if limit > 0 and counts.get((provider, first.movie.id), 0) >= limit:
+                continue
+            ordered = sorted(
+                group, key=lambda event: (event.date or "", event.branch.name or "")
+            )
+            names: list[str] = []
+            dates: list[str | None] = []
+            seen: set[str] = set()
+            for event in ordered:
+                if event.branch.id in seen:
+                    continue
+                seen.add(event.branch.id)
+                names.append(event.branch.name or event.branch.id)
+                dates.append(event.date)
+            shown = 6
+            hidden = max(0, len(names) - shown)
+            titles = await self._localized_titles(group, sub.get("lang"))
+            title = titles.get(first.movie.name) or first.movie.name
+            with i18n.use(sub.get("lang")):
+                text = strings.discovery_movie_opening(
+                    title,
+                    provider,
+                    names[:shown],
+                    dates[:shown],
+                    hidden,
+                )
+                facts = strings.movie_facts(
+                    first.movie.duration_minutes,
+                    first.movie.rating,
+                    first.movie.language,
+                )
+                if facts:
+                    text += f"\n\n{facts}"
+                text += f"\n\n{strings.alert_sent_at(strings.format_clock(clock_text(now, self.settings.timezone)))}"
+                followup = await self._followup_note(telegram_id, [first], now)
+                if followup:
+                    text = f"{followup}\n\n{text}"
+            token = secrets.token_urlsafe(16)
+            await self.db.add_discovery_action(
+                token,
+                telegram_id,
+                first.branch.id,
+                first.branch.name,
+                first.date or today_iso(self.settings.timezone),
+                first.movie.id,
+                first.movie.name,
+                provider,
+                payload=json.dumps(_watch_choices(group, titles), ensure_ascii=False, separators=(",", ":")),
+            )
+            lang = i18n.current_language()
+            linked = replace(first.movie, provider=provider)
+            movie_url = movie_page_url(linked, lang, branch_id=first.branch.id)
+            keyboard = (
+                discovery_keyboard(
+                    token=token,
+                    booking_url=None,
+                    page_url=movie_url,
+                    page_label=strings.BTN_MOVIE_PAGE,
+                )
+                if movie_url
+                else discovery_keyboard(token=token, booking_url=None)
+            )
+            try:
+                await self.sender.send(
+                    telegram_id,
+                    text,
+                    keyboard,
+                    photo_url=await self._poster(first.movie),
+                )
+            except UserBlocked:
+                await self.db.deactivate_subscription_for_telegram(telegram_id)
+                logger.info("Deactivated blocked subscriber %s", telegram_id)
+                break
+            except Exception:
+                logger.exception("Broadcast failed for %s", telegram_id)
+                continue
+            await self.db.increment_discovery_count(int(sub["user_id"]), day)
+            await self._remember_page(telegram_id, group, now)
+            counts[(provider, first.movie.id)] = counts.get((provider, first.movie.id), 0) + 1
+            sent += 1
+            self.sent += 1
+            if self.stats is not None:
+                self.stats.note_broadcast()
         return sent
 
     async def _watches_by_user(
@@ -209,6 +464,21 @@ class Broadcaster:
         if not matching:
             return 0
         day = self._local_day(now)
+        limit = int(self.settings.movie_alert_daily_limit)
+        if limit > 0:
+            movie_since = expiry_iso(day, "00:00", self.settings.timezone) or ""
+            counts = (
+                await self.db.movie_alert_counts(int(sub["telegram_id"]), movie_since)
+                if movie_since
+                else {}
+            )
+            matching = [
+                event
+                for event in matching
+                if counts.get((event.branch.provider, event.movie.id), 0) < limit
+            ]
+            if not matching:
+                return 0
         count = await self.db.get_discovery_count(int(sub["user_id"]), day)
         if count >= self.settings.discovery_daily_cap:
             return 0

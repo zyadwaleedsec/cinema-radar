@@ -58,7 +58,7 @@ async def consent_accepted(
 
     await edit(
         callback,
-        f"{strings.onboard_progress(0)}\n\n\n{strings.onboard_intro(_name(callback))}",
+        strings.onboard_intro(_name(callback)),
         onboarding_keyboard(0),
     )
 

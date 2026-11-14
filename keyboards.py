@@ -107,17 +107,13 @@ def back_home_keyboard() -> Any:
     return _markup([[_btn(strings.BTN_HOME, "menu:home")]])
 
 
-def onboarding_keyboard(step: int) -> Any:
-    rows = []
-    if step < 2:
-        rows.append([_btn(strings.BTN_ONBOARD_NEXT, f"ob:{step + 1}", style="primary")])
-    else:
-        rows.append([_btn(strings.BTN_ONBOARD_START, "ob:done", style="success")])
-    footer = [_btn(strings.BTN_ONBOARD_SKIP, "ob:done")]
-    if step > 0:
-        footer.insert(0, _btn(strings.BTN_BACK, f"ob:{step - 1}"))
-    rows.append(footer)
-    return _markup(rows)
+def onboarding_keyboard(step: int = 0) -> Any:
+    return _markup(
+        [
+            [_btn(strings.BTN_ONBOARD_START, "ob:start", style="success")],
+            [_btn(strings.BTN_ONBOARD_SKIP, "ob:done")],
+        ]
+    )
 
 
 def consent_keyboard() -> Any:
@@ -569,6 +565,13 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
                     "set:disc",
                 )
             ],
+            [
+                _btn(
+                    f"{strings.BTN_DELIVERY}: "
+                    f"{strings.delivery_label((subscription or {}).get('delivery'))}",
+                    "set:delivery",
+                )
+            ],
             [_btn(strings.BTN_SECTION_FILTERS, disabled=True)],
             [
                 _btn(strings.BTN_BRANCHES_FILTER, "set:branches"),
@@ -582,6 +585,22 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
             ],
             [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
             [_btn(strings.BTN_HOME, "menu:home")],
+        ]
+    )
+
+
+def delivery_keyboard(current: str | None = None) -> Any:
+    current = (current or "instant").lower()
+
+    def label(mode: str, text: str) -> str:
+        return f"{'✅' if current == mode else '•'} {text}"
+
+    return _markup(
+        [
+            [_btn(label("instant", strings.BTN_DELIVERY_INSTANT), "dl:instant", style="success")],
+            [_btn(label("hourly", strings.BTN_DELIVERY_HOURLY), "dl:hourly")],
+            [_btn(label("daily", strings.BTN_DELIVERY_DAILY), "dl:daily")],
+            [_btn(strings.BTN_BACK, "menu:settings")],
         ]
     )
 
@@ -710,12 +729,22 @@ def discovery_movie_keyboard(token: str, choices: list[dict[str, Any]]) -> Any:
 
     Button labels are plain text: never reuse the alert line, because it
     contains HTML tags and a whole row of times that a client cannot render.
+    When one film opened in several branches, the branch name is appended so
+    the two rows are not identical.
     """
 
+    titles = [
+        html.unescape(str(choice.get("title") or choice.get("movie_name") or ""))
+        for choice in choices
+    ]
+    repeats = {title for title in titles if titles.count(title) > 1}
     rows = []
     for index, choice in enumerate(choices):
-        title = html.unescape(str(choice.get("title") or choice.get("movie_name") or ""))
+        title = titles[index]
         label = f"🎬 {title}".strip()
+        branch = html.unescape(str(choice.get("branch_name") or "")).strip()
+        if title in repeats and branch:
+            label = f"{label} — {branch}"
         rows.append([_btn(label[:60], f"dwm:{token}:{index}")])
     return _markup(rows)
 
