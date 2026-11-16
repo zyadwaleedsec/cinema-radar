@@ -928,7 +928,7 @@ from `.env`. Secrets are only read from the environment.
 | `MOVIE_ALERT_DAILY_LIMIT` | `3` | Discovery cards one movie may send a user per day |
 | `DELIVERY_FLUSH_SECONDS` | `60` | Seconds between deferred discovery queue checks |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
-| `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
+| `HTTP_INCIDENT_GRACE` | `90` | Quiet seconds before an outage recovery notice || `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |
 | `BACKOFF_GLOBAL_MAX` | `8.0` | Maximum AIMD multiplier |
 | `CACHE_*_TTL` | see `.env.example` | Static/listings/showtimes/stale TTLs |

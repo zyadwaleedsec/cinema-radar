@@ -274,6 +274,7 @@ class HttpClient:
         self.last_success_wall: float | None = None
         self.incident_open = False
         self.incident_started: float | None = None
+        self.incident_last_failure: float | None = None
         self.incident_reason = ""
         self.incident_place = ""
         self.incident_provider = ""
@@ -451,6 +452,7 @@ class HttpClient:
                 self.settings.backoff_global_max,
             )
         opened = self.breaker.record_failure()
+        self.incident_last_failure = self._clock()
         place = _place(target_key, url)
         provider = self._provider_of(target_key)
         if not self.incident_open:
@@ -495,12 +497,30 @@ class HttpClient:
                 self._target_slowdown[target_key] = value
         was_open = self.breaker.record_success()
         if self.incident_open:
+            provider = self._provider_of(target_key)
+            # A success at another cinema says nothing about the one that is
+            # down.  Without this check, a Premiere timeout followed by a VOX
+            # success announced "recovered" every few minutes.
+            if (
+                self.incident_provider
+                and provider
+                and provider != self.incident_provider
+            ):
+                return
+            last_failure = self.incident_last_failure
+            if (
+                last_failure is not None
+                and self._clock() - last_failure < self.settings.http_incident_grace
+            ):
+                # The provider may still be flapping; wait for a quiet window.
+                return
             started = self.incident_started or self._clock()
             provider = self.incident_provider or None
             # Do not claim "1 minute" for a blip that recovered in seconds.
             minutes = max(0, int((self._clock() - started) / 60))
             self.incident_open = False
             self.incident_started = None
+            self.incident_last_failure = None
             self.incident_reason = ""
             self.incident_place = ""
             self.incident_provider = ""

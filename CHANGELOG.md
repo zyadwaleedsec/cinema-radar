@@ -11,6 +11,18 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-11-16
+
+### Fixed
+
+- **Outage notices no longer flap.** When one cinema (Premiere) timed out while
+  VOX and Renaissance kept answering, every healthy response looked like a
+  recovery and the next timeout looked like a new outage, so the admin got a
+  down/recovered pair every few minutes. Only a successful response from the
+  cinema that failed can announce recovery now, and only after a
+  `HTTP_INCIDENT_GRACE` (90 s) quiet window. Discovery transport failures are
+  also logged as warnings instead of full tracebacks.
+
 ## [4.5.0] - 2026-11-15
 
 ### Added

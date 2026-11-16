@@ -134,6 +134,9 @@ class Settings:
     max_connections: int = 6
     request_timeout: float = 15.0
     max_retries: int = 2
+    #: Wait this long after the last failure before announcing recovery, so an
+    #: intermittent provider does not send a down/recovered pair every pass.
+    http_incident_grace: float = 90.0
 
     # ------------------------------------------------------------------- caching
     cache_static_ttl: int = 18 * 3600  # branches / halls
@@ -321,6 +324,7 @@ class Settings:
             max_connections=_env_int("MAX_CONNECTIONS", 6),
             request_timeout=_env_float("REQUEST_TIMEOUT", 15.0),
             max_retries=_env_int("MAX_RETRIES", 2),
+            http_incident_grace=_env_float("HTTP_INCIDENT_GRACE", 90.0),
             cache_static_ttl=_env_int("CACHE_STATIC_TTL", 18 * 3600),
             cache_listings_ttl=_env_int("CACHE_LISTINGS_TTL", 5 * 60),
             cache_showtimes_ttl=_env_int("CACHE_SHOWTIMES_TTL", 150),

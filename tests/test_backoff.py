@@ -119,13 +119,71 @@ async def test_outage_alerts_the_admin_once_then_recovery(db, cache, test_settin
     assert client.incident_open is True
     assert client.circuit_state == "open"
 
-    clock.advance(11)
+    clock.advance(test_settings.http_incident_grace + 1)
     result = await client.get("https://example.test/showtimes", "k", ttl=1, allow_stale=False)
     assert result.status_code == 200
     assert len(alerts) == 3
     assert "(فوكس) رجعت" in alerts[2]
     assert client.incident_open is False
     assert client.circuit_state == "closed"
+
+
+@pytest.mark.asyncio
+async def test_another_cinema_success_does_not_announce_recovery(
+    db, cache, test_settings, clock
+):
+    alerts: list[str] = []
+
+    async def admin(text: str) -> None:
+        alerts.append(text)
+
+    session = FakeSession(
+        [Response(403), Response(200, "<html>ok</html>"), Response(200, "<html>ok</html>")]
+    )
+    client = HttpClient(
+        test_settings,
+        cache,
+        session=session,
+        clock=clock,
+        sleep=clock.sleep,
+        on_admin_message=admin,
+    )
+
+    with pytest.raises(UpstreamError):
+        await client.get(
+            "https://premiere.test/api",
+            "premiere:1",
+            ttl=1,
+            target_key="premiere:1:2026-12-16",
+            allow_stale=False,
+        )
+    assert len(alerts) == 1
+    assert client.incident_open is True
+
+    # VOX is healthy, but that says nothing about Premiere.
+    result = await client.get(
+        "https://vox.test/showtimes",
+        "vox:1",
+        ttl=1,
+        target_key="vox:1:2026-12-16",
+        allow_stale=False,
+    )
+    assert result.status_code == 200
+    assert len(alerts) == 1
+    assert client.incident_open is True
+
+    # Premiere answers again, but only after the quiet window.
+    clock.advance(test_settings.http_incident_grace + 1)
+    result = await client.get(
+        "https://premiere.test/api",
+        "premiere:2",
+        ttl=1,
+        target_key="premiere:2:2026-12-16",
+        allow_stale=False,
+    )
+    assert result.status_code == 200
+    assert client.incident_open is False
+    assert "(بريمير) رجعت" in alerts[-1]
 
 
 @pytest.mark.asyncio

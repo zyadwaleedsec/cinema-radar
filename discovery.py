@@ -559,8 +559,10 @@ class DiscoveryJob:
             except Exception as exc:
                 self.last_error = f"{type(exc).__name__}: {exc}"
                 self.provider_last_error[provider_name] = self.last_error
-                logger.exception("Discovery could not list branches for %s", provider_name)
-                if not _transport_reported(exc):
+                if _transport_reported(exc):
+                    logger.warning("Discovery could not list branches for %s: %s", provider_name, exc)
+                else:
+                    logger.exception("Discovery could not list branches for %s", provider_name)
                     with i18n.use(i18n.admin_language()):
                         alert = strings.admin_discovery_branches_failed(exc)
                     await self._admin(alert)
@@ -578,8 +580,12 @@ class DiscoveryJob:
                 except Exception as exc:
                     self.last_error = f"{type(exc).__name__}: {exc}"
                     self.provider_last_error[provider_name] = self.last_error
-                    logger.exception("Discovery failed for %s", branch.id)
-                    if not _transport_reported(exc):
+                    if _transport_reported(exc):
+                        logger.warning(
+                            "Discovery failed for %s: %s", branch.id, exc
+                        )
+                    else:
+                        logger.exception("Discovery failed for %s", branch.id)
                         with i18n.use(i18n.admin_language()):
                             alert = strings.admin_discovery_branch_failed(branch.name, exc)
                         await self._admin(alert)
