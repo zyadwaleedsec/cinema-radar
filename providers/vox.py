@@ -233,7 +233,7 @@ class VoxProvider(CinemaProvider):
                 movies = _movies_from_showtimes(parse_showtimes(html, branch_id, date))
         except Exception:
             logger.exception("Could not fetch VOX movies for %s %s", branch_id, date)
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             movies = [Movie(**item) for item in stale] if stale else []
         movies = _without_scraped_posters(movies)
         await self.cache.put_json(
@@ -269,7 +269,7 @@ class VoxProvider(CinemaProvider):
             movies = parse_coming_soon(html)
         except Exception:
             logger.exception("Could not fetch VOX coming soon")
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             # Do not cache an empty/failed result: a later retry must be able to
             # rebuild a correct baseline instead of waiting for the TTL.
             return _without_scraped_posters([Movie(**item) for item in stale]) if stale else []
@@ -352,7 +352,7 @@ class VoxProvider(CinemaProvider):
             if strict:
                 raise
             logger.warning("Could not fetch VOX showtimes for %s %s", branch_id, date)
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             showtimes = [Showtime.from_dict(item) for item in stale] if stale else []
         except Exception as exc:
             logger.exception("Could not parse VOX showtimes for %s %s", branch_id, date)
@@ -363,7 +363,7 @@ class VoxProvider(CinemaProvider):
                     reason="parse",
                     url=f"{self.base_url}/showtimes?c={_url_part(branch_id)}",
                 ) from exc
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             showtimes = [Showtime.from_dict(item) for item in stale] if stale else []
         # Never overwrite a good snapshot with an empty/failed parse: menus may
         # still want the last known data with an age label.
@@ -394,7 +394,7 @@ class VoxProvider(CinemaProvider):
             if strict:
                 raise
             logger.warning("Could not fetch VOX overview for %s", branch_id)
-            cached = await self.cache.get_json(key, allow_stale=True)
+            cached = await self.cache.get_stale_json(key, self.name)
             if cached:
                 return self._overview_from_dict(cached)
             branches = await self.get_branches()
@@ -405,7 +405,7 @@ class VoxProvider(CinemaProvider):
             if strict:
                 await self.http.report_failure("parse", f"{self.name}:{branch_id}")
                 raise UpstreamError(f"Parse error: {exc}", reason="parse", url=url) from exc
-            cached = await self.cache.get_json(key, allow_stale=True)
+            cached = await self.cache.get_stale_json(key, self.name)
             if cached:
                 return self._overview_from_dict(cached)
             return BranchOverview(branch=Branch(branch_id, branch_id))

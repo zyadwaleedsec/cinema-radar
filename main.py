@@ -45,7 +45,6 @@ from stats import StatsService
 from support import SupportService
 from timeutil import local_now
 from tmdb import TmdbClient
-from ui.render import set_freshness_state
 from version import __version__
 from watcher import Watcher
 
@@ -218,24 +217,6 @@ async def run() -> None:
             )
         )
 
-    async def freshness_loop() -> None:
-        while True:
-            try:
-                age = http.seconds_since_success
-                if age is None:
-                    set_freshness_state(0, False)
-                else:
-                    minutes = int(age // 60)
-                    if http.incident_open:
-                        set_freshness_state(max(minutes, 1), True)
-                    else:
-                        set_freshness_state(minutes, False)
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception("Freshness loop error")
-            await asyncio.sleep(30)
-
     async def health_loop() -> None:
         """Probe once a minute only while VOX is marked as down."""
 
@@ -381,7 +362,6 @@ async def run() -> None:
         tasks.append(asyncio.create_task(stats_loop(), name="stats-loop"))
         tasks.append(asyncio.create_task(maintenance_loop(), name="maintenance-loop"))
         tasks.append(asyncio.create_task(cache_loop(), name="cache-loop"))
-        tasks.append(asyncio.create_task(freshness_loop(), name="freshness-loop"))
         tasks.append(asyncio.create_task(health_loop(), name="health-loop"))
         await watcher.sync_targets()
         logger.info("Cinema Radar started with %s active targets", len(scheduler))

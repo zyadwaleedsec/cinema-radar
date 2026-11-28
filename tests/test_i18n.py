@@ -12,6 +12,7 @@ import pytest
 from aiogram.types import Chat, Message, User
 
 import deeplinks
+import freshness
 import i18n
 import middleware
 import strings
@@ -340,15 +341,18 @@ async def test_picker_always_leads_to_onboarding_even_for_existing_users(db, tes
 def test_freshness_state_is_rendered_in_the_current_language():
     try:
         i18n.set_language("en")
-        render.set_freshness_state(15, True)
+        freshness.begin()
+        freshness.note("vox", 15 * 60)
         english = render._decorate(Screen(text="menu")).text
-        assert "The cinema is unavailable" in english
+        assert "Data for VOX is stale" in english
 
         i18n.set_language("ar")
+        freshness.begin()
+        freshness.note("premiere", 15 * 60)
         arabic = render._decorate(Screen(text="menu")).text
-        assert "السينما مش متاحة" in arabic
+        assert "بيانات بريمير" in arabic
     finally:
-        render.set_freshness_state(0, False)
+        freshness.reset()
         i18n.set_language("ar")
 
 

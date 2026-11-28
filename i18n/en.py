@@ -2507,6 +2507,20 @@ def admin_upstream_recovered(minutes: int, provider: str | None = None) -> str:
     return _blocks(title, "Data is updating again ✅")
 
 
+def stale_data_notice(providers: list[tuple[str, int]]) -> str:
+    """Name the cinemas whose cached data the current screen had to reuse."""
+
+    if not providers:
+        return ""
+    names = " and ".join(dict.fromkeys(cinema_name(code) for code, _ in providers))
+    oldest = max(minutes for _, minutes in providers)
+    unit = "minute" if oldest == 1 else "minutes"
+    return (
+        f"\n\n⚠️ <i>Data for {names} is stale - last update {oldest} {unit} ago. "
+        "We're fetching the latest now.</i>"
+    )
+
+
 def stale_notice(minutes: int, degraded: bool) -> str:
     if minutes <= 0:
         return ""

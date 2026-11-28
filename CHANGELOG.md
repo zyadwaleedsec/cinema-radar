@@ -11,6 +11,24 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-11-28
+
+### Added
+
+- **Stale data is named, never hidden.** When a screen has to reuse cached
+  showtimes because a cinema did not answer, the footer now says which cinema
+  is old, how old it is, and that the bot is fetching the latest (for example
+  "بيانات فوكس قديمة — آخر تحديث قبل 15 دقيقة. بنحاول نجيب الأحدث دلوقتي.").
+  Poster captions get the same line, trimmed to Telegram's caption limit.
+  Fresh data adds nothing.
+
+### Fixed
+
+- **Cached copies now carry a real age across restarts.** Entries were stamped
+  with a monotonic clock but compared with wall time, so persisted data looked
+  ancient and was re-fetched. The cache stamps its own clock now, which makes
+  both the reuse window and the age in the notice accurate.
+
 ## [4.6.0] - 2026-11-28
 
 ### Added

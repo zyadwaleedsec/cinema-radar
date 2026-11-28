@@ -350,7 +350,7 @@ class SceneProvider(CinemaProvider):
             logger.exception("Could not read Scene dates for %s", branch_id)
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return list(stale) if stale else []
 
         dates = set(branch_dates)
@@ -400,7 +400,7 @@ class SceneProvider(CinemaProvider):
             logger.exception("Could not read Scene movies for %s %s", branch_id, date)
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Movie(**item) for item in stale] if stale else []
         await self.cache.put_json(
             key, [movie.__dict__ for movie in movies], self.settings.cache_listings_ttl
@@ -718,7 +718,7 @@ class SceneProvider(CinemaProvider):
         except Exception:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             if stale:
                 return (
                     [Movie(**item) for item in stale.get("movies", [])],

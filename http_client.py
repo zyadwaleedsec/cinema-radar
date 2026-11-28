@@ -27,6 +27,7 @@ from typing import Any
 
 import httpx
 
+import freshness
 import i18n
 import strings
 from cache import Cache
@@ -416,6 +417,15 @@ class HttpClient:
         name = (target_key or "").split(":", 1)[0].strip()
         return name or None
 
+    def _note_stale(
+        self, target_key: str | None, cache_key: str, cached: Any
+    ) -> None:
+        """Tell the renderer which cinema's data this screen had to reuse."""
+
+        provider = self._provider_of(target_key) or self._provider_of(cache_key)
+        if provider:
+            freshness.note(provider, cached.age(self.cache.now()))
+
     async def _send_down_alert(
         self,
         reason: str,
@@ -547,7 +557,11 @@ class HttpClient:
     ) -> FetchResult:
         cached = await self.cache.get(cache_key, allow_stale=True)
 
-        if cached is not None and not force_refresh and cached.is_fresh():
+        if (
+            cached is not None
+            and not force_refresh
+            and cached.is_fresh(self.cache.now())
+        ):
             self.cache_hits += 1
             return FetchResult(
                 text=cached.payload,
@@ -562,6 +576,7 @@ class HttpClient:
         if not self.breaker.allow():
             if cached is not None and allow_stale:
                 self.cache_hits += 1
+                self._note_stale(target_key, cache_key, cached)
                 return FetchResult(
                     text=cached.payload,
                     status_code=200,
@@ -634,6 +649,9 @@ class HttpClient:
                             body_hash=body_hash,
                             fetched_at=self._clock(),
                         )
+                    # Let the cache stamp its own clock: the HTTP client uses
+                    # monotonic time for pacing, while stored ages must stay
+                    # meaningful across restarts.
                     await self.cache.put(
                         cache_key,
                         text,
@@ -641,7 +659,6 @@ class HttpClient:
                         etag=etag,
                         last_modified=last_modified,
                         body_hash=body_hash,
-                        fetched_at=self._clock(),
                     )
                     await self._record_success(target_key)
                     return FetchResult(
@@ -671,6 +688,7 @@ class HttpClient:
                     # transient error that succeeds on retry must not alert.
                     await self._record_failure(target_key, reason, url=url)
                     if cached is not None and allow_stale:
+                        self._note_stale(target_key, cache_key, cached)
                         return FetchResult(
                             text=cached.payload,
                             status_code=status,
@@ -720,6 +738,7 @@ class HttpClient:
                 # outage and must not page the admin.
                 await self._record_failure(target_key, reason, url=url)
                 if cached is not None and allow_stale:
+                    self._note_stale(target_key, cache_key, cached)
                     return FetchResult(
                         text=cached.payload,
                         status_code=0,
@@ -742,6 +761,7 @@ class HttpClient:
                 last_exc = exc
                 await self._record_failure(target_key, "unknown", url=url)
                 if cached is not None and allow_stale:
+                    self._note_stale(target_key, cache_key, cached)
                     return FetchResult(
                         text=cached.payload,
                         status_code=0,

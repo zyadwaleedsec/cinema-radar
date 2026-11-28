@@ -2523,6 +2523,27 @@ def admin_upstream_recovered(minutes: int, provider: str | None = None) -> str:
     return _blocks(_rtl(title), _rtl("البيانات بتتحدث تاني ✅"))
 
 
+def stale_data_notice(providers: list[tuple[str, int]]) -> str:
+    """Name the cinemas whose cached data the current screen had to reuse."""
+
+    if not providers:
+        return ""
+    names = " و".join(dict.fromkeys(cinema_name(code) for code, _ in providers))
+    oldest = max(minutes for _, minutes in providers)
+    if oldest <= 1:
+        age = "دقيقة"
+    elif oldest == 2:
+        age = "دقيقتين"
+    elif oldest <= 10:
+        age = f"{oldest} دقايق"
+    else:
+        age = f"{oldest} دقيقة"
+    return (
+        f"\n\n⚠️ <i>بيانات {names} قديمة — آخر تحديث قبل {age}. "
+        "بنحاول نجيب الأحدث دلوقتي.</i>"
+    )
+
+
 def stale_notice(minutes: int, degraded: bool) -> str:
     if minutes <= 0:
         return ""

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 
+import freshness
 import keyboards
 import strings
 from handlers.watches import _watches_view
@@ -99,7 +100,7 @@ def _all_buttons(markup) -> list:
 @pytest.fixture(autouse=True)
 def _reset_renderer() -> None:
     render.reset_capability()
-    render.set_freshness_note("")
+    freshness.begin()
 
 
 async def test_classic_mode_edits_the_same_message():
@@ -484,8 +485,8 @@ async def test_back_from_photo_card_deletes_and_resends_text():
     assert message.answered[0]["text"] == "showtimes"
 
 
-async def test_freshness_note_is_appended_to_text_screens_only():
-    render.set_freshness_note(strings.stale_notice(15, True))
+async def test_stale_cinema_is_named_on_text_and_photo_screens():
+    freshness.note("vox", 15 * 60)
 
     message = FakeMessage()
     await render.send_screen(
@@ -493,8 +494,8 @@ async def test_freshness_note_is_appended_to_text_screens_only():
         Screen(text="<b>menu</b>", keyboard=None),
         SimpleNamespace(ui_renderer="classic"),
     )
-    assert "آخر تحديث" in message.answered[0]["text"]
-    assert "البيانات ممكن تكون قديمة" in message.answered[0]["text"]
+    assert "بيانات فوكس" in message.answered[0]["text"]
+    assert "بنحاول نجيب الأحدث" in message.answered[0]["text"]
 
     photo = FakeMessage(photo=True)
     await render.send_screen(
@@ -502,13 +503,12 @@ async def test_freshness_note_is_appended_to_text_screens_only():
         Screen(text="poster", photo_url="https://poster", keyboard=None),
         SimpleNamespace(ui_renderer="classic"),
     )
-    assert photo.answered[0]["caption"] == "poster"
-    assert "آخر تحديث" not in photo.answered[0]["caption"]
+    assert "بيانات فوكس" in photo.answered[0]["caption"]
+    assert len(photo.answered[0]["caption"]) <= 1024
 
 
-def test_stale_notice_is_quiet_while_fresh():
-    assert strings.stale_notice(0, False) == ""
-    assert strings.stale_notice(5, False) == ""
+def test_stale_data_notice_is_quiet_while_fresh():
+    assert strings.stale_data_notice([]) == ""
     assert "قبل 12 دقيقة" in strings.stale_notice(12, False)
     assert "مش متاح" in strings.stale_notice(1, True)
 

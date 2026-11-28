@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 
 import consent
 import deeplinks
+import freshness
 import i18n
 import strings
 from config import Settings
@@ -92,6 +93,10 @@ class LanguageMiddleware(BaseMiddleware):
         user = data.get("event_from_user")
         if user is None:
             return await handler(event, data)
+
+        # Anything the handler has to read from cache is recorded here, so the
+        # screen can say which cinema's data is old instead of staying silent.
+        freshness.begin()
 
         # Never create a row here: the user only gets persisted after tapping
         # "I agree" on the consent screen.  Until then the chosen language lives

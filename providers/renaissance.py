@@ -464,7 +464,7 @@ class RenaissanceProvider(CinemaProvider):
             branches = parse_branches(html)
         except Exception:
             logger.exception("Could not fetch Renaissance branches; using fallback list")
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             branches = [Branch(**item) for item in stale] if stale else list(_FALLBACK_BRANCHES)
         if not branches:
             branches = list(_FALLBACK_BRANCHES)
@@ -489,7 +489,7 @@ class RenaissanceProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             dates = list(stale) if stale else []
         except Exception:
             logger.exception("Could not parse Renaissance dates for %s", branch_id)
@@ -572,7 +572,7 @@ class RenaissanceProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             movies = [Movie(**item) for item in stale] if stale else []
         except Exception:
             logger.exception("Could not parse Renaissance movies for %s %s", branch_id, date)
@@ -613,7 +613,7 @@ class RenaissanceProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             showtimes = [Showtime.from_dict(item) for item in stale] if stale else []
         except Exception as exc:
             logger.exception("Could not parse Renaissance showtimes for %s %s", branch_id, date)
@@ -624,7 +624,7 @@ class RenaissanceProvider(CinemaProvider):
                     reason="parse",
                     url=url,
                 ) from exc
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             showtimes = [Showtime.from_dict(item) for item in stale] if stale else []
         if showtimes:
             await self.cache.put_json(key, [s.to_dict() for s in showtimes], ttl)
@@ -651,7 +651,7 @@ class RenaissanceProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            cached = await self.cache.get_json(key, allow_stale=True)
+            cached = await self.cache.get_stale_json(key, self.name)
             if cached:
                 return self._overview_from_dict(cached)
             branches = await self.get_branches()
@@ -664,7 +664,7 @@ class RenaissanceProvider(CinemaProvider):
             if force_refresh:
                 await self.http.report_failure("parse", f"{self.name}:{branch_id}")
                 raise UpstreamError(f"Parse error: {exc}", reason="parse", url=url) from exc
-            cached = await self.cache.get_json(key, allow_stale=True)
+            cached = await self.cache.get_stale_json(key, self.name)
             if cached:
                 return self._overview_from_dict(cached)
             branches = await self.get_branches()
@@ -713,7 +713,7 @@ class RenaissanceProvider(CinemaProvider):
             movies = parse_coming_soon(html)
         except Exception:
             logger.exception("Could not fetch Renaissance coming soon")
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return _without_scraped_posters([Movie(**item) for item in stale]) if stale else []
         movies = _without_scraped_posters(movies)
         if movies:

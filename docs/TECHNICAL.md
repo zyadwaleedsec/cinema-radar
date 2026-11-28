@@ -137,8 +137,10 @@ catalog. The full rule set lives in `i18n/__init__.py`; the important parts are:
 - Background work uses `with i18n.use(lang):` per recipient. Admin and system
   messages use `i18n.admin_language()`, which is loaded from the admin's stored
   choice at startup and updated when the admin changes it.
-- The stale-data note is stored as `(minutes, degraded)` in `ui/render.py` and
-  rendered per request, so it follows the reader rather than the health loop.
+- The stale-data note is collected per update in `freshness.py`: the language
+  middleware clears it, `http_client` and provider cache fallbacks record the
+  cinema and age, and `ui/render._decorate` appends one footer naming those
+  cinemas. It follows the reader's language and never leaks between updates.
 
 Telegram command menus are registered twice: Arabic in the default scope and
 English with `language_code="en"`. Telegram chooses a menu using the **client's**

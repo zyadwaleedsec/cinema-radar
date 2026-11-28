@@ -9,6 +9,7 @@ from typing import Any
 
 from aiogram.exceptions import TelegramBadRequest
 
+import freshness
 import strings
 from ui import classic, rich
 from ui.screen import Screen
@@ -22,38 +23,20 @@ _rich_works: bool | None = None
 
 _RICH_REJECTION_HINTS = ("rich", "unsupported", "unknown method", "not supported")
 
-# A short "last updated" / outage note appended to text screens by the health
-# loop.  Keeping it here avoids threading the HTTP client through every handler.
-# The note is rendered at decoration time so it follows each user's language.
-_freshness_note = ""
-_freshness_state: tuple[int, bool] | None = None
-
-
-def set_freshness_note(note: str) -> None:
-    global _freshness_note, _freshness_state
-    _freshness_note = note or ""
-    _freshness_state = None
-
-
-def set_freshness_state(minutes: int, degraded: bool) -> None:
-    """Record freshness as data; the copy is built for the active language."""
-
-    global _freshness_note, _freshness_state
-    _freshness_note = ""
-    _freshness_state = (int(minutes), bool(degraded))
-
-
-def _freshness_text() -> str:
-    if _freshness_state is not None:
-        return strings.stale_notice(*_freshness_state)
-    return _freshness_note
+# Telegram caps captions at 1024 characters; leave a little headroom.
+_CAPTION_LIMIT = 1000
 
 
 def _decorate(screen: Screen) -> Screen:
-    note = _freshness_text()
-    if not note or screen.photo_url:
+    """Name any cinema whose cached data this screen had to reuse."""
+
+    note = strings.stale_data_notice(freshness.stale())
+    if not note:
         return screen
-    return replace(screen, text=screen.text + note)
+    text = screen.text
+    if screen.photo_url:
+        text = strings.truncate(text, max(1, _CAPTION_LIMIT - len(note)))
+    return replace(screen, text=text + note)
 
 
 def reset_capability() -> None:

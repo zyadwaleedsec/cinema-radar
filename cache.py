@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+import freshness
 from db import Database
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,11 @@ class Cache:
         self.hits = 0
         self.misses = 0
         self.stale_hits = 0
+
+    def now(self) -> float:
+        """Return the current time on the cache's clock (wall time in prod)."""
+
+        return self._now()
 
     async def load(self) -> int:
         """Restore the SQLite cache after a restart.
@@ -120,6 +126,25 @@ class Cache:
         entry = await self.get(key, ttl=ttl, allow_stale=allow_stale)
         if entry is None:
             return None
+        try:
+            return entry.json()
+        except (TypeError, ValueError):
+            return None
+
+    async def get_stale_json(self, key: str, provider: str) -> Any | None:
+        """Read a fallback copy and report it when it is past its TTL.
+
+        Providers reach for this only after an upstream or parse failure.  The
+        record lets the screen say which cinema's data it had to reuse instead
+        of presenting old showtimes as current.
+        """
+
+        entry = await self.get(key, allow_stale=True)
+        if entry is None:
+            return None
+        age = entry.age(self._now())
+        if age >= entry.ttl:
+            freshness.note(provider, age)
         try:
             return entry.json()
         except (TypeError, ValueError):

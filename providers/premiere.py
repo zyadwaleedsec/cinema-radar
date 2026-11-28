@@ -348,11 +348,11 @@ class PremiereProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return list(stale) if stale else []
         except Exception:
             logger.exception("Could not read Premiere dates for %s", branch_id)
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return list(stale) if stale else []
         today = today_iso(self.settings.timezone)
         dates: set[str] = set()
@@ -377,11 +377,11 @@ class PremiereProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Movie(**item) for item in stale] if stale else []
         except Exception:
             logger.exception("Could not read Premiere movies for %s %s", branch_id, date)
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Movie(**item) for item in stale] if stale else []
         movies = parse_movies(
             record
@@ -445,7 +445,7 @@ class PremiereProvider(CinemaProvider):
         except UpstreamError:
             if force_refresh:
                 raise
-            cached = await self.cache.get_json(key, allow_stale=True)
+            cached = await self.cache.get_stale_json(key, self.name)
             if cached:
                 return self._overview_from_dict(cached)
             return BranchOverview(branch=branch)
@@ -460,7 +460,7 @@ class PremiereProvider(CinemaProvider):
             except UpstreamError:
                 if force_refresh:
                     raise
-                cached = await self.cache.get_json(key, allow_stale=True)
+                cached = await self.cache.get_stale_json(key, self.name)
                 if cached:
                     return self._overview_from_dict(cached)
                 return BranchOverview(branch=branch, dates=tuple(dates), fetched_date=primary)
@@ -487,7 +487,7 @@ class PremiereProvider(CinemaProvider):
             records = await self._listing(force_refresh=force_refresh)
         except Exception:
             logger.exception("Could not fetch Premiere coming soon")
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Movie(**item) for item in stale] if stale else []
         movies = parse_coming_soon(records, today_iso(self.settings.timezone))
         await self.cache.put_json(key, [movie.__dict__ for movie in movies], ttl)
@@ -778,7 +778,7 @@ class PremiereProvider(CinemaProvider):
             # failure: never hide it behind stale/empty data.
             if force_refresh or self._encrypted:
                 raise
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Showtime.from_dict(item) for item in stale] if stale else []
         except Exception as exc:
             logger.exception("Could not parse Premiere showtimes for %s %s", movie_id, date)
@@ -787,7 +787,7 @@ class PremiereProvider(CinemaProvider):
                 raise UpstreamError(
                     f"Parse error: {exc}", reason="parse", url=f"{self.api_url}{path}"
                 ) from exc
-            stale = await self.cache.get_json(key, allow_stale=True)
+            stale = await self.cache.get_stale_json(key, self.name)
             return [Showtime.from_dict(item) for item in stale] if stale else []
         await self.cache.put_json(key, [item.to_dict() for item in showtimes], cache_ttl)
         return showtimes
