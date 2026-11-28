@@ -260,6 +260,8 @@ BTN_CINEMA_PAGE = "🏛️ صفحة السينما"
 BTN_WATCH_MOVIE = "🎬 راقب فيلم من التحديثات"
 BTN_STOP_ALERTS = "🤫 وقّف كل تنبيهات الأفلام"
 BTN_TURN_ON_ALERTS = "📣 رجّع التنبيهات"
+BTN_ENABLE_DISCOVERY = "🔔 فعّل تنبيهات الأفلام الجديدة"
+BTN_DISCOVERY_LATER = "مش دلوقتي"
 BTN_REMOVE_WATCH = "🗑️ شيل المراقبة"
 BTN_CONFIRM_REMOVE_WATCH = "أيوه، شيلها"
 BTN_SNOOZE = "😴 فكّرني بعد ساعة"
@@ -2342,6 +2344,26 @@ def discovery_resumed() -> str:
         _rtl("🔔 <b>رجّعنا التنبيهات</b>"),
         _rtl("هيوصلك تاني كل جديد من الفروع اللي اخترتها."),
     )
+
+
+def discovery_offer() -> str:
+    return _rtl(
+        "🔔 <b>متابعة الأفلام الجديدة متوقفة.</b> "
+        "فعّلها عشان يوصلك كل فيلم جديد وكل يوم يفتح للحجز."
+    )
+
+
+def discovery_started() -> str:
+    return _blocks(
+        _rtl("🔔 <b>اتفعّلت تنبيهات الأفلام الجديدة</b>"),
+        _rtl("هيوصلك كل فيلم جديد، وكل يوم يفتح للحجز في السينمات اللي تختارها."),
+        _rtl("بنبعتلك ملخص بالجديد بدل رسالة لكل حاجة."),
+        _rtl("تقدر تغيّر التوقيت أو توقفها من <b>الإعدادات</b>."),
+    )
+
+
+def discovery_declined() -> str:
+    return _rtl("تمام 👌 مش هنسألك تاني. تقدر تفعّلها من الإعدادات وقت ما تحب.")
 
 
 def discovery_alert_expired() -> str:

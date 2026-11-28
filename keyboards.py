@@ -394,7 +394,9 @@ def _short(text: object, limit: int = 32) -> str:
     return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
 
 
-def watches_keyboard(watches: list[dict[str, Any]], page: int = 0) -> Any:
+def watches_keyboard(
+    watches: list[dict[str, Any]], page: int = 0, offer_discovery: bool = False
+) -> Any:
     def label(watch: dict[str, Any]) -> str:
         scope = watch.get("scope") or "showtime"
         if scope == "movie_all_dates":
@@ -418,6 +420,11 @@ def watches_keyboard(watches: list[dict[str, Any]], page: int = 0) -> Any:
         rows.append(_page_row(page, pages, f"wp:{page - 1}", f"wp:{page + 1}"))
     if total:
         rows.append([_btn(strings.BTN_ADD_WATCH, "menu:add", style="primary")])
+        if offer_discovery:
+            rows.append(
+                [_btn(strings.BTN_ENABLE_DISCOVERY, "ds:first", style="success")]
+            )
+            rows.append([_btn(strings.BTN_DISCOVERY_LATER, "ds:later")])
         rows.append([_btn(strings.BTN_DELETE_ALL, "w:all", style="danger")])
     else:
         rows.append([_btn(strings.BTN_ADD_WATCH, "menu:add", style="primary")])
@@ -508,13 +515,13 @@ def watches_clear_confirm_keyboard() -> Any:
     )
 
 
-def watch_created_keyboard(watch_id: int) -> Any:
-    return _markup(
-        [
-            [_btn(strings.BTN_WATCH_SETTINGS, f"w:cfg:{watch_id}", style="primary")],
-            [_btn(strings.BTN_MY_WATCHES, "menu:watches"), _btn(strings.BTN_HOME, "menu:home")],
-        ]
-    )
+def watch_created_keyboard(watch_id: int, offer_discovery: bool = False) -> Any:
+    rows = []
+    if offer_discovery:
+        rows.append([_btn(strings.BTN_ENABLE_DISCOVERY, "ds:first", style="success")])
+    rows.append([_btn(strings.BTN_WATCH_SETTINGS, f"w:cfg:{watch_id}", style="primary")])
+    rows.append([_btn(strings.BTN_MY_WATCHES, "menu:watches"), _btn(strings.BTN_HOME, "menu:home")])
+    return _markup(rows)
 
 
 def watch_expired_keyboard() -> Any:
@@ -762,6 +769,17 @@ def discovery_stopped_keyboard() -> Any:
                 _btn(strings.BTN_SETTINGS, "menu:settings"),
                 _btn(strings.BTN_HOME, "menu:home"),
             ],
+        ]
+    )
+
+
+def discovery_started_keyboard() -> Any:
+    """Confirmation after the one-tap offer turns discovery alerts on."""
+
+    return _markup(
+        [
+            [_btn(strings.BTN_SETTINGS, "menu:settings")],
+            [_btn(strings.BTN_HOME, "menu:home")],
         ]
     )
 

@@ -275,6 +275,8 @@ BTN_CINEMA_PAGE = "🏛️ Cinema page"
 BTN_WATCH_MOVIE = "🎬 Watch a movie from these updates"
 BTN_STOP_ALERTS = "🤫 Stop all movie alerts"
 BTN_TURN_ON_ALERTS = "📣 Turn alerts back on"
+BTN_ENABLE_DISCOVERY = "🔔 Turn on new-movie alerts"
+BTN_DISCOVERY_LATER = "Not now"
 BTN_REMOVE_WATCH = "🗑️ Remove watch"
 BTN_CONFIRM_REMOVE_WATCH = "Yes, remove it"
 BTN_SNOOZE = "😴 Remind me in an hour"
@@ -2336,6 +2338,26 @@ def discovery_resumed() -> str:
         "🔔 <b>Alerts are back on</b>",
         "You'll hear about everything new from the branches you picked.",
     )
+
+
+def discovery_offer() -> str:
+    return (
+        "🔔 <b>New-movie alerts are off.</b> "
+        "Turn them on to hear about every new movie and every new bookable date."
+    )
+
+
+def discovery_started() -> str:
+    return _blocks(
+        "🔔 <b>New-movie alerts are on</b>",
+        "You'll hear about every new movie and every new bookable date at the cinemas you pick.",
+        "They arrive as a summary, not a message for every change.",
+        "You can change the timing or stop them in <b>Settings</b>.",
+    )
+
+
+def discovery_declined() -> str:
+    return "Okay 👌 We won't ask again. You can turn them on in Settings anytime."
 
 
 def discovery_alert_expired() -> str:

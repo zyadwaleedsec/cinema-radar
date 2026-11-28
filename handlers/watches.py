@@ -19,6 +19,7 @@ import strings
 from cache import branches_key, dates_key, movies_key, showtimes_key
 from config import Settings
 from db import Database, DuplicateWatch, WatchLimitReached
+from handlers.settings import ALL_EVENT_TYPES
 from handlers.utils import answer, edit, int_part, loading, send, split_cb
 from keyboards import (
     WATCH_PAGE_SIZE,
@@ -30,6 +31,7 @@ from keyboards import (
     confirm_new_day_keyboard,
     confirm_window_keyboard,
     date_keyboard,
+    discovery_started_keyboard,
     movie_info_keyboard,
     movie_keyboard,
     retry_keyboard,
@@ -642,7 +644,9 @@ async def confirm_window_watch(
         strings.watch_created_window(
             movie_name, date, window, len(entries), settings.morning_end_hour
         ),
-        watch_created_keyboard(ids[0]),
+        watch_created_keyboard(
+            ids[0], offer_discovery=await _offer_discovery(db, user)
+        ),
     )
 
 
@@ -727,7 +731,9 @@ async def confirm_follow_watch(
     await edit(
         callback,
         strings.watch_created_follow(movie_name, len(entries), cinemas),
-        watch_created_keyboard(ids[0]),
+        watch_created_keyboard(
+            ids[0], offer_discovery=await _offer_discovery(db, user)
+        ),
     )
 
 
@@ -2045,7 +2051,7 @@ async def confirm_add(
     await edit(
         callback,
         text,
-        watch_created_keyboard(watch_id),
+        watch_created_keyboard(watch_id, offer_discovery=await _offer_discovery(db, user)),
         photo_url=details.get("poster_url"),
     )
 
@@ -2079,7 +2085,10 @@ def _collapse_follows(watches: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _watches_view(
-    watches: list[dict[str, Any]], settings: Settings, page: int = 0
+    watches: list[dict[str, Any]],
+    settings: Settings,
+    page: int = 0,
+    offer_discovery: bool = False,
 ) -> tuple[str, Any]:
     watches = _collapse_follows(watches)
     pages = max(1, (len(watches) + WATCH_PAGE_SIZE - 1) // WATCH_PAGE_SIZE)
@@ -2120,7 +2129,22 @@ def _watches_view(
             )
         )
     lines += ["", strings.watches_retention_note(settings.watch_retention_days)]
-    return "\n".join(lines), watches_keyboard(watches, page)
+    if offer_discovery:
+        lines += ["", strings.discovery_offer()]
+    return "\n".join(lines), watches_keyboard(
+        watches, page, offer_discovery=offer_discovery
+    )
+
+
+async def _offer_discovery(db: Database, user: dict[str, Any]) -> bool:
+    """True only for accounts that never chose a discovery setting.
+
+    New users get cinema-wide alerts at onboarding, and a user who switched
+    them off already made a choice.  Asking again would be nagging, so the
+    one-tap offer targets the accounts created before that default existed.
+    """
+
+    return await db.get_subscription(int(user["id"])) is None
 
 
 async def _render_watches(
@@ -2131,7 +2155,8 @@ async def _render_watches(
     page: int = 0,
 ) -> None:
     watches = await db.list_watches(int(user["id"]))
-    text, keyboard = _watches_view(watches, settings, page)
+    offer = bool(watches) and await _offer_discovery(db, user)
+    text, keyboard = _watches_view(watches, settings, page, offer_discovery=offer)
     await edit(callback, text, keyboard)
 
 
@@ -2139,6 +2164,35 @@ async def _render_watches(
 async def my_watches(callback: CallbackQuery, db: Database, settings: Settings) -> None:
     await answer(callback)
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
+    await _render_watches(callback, db, user, settings)
+
+
+@router.callback_query(F.data == "ds:first")
+async def enable_discovery_from_offer(
+    callback: CallbackQuery, db: Database, settings: Settings
+) -> None:
+    """The one tap behind the watch list / new-watch card offer."""
+
+    user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
+    sub = await db.get_subscription(int(user["id"]))
+    if sub is None:
+        await db.upsert_subscription(int(user["id"]), [], list(ALL_EVENT_TYPES), None, True)
+    elif not sub.get("active"):
+        await db.set_subscription_active(int(user["id"]), True)
+    await edit(callback, strings.discovery_started(), discovery_started_keyboard())
+    await answer(callback, strings.setting_saved())
+
+
+@router.callback_query(F.data == "ds:later")
+async def decline_discovery_offer(
+    callback: CallbackQuery, db: Database, settings: Settings
+) -> None:
+    """Remember a "not now" so the offer is never shown again."""
+
+    user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
+    if await db.get_subscription(int(user["id"])) is None:
+        await db.upsert_subscription(int(user["id"]), [], list(ALL_EVENT_TYPES), None, False)
+    await answer(callback, strings.discovery_declined())
     await _render_watches(callback, db, user, settings)
 
 
@@ -2154,7 +2208,8 @@ async def watches_page(callback: CallbackQuery, db: Database, settings: Settings
 async def watches_cmd(message: Message, db: Database, settings: Settings) -> None:
     user = await db.get_or_create_user(message.from_user.id, watch_limit=settings.free_watch_limit)
     watches = await db.list_watches(int(user["id"]))
-    text, keyboard = _watches_view(watches, settings)
+    offer = bool(watches) and await _offer_discovery(db, user)
+    text, keyboard = _watches_view(watches, settings, offer_discovery=offer)
     await send(message, text, keyboard)
 
 

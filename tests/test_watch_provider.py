@@ -70,6 +70,9 @@ class FakeDB:
     async def get_or_create_user(self, telegram_id: int, watch_limit: int | None = None) -> dict:
         return {"id": 1, "watch_limit": 2, "is_supporter": 0}
 
+    async def get_subscription(self, user_id: int) -> dict | None:
+        return None
+
     async def add_watch(self, **fields) -> int:
         self.saved = fields
         return 77

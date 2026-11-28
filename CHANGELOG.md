@@ -11,6 +11,17 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-11-28
+
+### Added
+
+- **A one-tap offer to turn watch owners into discovery subscribers.** Opening
+  the watch list, or creating a watch, now shows a "Turn on new-movie alerts"
+  button to accounts that never chose that setting (accounts created before the
+  default existed). Tapping it switches cinema-wide alerts on immediately;
+  "Not now" records the choice so the offer never appears again. Users who
+  already stopped these alerts are never asked again.
+
 ## [4.5.1] - 2026-11-16
 
 ### Fixed
