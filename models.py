@@ -178,7 +178,7 @@ class WatchEvent:
 
 @dataclass(frozen=True)
 class DiscoveryEvent:
-    kind: str  # NEW_MOVIE | NEW_DATE_OPENED | NEW_SHOWTIMES | UPCOMING_MOVIE
+    kind: str  # NEW_MOVIE | NEW_DATE_OPENED | NEW_SHOWTIMES | UPCOMING_MOVIE | NEW_FORMAT_OPENED
     branch: Branch
     movie: Movie
     date: str | None = None
@@ -191,6 +191,10 @@ class DiscoveryEvent:
     #: display; a format filter must be able to see the rest (the earliest
     #: session is often Standard even when a MAX one exists).
     sessions: tuple[Showtime, ...] = ()
+    #: Canonical hall types that just appeared on a day that already existed.
+    formats: tuple[str, ...] = ()
+    #: Formats that were already on that day before the new ones opened.
+    previous_formats: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """A JSON-safe snapshot used by the deferred discovery queue."""
@@ -206,6 +210,8 @@ class DiscoveryEvent:
             "times": list(self.times),
             "released": self.released,
             "sessions": [session.to_dict() for session in self.sessions],
+            "formats": list(self.formats),
+            "previous_formats": list(self.previous_formats),
         }
 
     @classmethod
@@ -239,6 +245,10 @@ class DiscoveryEvent:
             released=bool(data.get("released")),
             sessions=tuple(
                 Showtime.from_dict(session) for session in data.get("sessions") or ()
+            ),
+            formats=tuple(str(item) for item in data.get("formats") or ()),
+            previous_formats=tuple(
+                str(item) for item in data.get("previous_formats") or ()
             ),
         )
 

@@ -102,7 +102,7 @@ async def test_1000_watchers_20_targets_make_20_requests(db, cache, test_setting
     for u in range(50):
         user = await db.get_or_create_user(10_000 + u, watch_limit=25)
         for d in range(20):
-            date = f"2026-12-{1 + d:02d}"
+            date = f"2027-01-{1 + d:02d}"
             await db.add_watch(
                 user_id=int(user["id"]),
                 provider="vox",

@@ -366,6 +366,11 @@ state remembers which dates were already recorded:
   pre-sales;
 - every later pass rescans a rotating pair of recorded dates, so
   `NEW_MOVIE`/`NEW_SHOWTIMES` on a future date are still discovered;
+- each recorded day also keeps its canonical hall types, so a format that
+  appears later produces one `NEW_FORMAT_OPENED` card. The first read of a day
+  is a silent baseline, a brand-new day is covered by `NEW_DATE_OPENED`, and
+  formats that only arrived with a new movie are left to `NEW_MOVIE`. VOX and
+  Premiere expose reliable per-session names; Renaissance does not;
 - dates whose sessions are listed but still have no booking link are rescanned
   first, because that is where a booking opening is most likely. One slot per
   pass is reserved for a fully bookable date so normal rescans never starve.

@@ -124,9 +124,9 @@ discovery.
 ## Discovery and broadcast
 
 Goal: detect when (a) a brand-new movie appears at a branch, (b) booking opens
-for a new date of an existing movie, (c) new showtimes are added, or (d) an
-upcoming movie is announced, and tell every subscribed user without requiring a
-watch.
+for a new date of an existing movie, (c) new showtimes are added, (d) a new
+hall type opens on a day that was already on sale, or (e) an upcoming movie is
+announced, and tell every subscribed user without requiring a watch.
 
 Detection:
 
@@ -134,9 +134,15 @@ Detection:
   `DISCOVERY_INTERVAL` (180 s, ±10% jitter), plus a rotating pair of future
   day pages, always through the shared rate limiter, cache and circuit
   breaker. It reuses cached branch/day data when possible.
-- Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs and
-  `(movie_id, date, showtime, hall_type)` triples.
-- Events: `NEW_MOVIE`, `NEW_DATE_OPENED`, `NEW_SHOWTIMES`, `UPCOMING_MOVIE`.
+- Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs,
+  `(movie_id, date, showtime, hall_type)` triples and the canonical hall types
+  recorded for each fully-read date.
+- Events: `NEW_MOVIE`, `NEW_DATE_OPENED`, `NEW_SHOWTIMES`,
+  `NEW_FORMAT_OPENED`, `UPCOMING_MOVIE`.
+- A `NEW_FORMAT_OPENED` card is one branch + one day. It is skipped for the
+  first read of a day, for a brand-new day, and when the only sessions in the
+  new format belong to a movie that just opened. VOX and Premiere are in scope;
+  Renaissance labels are not reliable enough.
 - First run baseline: on first start, or when a branch has no stored state, the
   current state is stored **without** sending alerts.
 - Debounce: confirm with a second read, and ignore items that flap within

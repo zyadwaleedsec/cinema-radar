@@ -1915,6 +1915,7 @@ def event_type_label(kind: str) -> str:
         "NEW_MOVIE": "New movie",
         "NEW_DATE_OPENED": "New date opened",
         "NEW_SHOWTIMES": "New showtimes",
+        "NEW_FORMAT_OPENED": "New hall types",
         "UPCOMING_MOVIE": "Tell me when it's out",
     }.get(kind, kind)
 
@@ -2140,6 +2141,36 @@ def _cinema_line(branch: str, provider: str | None = None) -> str:
     return f"🏢 <b>{cinema_name(provider)}</b> · {esc(branch)}"
 
 
+_FORMAT_NAMES = {
+    "IMAX": "IMAX",
+    "SCREENX": "ScreenX",
+    "PREMIUM": "Premium",
+    "STANDARD": "Standard",
+    "DOLBY": "Dolby",
+    "4DX": "4DX",
+    "GOLD": "Gold",
+    "KIDS": "Kids",
+    "ONYX": "Onyx",
+    "MAX": "MAX",
+    "VIP": "VIP",
+    "DBOX": "DBOX",
+    "BALCONE": "Balcone",
+    "SPECIAL": "Special",
+    "THEATRE": "Theatre",
+    "LUXE": "LUXE",
+    "CINECOMFORT": "CineComfort",
+    "PLUS": "Plus",
+    "MX4D": "MX4D",
+    "3D": "3D",
+    "2D": "2D",
+}
+
+
+def _format_name(value: object) -> str:
+    key = _format_key(value)
+    return _FORMAT_NAMES.get(key, key if key != "*" else str(value or ""))
+
+
 def _place(movie: str, branch: str, provider: str | None) -> str:
     return _blocks(
         f"🎬 <b>{esc(movie)}</b>",
@@ -2203,6 +2234,33 @@ def discovery_new_showtimes(
         f"🕘 {joined}",
         f"🪑 {_seats(seats)} available at the earliest show" if seats else "",
         "🍿 <i>These showtimes are bookable now — pick the one that suits you.</i>",
+    )
+
+
+def discovery_new_format(
+    branch: str,
+    date: str,
+    formats: list[str],
+    previous: list[str],
+    sessions: list[tuple[str, str]],
+    provider: str | None = None,
+) -> str:
+    new = " · ".join(esc(_format_name(key)) for key in formats)
+    old = " · ".join(esc(_format_name(key)) for key in previous)
+    shown = sessions[:5]
+    lines = [f"🎬 {esc(name)} — {format_clock(time)}" for name, time in shown]
+    hidden = len(sessions) - len(shown)
+    if hidden > 0:
+        lines.append(f"➕ and {_count(hidden, 'more show', 'more shows')}")
+    return _blocks(
+        "🎭 <b>A new hall type just opened</b>",
+        DIVIDER,
+        _cinema_line(branch, provider),
+        f"📅 {relative_date(date)}",
+        f"✨ New: {new}",
+        f"🎟️ Previously: {old}" if old else "",
+        _stack("🎬 New showtimes", *lines) if lines else "",
+        "🏁 <i>This day was already on sale — the new hall type was added today.</i>",
     )
 
 
@@ -2640,6 +2698,33 @@ def discovery_line_new_date(
         )
     return _event_line_text(
         "📅", name, "new day on sale", relative_date(date_text), _hall_chip(hall)
+    )
+
+
+def discovery_line_new_format(
+    name: object,
+    date_text: str,
+    formats: list[str],
+    previous: list[str] | None = None,
+    *,
+    multiline: bool = False,
+) -> str:
+    new = " · ".join(_format_name(key) for key in formats)
+    old = " · ".join(_format_name(key) for key in (previous or []))
+    if multiline:
+        return _event_line_text(
+            "🎭",
+            name,
+            f"✨ New: {new}",
+            f"🎟️ Previously: {old}" if old else "",
+            f"📅 {relative_date(date_text)}" if date_text else "",
+            multiline=True,
+        )
+    return _event_line_text(
+        "🎭",
+        name,
+        f"New: {new}",
+        relative_date(date_text) if date_text else "",
     )
 
 

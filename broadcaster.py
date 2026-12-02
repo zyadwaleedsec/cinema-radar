@@ -44,6 +44,9 @@ MAX_DIGEST_EVENTS = 6
 #: digest arrives as one photo card instead of being rejected.
 MAX_DIGEST_CHARS = 800
 
+#: A day-level event: a format appeared on a date that was already on sale.
+NEW_FORMAT_OPENED = "NEW_FORMAT_OPENED"
+
 #: Backpressure for discovery bursts.  The worker drains batches in order; a
 #: full queue makes discovery wait instead of growing memory without bound.
 MAX_QUEUED_BATCHES = 1000
@@ -484,7 +487,8 @@ class Broadcaster:
             matching = [
                 event
                 for event in matching
-                if counts.get((event.branch.provider, event.movie.id), 0) < limit
+                if event.kind == NEW_FORMAT_OPENED
+                or counts.get((event.branch.provider, event.movie.id), 0) < limit
             ]
             if not matching:
                 return 0
@@ -591,7 +595,49 @@ class Broadcaster:
             if any(_watch_covers(watch, event) for watch in covered):
                 continue
             result.append(event)
-        return result
+        if not any(event.kind == NEW_FORMAT_OPENED for event in result):
+            return result
+
+        # A new-format card already lists the sessions that opened with it.
+        # Drop those sessions from "new showtimes" cards so one change does not
+        # produce two messages.  Users who switched the format card off never
+        # reach this branch, so they keep receiving the showtimes card.
+        covered_sessions = {
+            _session_key(session)
+            for event in result
+            if event.kind == NEW_FORMAT_OPENED
+            for session in event.sessions
+        }
+        if not covered_sessions:
+            return result
+        filtered: list[DiscoveryEvent] = []
+        for event in result:
+            if event.kind != NEW_SHOWTIMES:
+                filtered.append(event)
+                continue
+            sessions = event.sessions or (
+                (event.showtime,) if event.showtime is not None else ()
+            )
+            remaining = [
+                session
+                for session in sessions
+                if session is not None and _session_key(session) not in covered_sessions
+            ]
+            if not remaining:
+                continue
+            if len(remaining) == len(sessions):
+                filtered.append(event)
+                continue
+            first = min(remaining, key=lambda s: (s.time, s.hall_type))
+            filtered.append(
+                replace(
+                    event,
+                    showtime=first,
+                    times=tuple(sorted({session.time for session in remaining})),
+                    sessions=tuple(remaining),
+                )
+            )
+        return filtered
 
     def _local_day(self, now: float) -> str:
         return local_date(now, self.settings.timezone).isoformat()
@@ -654,7 +700,10 @@ class Broadcaster:
         movie still show its poster, because the artwork is then accurate.
         """
 
-        if len(events) > 1 and _movie_count(events) > 1:
+        if (
+            (events and all(event.kind == NEW_FORMAT_OPENED for event in events))
+            or (len(events) > 1 and _movie_count(events) > 1)
+        ):
             if DIGEST_LOGO_PATH.is_file():
                 return DIGEST_LOGO_PATH
             logger.warning("Digest logo missing at %s; using the first poster", DIGEST_LOGO_PATH)
@@ -748,9 +797,10 @@ class Broadcaster:
         # branch's provider even if a cached movie object carries a stale
         # provider.  Otherwise a VOX card can open another cinema's site.
         linked_movie = replace(first.movie, provider=first.branch.provider)
+        branch_card = len(events) == 1 and first.kind == NEW_FORMAT_OPENED
         movie_url = (
             movie_page_url(linked_movie, lang, branch_id=first.branch.id)
-            if len(events) == 1
+            if len(events) == 1 and not branch_card
             else None
         )
         day_url = branch_showtimes_url(first.branch, first.date, lang)
@@ -759,7 +809,13 @@ class Broadcaster:
         booking_label: str | None = None
         page_url: str | None = None
         page_label: str | None = None
-        if len(events) == 1:
+        if branch_card:
+            # A day-level card must open the whole day, not one movie.
+            if day_url:
+                booking_url, booking_label = day_url, strings.BTN_ALL_SHOWTIMES_LINK
+            if cinema_url and cinema_url != booking_url:
+                page_url, page_label = cinema_url, strings.BTN_CINEMA_PAGE
+        elif len(events) == 1:
             sessions = first.sessions or (
                 (first.showtime,) if first.showtime is not None else ()
             )
@@ -789,7 +845,10 @@ class Broadcaster:
             page_url=page_url,
             page_label=page_label,
             booking_label=booking_label,
-            trailer_url=first.movie.trailer_url if len(events) == 1 else None,
+            trailer_url=(
+                first.movie.trailer_url if len(events) == 1 and not branch_card else None
+            ),
+            show_watch=any(event.kind != NEW_FORMAT_OPENED for event in events),
         )
         return text, keyboard
 
@@ -831,7 +890,7 @@ class Broadcaster:
         if now is None or not events:
             return None
         event = events[0]
-        if not event.movie.id:
+        if event.kind == NEW_FORMAT_OPENED or not event.movie.id:
             return None
         since = (
             datetime.fromtimestamp(now, tz=UTC)
@@ -861,6 +920,8 @@ class Broadcaster:
         at = datetime.fromtimestamp(now, tz=UTC).isoformat(timespec="seconds")
         seen: set[tuple[str, str]] = set()
         for event in events:
+            if event.kind == NEW_FORMAT_OPENED:
+                continue
             key = (event.branch.provider, event.movie.id)
             if key in seen:
                 continue
@@ -899,6 +960,10 @@ def _movie_count(events: Iterable[DiscoveryEvent]) -> int:
     """How many distinct movies this batch covers (not how many updates)."""
 
     return len({(event.movie.id or event.movie.name) for event in events if event.movie})
+
+
+def _session_key(session: Any) -> tuple[str, str, str, str]:
+    return (session.movie_id, session.date, session.time, session.hall_type)
 
 
 def _event_halls(event: DiscoveryEvent) -> set[str]:
@@ -973,7 +1038,8 @@ def _watch_choices(events: list[DiscoveryEvent], titles: dict[str, str]) -> list
 
     choices: list[dict[str, Any]] = []
     index: dict[tuple[str, str, str], int] = {}
-    for event in events:
+    movie_events = [event for event in events if event.kind != NEW_FORMAT_OPENED]
+    for event in movie_events or events:
         key = (event.branch.provider, event.branch.id, event.movie.id)
         showtime = event.showtime
         movie = event.movie
@@ -1035,6 +1101,23 @@ def _event_text(
     movie_name = (title_override or event.movie.name or "").strip()
     hall = _event_formats(event)
     seats = _event_seats(event)
+    if event.kind == NEW_FORMAT_OPENED:
+        text = strings.discovery_new_format(
+            event.branch.name,
+            event.date or "",
+            list(event.formats),
+            list(event.previous_formats),
+            [
+                (session.movie_name or event.movie.name or "", session.time)
+                for session in event.sessions
+            ],
+            provider,
+        )
+        if sent_at:
+            text += f"\n\n{strings.alert_sent_at(strings.format_clock(sent_at))}"
+        if followup:
+            text = f"{followup}\n\n{text}"
+        return text
     if event.kind == "UPCOMING_MOVIE":
         text = strings.discovery_upcoming_released(
             movie_name, event.branch.name, event.date, hall, provider, seats
@@ -1094,6 +1177,14 @@ def _event_line(
 ) -> str:
     name = title_override or event.movie.name
     hall = _event_formats(event)
+    if event.kind == NEW_FORMAT_OPENED:
+        return strings.discovery_line_new_format(
+            event.branch.name,
+            event.date or "",
+            list(event.formats),
+            list(event.previous_formats),
+            multiline=multiline,
+        )
     if event.kind == "UPCOMING_MOVIE":
         return strings.discovery_line_upcoming(name, hall, multiline=multiline)
     if event.kind == "NEW_MOVIE":

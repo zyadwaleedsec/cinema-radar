@@ -547,10 +547,13 @@ async def test_future_date_is_baselined_before_its_sessions_alert(db, cache, tes
 
     provider.days[future].append(_day_showtime(movie, future, "12:00", "MAX"))
     clock.advance(test_settings.discovery_interval + 1)
-    assert await job.run_once(now=clock()) == 1
-    event = broadcaster.events[0]
-    assert event.kind == "NEW_SHOWTIMES"
+    # Both the format card and the per-movie showtimes card are generated; the
+    # broadcaster keeps only one per subscriber, depending on their toggles.
+    assert await job.run_once(now=clock()) == 2
+    event = next(e for e in broadcaster.events if e.kind == "NEW_FORMAT_OPENED")
     assert event.date == future
+    assert event.formats == ("MAX",)
+    assert event.previous_formats == ("STANDARD",)
     assert [session.hall_type for session in event.sessions] == ["MAX"]
 
     # The same sessions never alert twice.
@@ -623,7 +626,7 @@ async def test_movie_schedule_waves_do_not_repeat_for_one_cinema(
 
     # The cinema publishes the rest of that day minutes later.  It is the same
     # film at the same cinema, so the earlier card already covers it.
-    provider.days[future].append(_day_showtime(movie, future, "21:30", "MAX"))
+    provider.days[future].append(_day_showtime(movie, future, "21:30", "Standard"))
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 0
 

@@ -11,6 +11,29 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-02
+
+### Added
+
+- **A new hall type on a day that was already on sale gets its own alert.**
+  Discovery now remembers which formats (Standard, MAX, IMAX, 4DX, VIP...) each
+  fully-read day already had. When a new one appears later, one card names the
+  cinema, the day, the new format, the formats that were already there and the
+  opening sessions, with a button to the whole day's showtimes. The first read
+  of a day stays silent, a brand-new day keeps its "new date" card, and a
+  format that only arrived with a brand-new movie is covered by that movie's
+  card.
+- **Opt-in event type in Settings:** "أنواع حفلات جديدة" / "New hall types".
+  New accounts get it by default; existing accounts choose it in Settings.
+- **VOX and Premiere only.** Renaissance often lists several formats under one
+  heading, so its label is the first one and would create false cards.
+
+### Changed
+
+- A new-format card absorbs the duplicate "new showtimes" card for the same
+  sessions. Users who switch the format card off still receive the showtimes
+  card as before.
+
 ## [4.7.0] - 2026-11-28
 
 ### Added

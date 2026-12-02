@@ -22,7 +22,7 @@ from cache import Cache
 from config import Settings
 from db import Database
 from http_client import CircuitOpenError, HttpClient, UpstreamError
-from models import Branch, BranchOverview, DiscoveryEvent, Movie, Showtime
+from models import Branch, BranchOverview, DiscoveryEvent, Movie, Showtime, format_key
 from providers.base import ProviderRegistry
 from timeutil import local_date
 
@@ -32,8 +32,15 @@ NEW_MOVIE = "NEW_MOVIE"
 NEW_DATE_OPENED = "NEW_DATE_OPENED"
 NEW_SHOWTIMES = "NEW_SHOWTIMES"
 UPCOMING_MOVIE = "UPCOMING_MOVIE"
+#: A screening format appeared on a day that was already on sale.
+NEW_FORMAT_OPENED = "NEW_FORMAT_OPENED"
 #: A session that was already listed silently gained a real booking link.
 BOOKING_OPENED = "BOOKING_OPENED"
+
+#: Only these providers publish a reliable hall/experience name per session.
+#: Renaissance often lists several formats under one heading, so its label is
+#: the first one and would create false "new format" cards.
+NEW_FORMAT_PROVIDERS = frozenset({"vox", "premiere"})
 
 
 def _transport_reported(exc: BaseException) -> bool:
@@ -78,6 +85,10 @@ class _State:
     #: written before bookability was tracked; such a date is baselined
     #: silently on its first scan instead of alerting for every open session.
     bookable_dates: set[str] | None = None
+    #: Canonical hall types recorded for each fully-read date.  A date with no
+    #: entry has no baseline yet, so its first read stays silent instead of
+    #: reporting every format already on sale as "new".
+    formats: dict[str, set[str]] = field(default_factory=dict)
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> _State:
@@ -110,6 +121,11 @@ class _State:
                 if payload.get("bookable_dates") is None
                 else {str(item) for item in payload.get("bookable_dates") or ()}
             ),
+            formats={
+                str(day): {str(item) for item in values}
+                for day, values in (payload.get("formats") or {}).items()
+                if isinstance(values, (list, tuple, set))
+            },
         )
 
     def to_payload(self) -> dict[str, Any]:
@@ -127,6 +143,9 @@ class _State:
             "bookable_dates": (
                 None if self.bookable_dates is None else sorted(self.bookable_dates)
             ),
+            "formats": {
+                day: sorted(values) for day, values in sorted(self.formats.items())
+            },
         }
 
 
@@ -232,9 +251,13 @@ def build_state(overview: BranchOverview) -> _State:
     dates = set(overview.dates)
     pairs: set[str] = set()
     showtimes: set[str] = set()
+    formats: dict[str, set[str]] = {}
     for showtime in overview.showtimes:
         pairs.add(_pair(showtime.movie_id, showtime.date))
         showtimes.add(_showtime_key(showtime.movie_id, showtime.date, showtime))
+        hall = format_key(showtime.hall_type)
+        if hall and hall != "*":
+            formats.setdefault(showtime.date, set()).add(hall)
     scanned = {showtime.date for showtime in overview.showtimes}
     bookable = {
         _showtime_key(showtime.movie_id, showtime.date, showtime)
@@ -250,7 +273,83 @@ def build_state(overview: BranchOverview) -> _State:
         scanned=scanned,
         bookable=bookable,
         bookable_dates=set(scanned),
+        formats=formats,
     )
+
+
+def _new_format_events(
+    previous: _State,
+    current: _State,
+    overview: BranchOverview,
+    new_pairs: set[str],
+) -> list[DiscoveryEvent]:
+    """Formats that appeared on a day that was already fully on sale.
+
+    The first read of a date is a silent baseline, a brand-new date is covered
+    by its own ``NEW_DATE_OPENED`` card, and a format that only arrived with a
+    brand-new movie is covered by that movie's ``NEW_MOVIE`` card.  Everything
+    else is a real change on an existing day.
+    """
+
+    if overview.branch.provider not in NEW_FORMAT_PROVIDERS:
+        return []
+
+    movie_by_id = {movie.id: movie for movie in overview.movies}
+    days = sorted(current.formats)
+    events: list[DiscoveryEvent] = []
+    for date in days:
+        prior = previous.formats.get(date)
+        if not prior:
+            continue  # first baseline for this date
+        if date not in previous.dates or date not in previous.scanned:
+            continue
+        prior_keys = {format_key(item) for item in prior}
+        fresh = set(current.formats.get(date, set())) - prior_keys
+        if not fresh:
+            continue
+
+        day_sessions = [s for s in overview.showtimes if s.date == date]
+        kept: set[str] = set()
+        for key in fresh:
+            sessions = [s for s in day_sessions if format_key(s.hall_type) == key]
+            if not sessions:
+                continue
+            # A format whose only sessions belong to a movie that just opened
+            # on this date is already explained by the new-movie card.
+            if any(_pair(s.movie_id, date) not in new_pairs for s in sessions):
+                kept.add(key)
+        if not kept:
+            continue
+
+        sessions = sorted(
+            (s for s in day_sessions if format_key(s.hall_type) in kept),
+            key=lambda s: (s.time, s.hall_type, s.movie_name),
+        )
+        first = sessions[0]
+        movie = movie_by_id.get(first.movie_id) or Movie(
+            first.movie_id,
+            first.movie_name or first.movie_id,
+            first.movie_id,
+            provider=first.provider or overview.branch.provider,
+        )
+        events.append(
+            DiscoveryEvent(
+                kind=NEW_FORMAT_OPENED,
+                branch=overview.branch,
+                movie=movie,
+                date=date,
+                showtime=first,
+                booking_url=first.booking_url,
+                event_key=(
+                    f"{NEW_FORMAT_OPENED}:{overview.branch.id}:{date}:"
+                    + ",".join(sorted(kept))
+                ),
+                sessions=tuple(sessions),
+                formats=tuple(sorted(kept)),
+                previous_formats=tuple(sorted(prior_keys)),
+            )
+        )
+    return events
 
 
 def diff_states(
@@ -284,6 +383,7 @@ def diff_states(
 
     events: list[DiscoveryEvent] = []
     new_movies = current.movies - previous.movies
+    new_pairs = current.pairs - previous.pairs
     for movie_id in sorted(new_movies):
         if upcoming_ids and movie_id in upcoming_ids:
             # A Coming Soon release is reported as UPCOMING_MOVIE instead, so
@@ -306,8 +406,9 @@ def diff_states(
             )
         )
 
+    events.extend(_new_format_events(previous, current, overview, new_pairs))
+
     # A new date for a known movie (pairs only exist when showtimes exist).
-    new_pairs = current.pairs - previous.pairs
     grouped_pairs: dict[tuple[str, str], list[Showtime]] = {}
     for showtime in overview.showtimes:
         pair = _pair(showtime.movie_id, showtime.date)
@@ -437,6 +538,16 @@ def _forget_event(state: _State, event: DiscoveryEvent, previous: _State) -> Non
     if event.kind == NEW_DATE_OPENED:
         if event.date:
             state.pairs.discard(_pair(event.movie.id, event.date))
+        return
+    if event.kind == NEW_FORMAT_OPENED:
+        if event.date:
+            state.formats[event.date] = set(state.formats.get(event.date, set())) - set(
+                event.formats
+            )
+            for session in event.sessions:
+                key = _showtime_key(session.movie_id, session.date, session)
+                if key not in previous.showtimes:
+                    state.showtimes.discard(key)
         return
     if event.kind == BOOKING_OPENED and event.date:
         prefix = f"{event.movie.id}|{event.date}|"
@@ -845,6 +956,25 @@ class DiscoveryJob:
             key for key in (diff_state.bookable or set()) if _showtime_date(key) in fresh_days
         }
 
+        # Hall formats follow the same rule as the sessions.  A day that was
+        # read this pass takes the post-confirmation state so a flapped format
+        # is reported again; an untouched day keeps what was known before.
+        formats: dict[str, set[str]] = {
+            day: set(values)
+            for day, values in previous.formats.items()
+            if day in untouched
+        }
+        for day in plan.baseline_dates & dates:
+            if day in augmented_state.formats:
+                formats[day] = set(augmented_state.formats[day])
+        for day in fresh_days & dates:
+            if day in diff_state.formats:
+                formats[day] = set(diff_state.formats[day])
+            elif day in plan.baseline_dates and day in augmented_state.formats:
+                formats[day] = set(augmented_state.formats[day])
+            else:
+                formats.pop(day, None)
+
         flapped_movies = {
             key.rsplit(":", 1)[-1]
             for key in diff_state.flap
@@ -874,6 +1004,7 @@ class DiscoveryJob:
             announced=dict(previous.announced),
             bookable=kept_bookable | baseline_bookable | fresh_bookable,
             bookable_dates=bookable_dates,
+            formats=formats,
         )
 
     async def _process_branch(

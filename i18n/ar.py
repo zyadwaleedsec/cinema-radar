@@ -1888,6 +1888,7 @@ def event_type_label(kind: str) -> str:
         "NEW_MOVIE": "فيلم جديد",
         "NEW_DATE_OPENED": "حجز يوم جديد",
         "NEW_SHOWTIMES": "حفلات جديدة",
+        "NEW_FORMAT_OPENED": "أنواع حفلات جديدة",
         "UPCOMING_MOVIE": "قولّي لما ينزل",
     }.get(kind, kind)
 
@@ -2188,6 +2189,33 @@ def discovery_new_showtimes(
         _rtl(f"🕘 {joined}"),
         _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
         _rtl("🍿 <i>المواعيد دي بقت متاحة للحجز — اختار الحفلة اللي تناسبك.</i>"),
+    )
+
+
+def discovery_new_format(
+    branch: str,
+    date: str,
+    formats: list[str],
+    previous: list[str],
+    sessions: list[tuple[str, str]],
+    provider: str | None = None,
+) -> str:
+    new = " · ".join(esc(_format_label(key)) for key in formats)
+    old = " · ".join(esc(_format_label(key)) for key in previous)
+    shown = sessions[:5]
+    lines = [_rtl(f"🎬 {esc(name)} — {_ltr_time(time)}") for name, time in shown]
+    hidden = len(sessions) - len(shown)
+    if hidden > 0:
+        lines.append(_rtl(f"➕ {_more_showtimes(hidden)}"))
+    return _blocks(
+        _rtl("🎭 <b>نوع حفلة جديد</b>"),
+        _rtl(DIVIDER),
+        _cinema_line(branch, provider),
+        _rtl(f"📅 {relative_date(date)}"),
+        _rtl(f"✨ النوع الجديد: {new}"),
+        _rtl(f"🎟️ كان متاح قبل كده: {old}") if old else "",
+        _stack("🎬 الحفلات الجديدة", *lines) if lines else "",
+        _rtl("🏁 <i>ده يوم كان معروض بالفعل، والنوع ده اتضاف عليه دلوقتي.</i>"),
     )
 
 
@@ -2673,6 +2701,33 @@ def discovery_line_new_date(
         )
     return _event_line_text(
         "📅", name, "فتح الحجز ليوم جديد", relative_date(date_text), _hall_chip(hall)
+    )
+
+
+def discovery_line_new_format(
+    name: object,
+    date_text: str,
+    formats: list[str],
+    previous: list[str] | None = None,
+    *,
+    multiline: bool = False,
+) -> str:
+    new = " · ".join(_format_label(key) for key in formats)
+    old = " · ".join(_format_label(key) for key in (previous or []))
+    if multiline:
+        return _event_line_text(
+            "🎭",
+            name,
+            f"✨ نوع جديد: {new}",
+            f"🎟️ كان: {old}" if old else "",
+            f"📅 {relative_date(date_text)}" if date_text else "",
+            multiline=True,
+        )
+    return _event_line_text(
+        "🎭",
+        name,
+        f"نوع جديد: {new}",
+        relative_date(date_text) if date_text else "",
     )
 
 

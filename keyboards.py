@@ -633,7 +633,13 @@ def branches_filter_keyboard(branches: list[Any], selected: list[str], page: int
 
 
 def event_types_keyboard(selected: list[str]) -> Any:
-    kinds = ["NEW_MOVIE", "NEW_DATE_OPENED", "NEW_SHOWTIMES", "UPCOMING_MOVIE"]
+    kinds = [
+        "NEW_MOVIE",
+        "NEW_DATE_OPENED",
+        "NEW_SHOWTIMES",
+        "NEW_FORMAT_OPENED",
+        "UPCOMING_MOVIE",
+    ]
     rows = [
         [_btn(("✅ " if kind in selected else "") + strings.event_type_label(kind), f"ft:{kind}")]
         for kind in kinds
@@ -719,6 +725,7 @@ def discovery_keyboard(
     page_label: str | None = None,
     booking_label: str | None = None,
     trailer_url: str | None = None,
+    show_watch: bool = True,
 ) -> Any:
     rows = []
     if booking_url:
@@ -729,7 +736,8 @@ def discovery_keyboard(
         rows.append([_btn(page_label or strings.BTN_MOVIE_PAGE, url=page_url)])
     if trailer_url:
         rows.append([_btn(strings.BTN_TRAILER, url=trailer_url)])
-    rows.append([_btn(strings.BTN_WATCH_MOVIE, f"dw:{token}")])
+    if show_watch:
+        rows.append([_btn(strings.BTN_WATCH_MOVIE, f"dw:{token}")])
     rows.append([_btn(strings.BTN_STOP_ALERTS, "ds:stop")])
     return _markup(rows)
 
