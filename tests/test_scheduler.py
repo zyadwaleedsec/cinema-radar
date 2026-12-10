@@ -64,6 +64,20 @@ class FakeDates:
         return self.dates
 
 
+class FastDates(FakeDates):
+    dates_refresh = 30.0
+
+    def __init__(self, dates):
+        super().__init__(dates)
+        self.forced = 0
+
+    async def get_dates(self, branch_id, force_refresh=False):
+        self.calls += 1
+        if force_refresh:
+            self.forced += 1
+        return self.dates
+
+
 class FakeDatesProviders:
     def __init__(self, providers):
         self._providers = providers
@@ -179,6 +193,59 @@ async def test_branch_dates_cache_is_scoped_by_provider(db, cache, test_settings
     assert await watcher._branch_dates("vox", "same-id") == ["2026-12-01"]
     assert await watcher._branch_dates("renaissance", "same-id") == ["2026-12-02"]
     assert vox.calls == 1 and renaissance.calls == 1
+
+
+async def test_branch_dates_tolerates_a_provider_that_no_longer_exists(
+    db, cache, test_settings, clock
+):
+    watcher = Watcher(
+        test_settings,
+        db,
+        cache,
+        Scheduler(test_settings, clock),
+        FakeDatesProviders({}),
+        FakeHttp(),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await watcher._branch_dates("removed", "branch") == []
+
+
+async def test_vox_date_strip_refreshes_on_the_provider_fast_lane(
+    db, cache, test_settings, clock
+):
+    settings = replace(test_settings, all_dates_refresh=300)
+    vox = FastDates(["2026-12-01"])
+    watcher = Watcher(
+        settings,
+        db,
+        cache,
+        Scheduler(settings, clock),
+        FakeDatesProviders({"vox": vox}),
+        FakeHttp(),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await watcher._branch_dates("vox", "almaza") == ["2026-12-01"]
+    assert vox.forced == 1
+
+    # Still inside the provider's 30-second lane: no second request.
+    clock.advance(29)
+    assert await watcher._branch_dates("vox", "almaza") == ["2026-12-01"]
+    assert vox.calls == 1
+
+    # Past the fast lane, a new day is visible long before the global
+    # five-minute refresh would run.
+    clock.advance(2)
+    vox.dates = ["2026-12-01", "2026-12-02"]
+    assert await watcher._branch_dates("vox", "almaza") == [
+        "2026-12-01",
+        "2026-12-02",
+    ]
+    assert vox.calls == 2
+    assert vox.forced == 2
 
 
 def test_soon_dates_get_the_fast_lane(test_settings):

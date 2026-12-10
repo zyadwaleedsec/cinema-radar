@@ -161,6 +161,16 @@ def available_formats(branch_ids: object, enabled_providers: object) -> tuple[st
 class CinemaProvider(ABC):
     name: str = "base"
 
+    #: Optional fast lane between full discovery scans.  When set, discovery
+    #: reads only the branch overview (dates + first-day movies) this often and
+    #: escalates to a full scan as soon as a new date or movie appears.  It
+    #: never re-reads the future day pages just for the probe.
+    probe_interval: float | None = None
+
+    #: Optional override for how often the watcher refreshes this branch's
+    #: date strip while a "new day" or all-days watch is active.
+    dates_refresh: float | None = None
+
     #: False when the listing never exposes seat counts or a sold-out flag.
     #: The watch UI then hides the seat mode instead of promising an alert
     #: that cannot fire.

@@ -11,6 +11,27 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.9.0] - 2026-12-10
+
+### Added
+
+- **VOX new-day fast lane.** Between the slower full discovery scans, the bot
+  now reads only the VOX branch page once a minute. A newly published booking
+  day is spotted there and a full scan runs immediately, so the
+  "new date opened" alert no longer waits for the global discovery interval.
+  The three future day pages are still read on the slower cadence, so the fast
+  check does not multiply the heavy requests.
+- **One-minute "new day" watches on VOX.** A watch created with
+  "🆕 Watch a new day open" refreshes the VOX date strip every minute instead
+  of waiting for the five-minute all-dates refresh. Other cinemas keep their
+  existing cadence.
+
+### Changed
+
+- Production still runs full discovery every five minutes and keeps the
+  existing rate limits; the VOX fast lane is an extra one-request overview
+  check, not a second full scan.
+
 ## [4.8.0] - 2026-12-02
 
 ### Added

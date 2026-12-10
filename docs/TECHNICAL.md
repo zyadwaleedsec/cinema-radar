@@ -646,9 +646,14 @@ All-days watches are expanded into one ordinary target per branch/day (capped
 at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
 list itself is refreshed at most once per `ALL_DATES_REFRESH` (two minutes by
-default), so a booking day that just opened is picked up within a few minutes.
-The provider's own dates cache is refreshed by the day-page fetches the watcher
-already makes, so this mostly adds a cache read rather than a new request.
+default, five minutes in production). VOX overrides this with its own
+`dates_refresh` of one minute: the branch page carries the full date strip, so
+a new booking day is seen by the watcher within about a minute instead of
+waiting for the global refresh. The request is shared by every watch on that
+branch and is skipped while the cached strip is fresh. Other cinemas keep the
+global cadence. The provider's own dates cache is refreshed by the day-page
+fetches the watcher already makes, so this mostly adds a cache read rather
+than a new request.
 
 A **new-day watch** is an all-days watch with `alert_mode="new_date"`. It is
 created from the button at the end of the date list, which asks for the movie
@@ -689,6 +694,13 @@ provider cache by default, so it adds neither an upstream request nor a wait;
 `DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
 settling delay. Movie details for a batch are fetched concurrently, one page
 per distinct film, so a digest is not held back by one detail page at a time.
+VOX adds a probe between full scans. The branch page carries the complete date
+strip, so discovery reads that one page once a minute and compares its dates
+and first-day movies with the stored state. A difference escalates to the full
+scan immediately and reuses the page just downloaded; unchanged probes read no
+future day pages. The full scan itself keeps `DISCOVERY_INTERVAL`, and
+providers without a `probe_interval` keep the plain cycle.
+
 `MAX_DIGEST_CHARS` stops the list even earlier when titles or time lists are
 long, so the header and footer always fit a 1024-character photo caption. Each
 showtime line also caps at six visible times, and every line names the screen

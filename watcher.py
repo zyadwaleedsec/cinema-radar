@@ -531,11 +531,25 @@ class Watcher:
     async def _branch_dates(self, provider_name: str, branch_id: str) -> list[str]:
         now = self._clock()
         cached = self._dates_cache.get((provider_name, branch_id))
-        if cached is not None and now - cached[0] < self.settings.all_dates_refresh:
-            return cached[1]
         try:
             provider = self.providers.get(provider_name)
-            dates = sorted(set(await provider.get_dates(branch_id)))
+        except Exception:
+            logger.warning("Unknown provider %s while refreshing dates", provider_name)
+            return cached[1] if cached is not None else []
+        # A cinema with a published fast lane (VOX) refreshes the date strip
+        # sooner than the global all-dates interval.  The network request is
+        # still one per branch and is shared by every watch on that branch.
+        interval = self.settings.all_dates_refresh
+        override = getattr(provider, "dates_refresh", None)
+        if override:
+            interval = min(interval, float(override))
+        if cached is not None and now - cached[0] < interval:
+            return cached[1]
+        try:
+            if override:
+                dates = sorted(set(await provider.get_dates(branch_id, force_refresh=True)))
+            else:
+                dates = sorted(set(await provider.get_dates(branch_id)))
         except Exception:
             logger.warning("Could not refresh dates for %s", branch_id)
             return cached[1] if cached is not None else []

@@ -648,6 +648,7 @@ class DiscoveryJob:
         self._rng = rng or random.Random()
         self._on_admin_message = on_admin_message
         self._next_allowed: dict[str, float] = {}
+        self._next_probe: dict[str, float] = {}
         self._next_coming_soon: dict[str, float] = {}
         self.last_run: dict[str, float] = {}
         self.events_today = 0
@@ -683,11 +684,18 @@ class DiscoveryJob:
             for branch in branches:
                 if wanted is not None and branch.id not in wanted:
                     continue
-                if not self._due(provider_name, branch.id, now):
+                if self._due(provider_name, branch.id, now):
+                    self._mark_run(provider, branch.id, now)
+                    action = self._process_branch
+                elif self._probe_due(provider, branch.id, now):
+                    self._mark_probe(provider, branch.id, now)
+                    action = self._probe_branch
+                else:
                     continue
-                self._mark_run(provider_name, branch.id, now)
                 try:
-                    queued += await self._process_branch(branch, provider, now, upcoming)
+                    queued += await action(
+                        branch, provider, now, upcoming=upcoming
+                    )
                 except Exception as exc:
                     self.last_error = f"{type(exc).__name__}: {exc}"
                     self.provider_last_error[provider_name] = self.last_error
@@ -708,13 +716,72 @@ class DiscoveryJob:
     def _due(self, provider_name: str, branch_id: str, now: float) -> bool:
         return now >= self._next_allowed.get(f"{provider_name}:{branch_id}", 0.0)
 
-    def _mark_run(self, provider_name: str, branch_id: str, now: float) -> None:
+    def _probe_due(self, provider: Any, branch_id: str, now: float) -> bool:
+        interval = getattr(provider, "probe_interval", None)
+        if not interval:
+            return False
+        return now >= self._next_probe.get(f"{provider.name}:{branch_id}", 0.0)
+
+    def _mark_run(self, provider: Any, branch_id: str, now: float) -> None:
         jitter = 1.0 + self._rng.uniform(
             -self.settings.discovery_jitter, self.settings.discovery_jitter
         )
-        key = f"{provider_name}:{branch_id}"
+        key = f"{provider.name}:{branch_id}"
         self._next_allowed[key] = now + self.settings.discovery_interval * jitter
         self.last_run[key] = now
+        # The full scan already read the overview.  The next cheap probe runs
+        # after the provider's own fast interval, not after the slow scan.
+        probe_interval = getattr(provider, "probe_interval", None)
+        if probe_interval:
+            self._next_probe[key] = now + float(probe_interval) * jitter
+
+    def _mark_probe(self, provider: Any, branch_id: str, now: float) -> None:
+        interval = getattr(provider, "probe_interval", None)
+        if not interval:
+            return
+        jitter = 1.0 + self._rng.uniform(
+            -self.settings.discovery_jitter, self.settings.discovery_jitter
+        )
+        self._next_probe[f"{provider.name}:{branch_id}"] = now + float(interval) * jitter
+
+    async def _probe_branch(
+        self,
+        branch: Branch,
+        provider: Any,
+        now: float,
+        upcoming: _UpcomingState | None = None,
+    ) -> int:
+        """Check only the date strip between full scans.
+
+        A new booking day is visible on the branch overview before its day
+        page is read.  Reading that one page each minute keeps the alert close
+        to publication; the full scan (overview + future day pages) stays on its
+        slower cadence so the extra requests do not multiply.
+        """
+
+        row = await self.db.get_known_state(f"{provider.name}:{branch.id}")
+        if row is None:
+            # The first pass stores a silent baseline.  Do not probe a branch
+            # that has never been seen.
+            return 0
+        previous = _State.from_payload(json.loads(row["payload"]))
+        overview = await provider.get_branch_overview(branch.id, force_refresh=True)
+        new_dates = {day for day in overview.dates if day not in previous.dates}
+        new_movies = {movie.id for movie in overview.movies if movie.id not in previous.movies}
+        if not new_dates and not new_movies:
+            return 0
+        logger.info(
+            "Discovery probe %s: %s new date(s), %s new movie(s)",
+            branch.name,
+            len(new_dates),
+            len(new_movies),
+        )
+        # Reuse the page just fetched; the full scan should not request it
+        # again.
+        self._mark_run(provider, branch.id, now)
+        return await self._process_branch(
+            branch, provider, now, upcoming=upcoming, overview=overview
+        )
 
     async def _upcoming_state(self, provider: Any, now: float) -> _UpcomingState | None:
         if not hasattr(provider, "get_coming_soon"):
@@ -1013,8 +1080,10 @@ class DiscoveryJob:
         provider: Any,
         now: float,
         upcoming: _UpcomingState | None = None,
+        overview: BranchOverview | None = None,
     ) -> int:
-        overview = await provider.get_branch_overview(branch.id, force_refresh=True)
+        if overview is None:
+            overview = await provider.get_branch_overview(branch.id, force_refresh=True)
         row = await self.db.get_known_state(state_key := f"{provider.name}:{branch.id}")
 
         if row is None:
