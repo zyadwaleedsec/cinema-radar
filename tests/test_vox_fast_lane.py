@@ -1,4 +1,4 @@
-"""The VOX fast lane: overview probes and one-minute new-day watches."""
+"""The VOX fast lane: overview probes and fast new-day watches."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import pytest
 
 from discovery import DiscoveryJob
 from models import AVAILABLE, Branch, BranchOverview, Movie, Showtime
+from providers.vox import VoxProvider
 
 
 def _show(
@@ -100,6 +101,42 @@ class FastBroadcaster:
 
     async def enqueue_events(self, events):
         self.events.extend(events)
+
+
+@pytest.mark.asyncio
+async def test_vox_scan_interval_overrides_the_global_discovery_cadence(
+    db, cache, test_settings, clock
+):
+    movie = Movie("HO1", "Dune", "dune")
+    provider = FastProvider(_overview(movie, ("2026-12-16",)), {})
+    provider.probe_interval = None
+    provider.scan_interval = 120.0
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FastProviders(provider),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+    assert provider.overview_calls == 1
+
+    # The global test cadence is 100 s, but VOX's own full scan waits 120 s.
+    clock.advance(119)
+    assert await job.run_once(now=clock()) == 0
+    assert provider.overview_calls == 1
+
+    clock.advance(2)
+    assert await job.run_once(now=clock()) == 0
+    assert provider.overview_calls == 2
+
+
+def test_vox_provider_uses_the_fast_intervals():
+    assert VoxProvider.probe_interval == 30.0
+    assert VoxProvider.scan_interval == 120.0
+    assert VoxProvider.dates_refresh == 30.0
 
 
 @pytest.mark.asyncio

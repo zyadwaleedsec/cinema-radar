@@ -167,6 +167,11 @@ class CinemaProvider(ABC):
     #: never re-reads the future day pages just for the probe.
     probe_interval: float | None = None
 
+    #: Optional override for the full discovery scan cadence.  VOX opens a new
+    #: booking day without warning, so its full scan runs every two minutes
+    #: instead of the slower global interval used by the other cinemas.
+    scan_interval: float | None = None
+
     #: Optional override for how often the watcher refreshes this branch's
     #: date strip while a "new day" or all-days watch is active.
     dates_refresh: float | None = None

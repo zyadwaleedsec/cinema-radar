@@ -646,9 +646,9 @@ All-days watches are expanded into one ordinary target per branch/day (capped
 at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
 list itself is refreshed at most once per `ALL_DATES_REFRESH` (two minutes by
-default, five minutes in production). VOX overrides this with its own
-`dates_refresh` of one minute: the branch page carries the full date strip, so
-a new booking day is seen by the watcher within about a minute instead of
+default, two minutes in production). VOX overrides this with its own
+`dates_refresh` of 30 seconds: the branch page carries the full date strip, so
+a new booking day is seen by the watcher within about half a minute instead of
 waiting for the global refresh. The request is shared by every watch on that
 branch and is skipped while the cached strip is fresh. Other cinemas keep the
 global cadence. The provider's own dates cache is refreshed by the day-page
@@ -689,17 +689,17 @@ showtimes and format on separate lines, with a blank line between facts and a
 wider gap between cards.
 Discovery gives each branch a fresh overview plus a rotating set of four future
 days every minute (10% jitter), so a listing appears within seconds to a minute
-rather than waiting on a five-minute cycle. Confirmation re-reads the
+rather than waiting on a five-minute cycle. VOX overrides the full-scan cadence
+with `scan_interval` (two minutes). Confirmation re-reads the
 provider cache by default, so it adds neither an upstream request nor a wait;
 `DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
 settling delay. Movie details for a batch are fetched concurrently, one page
 per distinct film, so a digest is not held back by one detail page at a time.
 VOX adds a probe between full scans. The branch page carries the complete date
-strip, so discovery reads that one page once a minute and compares its dates
+strip, so discovery reads that one page every 30 seconds and compares its dates
 and first-day movies with the stored state. A difference escalates to the full
 scan immediately and reuses the page just downloaded; unchanged probes read no
-future day pages. The full scan itself keeps `DISCOVERY_INTERVAL`, and
-providers without a `probe_interval` keep the plain cycle.
+future day pages. Providers without a `probe_interval` keep the plain cycle.
 
 `MAX_DIGEST_CHARS` stops the list even earlier when titles or time lists are
 long, so the header and footer always fit a 1024-character photo caption. Each
@@ -909,7 +909,7 @@ from `.env`. Secrets are only read from the environment.
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
 | `WATCH_CONFIRM_DELAY` | `1.5` | Seconds before confirmation read |
 | `WATCHER_TICK` | `1` | Seconds between scheduler ticks |
-| `WATCHER_SYNC_INTERVAL` | `30` | Seconds between watch reconciliation/expiry sweeps |
+| `WATCHER_SYNC_INTERVAL` | `15` | Seconds between watch reconciliation/expiry sweeps |
 | `WATCH_ALERT_COOLDOWN` | `300` | Per-watch duplicate cooldown |
 | `ALERT_FOLLOWUP_WINDOW` | `43200` | Alerts about one movie inside this window (12 h) name the previous alert |
 | `WATCH_RETENTION_DAYS` | `3` | Days a closed watch is kept before hard deletion |
@@ -919,8 +919,8 @@ from `.env`. Secrets are only read from the environment.
 | `TMDB_TIMEOUT` | `10` | TMDB request timeout (seconds) |
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `30` | Technical cap on days expanded per all-days watch |
-| `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (2 minutes) |
-| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (1 minute) |
+| `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (VOX uses 30) |
+| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (VOX overrides with 120) |
 | `DISCOVERY_DAILY_CAP` | `300` | Max discovery messages per user/day |
 | `DISCOVERY_PROVIDER_CAP` | `150` | Max discovery messages per user per cinema/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |

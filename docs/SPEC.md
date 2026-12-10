@@ -135,10 +135,10 @@ Detection:
   day pages, always through the shared rate limiter, cache and circuit
   breaker. It reuses cached branch/day data when possible.
 - VOX has a fast lane: between full scans the branch page alone (which carries
-  the whole date strip and the first day's movies) is read once a minute, and
-  a new date or movie immediately triggers the full scan. Other cinemas keep
-  the slower cadence. This adds one light request per VOX branch per minute,
-  not a second full scan.
+  the whole date strip and the first day's movies) is read every 30 seconds,
+  and a new date or movie immediately triggers the full scan. VOX itself runs
+  the full scan every two minutes; other cinemas keep the slower cadence. This
+  adds light overview requests per VOX branch, not a second full scan.
 - Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs,
   `(movie_id, date, showtime, hall_type)` triples and the canonical hall types
   recorded for each fully-read date.

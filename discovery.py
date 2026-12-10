@@ -737,7 +737,10 @@ class DiscoveryJob:
             -self.settings.discovery_jitter, self.settings.discovery_jitter
         )
         key = f"{provider.name}:{branch_id}"
-        self._next_allowed[key] = now + self.settings.discovery_interval * jitter
+        interval = getattr(provider, "scan_interval", None)
+        if not interval:
+            interval = self.settings.discovery_interval
+        self._next_allowed[key] = now + float(interval) * jitter
         self.last_run[key] = now
         # The full scan already read the overview.  The next cheap probe runs
         # after the provider's own fast interval, not after the slow scan.

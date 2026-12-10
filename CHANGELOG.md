@@ -11,6 +11,18 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+## [4.9.1] - 2026-12-10
+
+### Changed
+
+- **VOX full discovery every two minutes.** The cheap overview probe now runs
+  every 30 seconds and the watcher refreshes the VOX date strip every 30
+  seconds, so a newly opened booking day is usually detected in under a
+  minute. The other cinemas keep the five-minute full scan.
+- The watcher reconciliation sweep runs every 15 seconds, and production
+  far-date seat polling is back to the 90-150 second band. This shortens the
+  gap between a booking opening and its alert without changing the rate limit.
+
 ## [4.9.0] - 2026-12-10
 
 ### Added
