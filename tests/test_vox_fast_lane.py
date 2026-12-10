@@ -72,6 +72,17 @@ class FastProvider:
         return list(self.days.get(date, []))
 
 
+class FailingProbeProvider(FastProvider):
+    def __init__(self, current: BranchOverview) -> None:
+        super().__init__(current, {})
+        self.failing = False
+
+    async def get_branch_overview(self, branch_id, force_refresh=False):
+        if self.failing and force_refresh:
+            raise RuntimeError("VOX is unreachable")
+        return await super().get_branch_overview(branch_id, force_refresh)
+
+
 class FastProviders:
     def __init__(self, provider: FastProvider) -> None:
         self.provider = provider
@@ -157,6 +168,36 @@ async def test_probe_does_not_read_day_pages_when_nothing_changed(
     assert broadcaster.events == []
     assert provider.overview_calls == 2
     assert provider.day_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_probe_failure_does_not_spam_the_admin(
+    db, cache, test_settings, clock
+):
+    movie = Movie("HO1", "Dune", "dune")
+    provider = FailingProbeProvider(_overview(movie, ("2026-12-16",)))
+    messages: list[str] = []
+
+    async def admin(text: str) -> None:
+        messages.append(text)
+
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FastProviders(provider),
+        clock=clock,
+        sleep=clock.sleep,
+        on_admin_message=admin,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+    provider.failing = True
+    clock.advance(provider.probe_interval + 1)
+
+    assert await job.run_once(now=clock()) == 0
+    assert messages == []
+    assert job.last_error is None
 
 
 @pytest.mark.asyncio

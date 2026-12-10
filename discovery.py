@@ -684,12 +684,14 @@ class DiscoveryJob:
             for branch in branches:
                 if wanted is not None and branch.id not in wanted:
                     continue
+                probing = False
                 if self._due(provider_name, branch.id, now):
                     self._mark_run(provider, branch.id, now)
                     action = self._process_branch
                 elif self._probe_due(provider, branch.id, now):
                     self._mark_probe(provider, branch.id, now)
                     action = self._probe_branch
+                    probing = True
                 else:
                     continue
                 try:
@@ -697,6 +699,14 @@ class DiscoveryJob:
                         branch, provider, now, upcoming=upcoming
                     )
                 except Exception as exc:
+                    if probing:
+                        # The fast lane is best effort.  A lasting outage is
+                        # still reported by the full scan on its own cadence;
+                        # a probe must not multiply admin alerts by five.
+                        logger.warning(
+                            "Discovery probe failed for %s: %s", branch.id, exc
+                        )
+                        continue
                     self.last_error = f"{type(exc).__name__}: {exc}"
                     self.provider_last_error[provider_name] = self.last_error
                     if _transport_reported(exc):
