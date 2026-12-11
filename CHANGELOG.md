@@ -11,6 +11,14 @@ the project uses [Semantic Versioning](https://semver.org):
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bot taps no longer wait behind CPU throttling.** The faster VOX scan kept
+  the single shared vCPU saturated, and Fly reported 80-90% CPU steal, so every
+  menu tap queued for seconds. The machine now has two shared CPUs with the same
+  512 MB memory footprint, leaving headroom for discovery and interactive
+  screens.
+
 ## [4.9.1] - 2026-12-10
 
 ### Changed

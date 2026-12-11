@@ -19,12 +19,16 @@ kill_signal = "SIGINT"
 kill_timeout = "20s"
 
 [[vm]]
-  size = "shared-cpu-1x"
+  # One shared vCPU spent 80-90% of its time stolen once the faster VOX scan
+  # went live, so every bot tap waited behind the scheduler.  Two shared CPUs
+  # keep the same 512 MB footprint at roughly +$0.70/month and leave headroom
+  # for the 2-minute discovery scan.
+  cpu_kind = "shared"
+  cpus = 2
   # Measured production RSS is ~290 MB with peak headroom well under 512 MB.
   # Halving the old 1 GB allocation is the single biggest hosting saving; the
   # volume and SQLite page cache keep the rest of the machine idle.
   memory = "512mb"
-  cpu_kind = "shared"
 
 # Keeps cinemaradar.sqlite3 alive across deploys.  This volume was restored from
 # the original cdg volume when the app moved to fra.
