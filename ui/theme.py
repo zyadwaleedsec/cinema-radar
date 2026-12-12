@@ -6,9 +6,8 @@ look the same in rich messages and in the classic HTML fallback.
 
 from __future__ import annotations
 
-#: A thin, quiet rule used under titles and between cards.  It is deliberately
-#: wider than the old one so a screen begins with an even, premium rhythm.
-DIVIDER = "┄┄┄┄┄┄┄┄┄┄┄┄"
+#: A quiet rule with a single sparkle: premium, but still calm on the eye.
+DIVIDER = "━━━━━━ ✦ ━━━━━━"
 
 _FILLED = "▰"
 _EMPTY = "▱"

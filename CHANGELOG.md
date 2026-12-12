@@ -9,6 +9,19 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.3.3] - 2026-12-12
+
+### Changed
+
+- **Brighter, warmer screens.** Emoji-led cards, playful one-liners and a
+  sparkle divider give every screen more colour without losing the calm
+  spacing. Picker screens (cinema, branch, date, movie, showtime) now explain
+  each option in a tidy list instead of a wall of text.
+- **Friendlier empty states and loaders.** "No dates", "no showtimes",
+  "no watches" and the loading screens now sound human, with a clear next step.
+- **Consistent button rhythm.** Cancel, next, previous, skip and support buttons
+  now lead with an emoji, matching the rest of the interface.
+
 ## [5.3.2] - 2026-12-12
 
 ### Changed

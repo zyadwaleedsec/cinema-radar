@@ -76,13 +76,15 @@ def branch_short_name(provider: str | None, branch_id: str | None, fallback: str
 def cairo_movie_list(unreachable: list[str] | None = None) -> str:
     lines = [
         f"🎬 <b>Movies in the Cairo branches</b>\n{DIVIDER}",
-        "Every movie currently listed at <b>Almaza</b> and <b>Mall of Egypt</b>.",
-        "Pick the movie you want to watch.",
+        _stack(
+            "Every movie currently listed at <b>Almaza</b> and <b>Mall of Egypt</b> 🍿",
+            "Pick the one you want to watch — we'll handle the rest.",
+        ),
     ]
     missing = [name for name in (unreachable or []) if name]
     if missing:
         lines.append(
-            "⚠️ No data from "
+            "🟠 No data from "
             + " and ".join(esc(name) for name in missing)
             + " right now — this list is from the other branch only."
         )
@@ -109,12 +111,12 @@ def cairo_availability(
 
     names = [name for name in names if name]
     if complete and len(names) == 1:
-        return f"⚠️ This movie is only at <b>{esc(names[0])}</b> right now."
-    text = "Available at: <b>" + " + ".join(esc(name) for name in names) + "</b>"
+        return f"🟡 This movie is only at <b>{esc(names[0])}</b> right now."
+    text = "🟢 Available at: <b>" + " + ".join(esc(name) for name in names) + "</b>"
     missing = [name for name in (unreachable or []) if name]
     if missing:
         text += (
-            "\n⚠️ No data from "
+            "\n🟠 No data from "
             + " and ".join(esc(name) for name in missing)
             + " right now, so we can't confirm it there."
         )
@@ -122,36 +124,42 @@ def cairo_availability(
 
 
 def cairo_single_branch_notice(branch: str) -> str:
-    return f"⚠️ This movie is only at <b>{esc(branch)}</b> right now."
+    return f"🟡 This movie is only at <b>{esc(branch)}</b> right now."
 
 
 def choose_date_cairo_movie(movie: str, note: str = "") -> str:
     return _blocks(
         f"🎬 <b>{esc(movie)}</b> · 📅 Pick a day\n{DIVIDER}",
         note,
-        "Pick the day you want to watch.",
-        "If the day you want isn't on sale yet, tap <b>🆕 Watch a new day open</b>.",
+        _stack(
+            "Pick the day you want to watch 🗓️",
+            "If the day you want isn't on sale yet, tap <b>🆕 Watch a new day open</b>.",
+        ),
     )
 
 
 def confirm_new_day_cairo(movie: str, note: str = "") -> str:
     return _blocks(
         f"🆕 <b>Review your new-day watch</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\nthe two Cairo branches: Almaza + Mall of Egypt",
+        f"<b>{esc(movie)}</b>\n📍 the two Cairo branches: Almaza + Mall of Egypt",
         note,
-        "I'll watch for a new bookable day for this movie in both branches together.",
-        "If the movie is only in one branch now, you'll hear from us as soon as it lands in the other.",
+        _stack(
+            "I'll watch for a new bookable day for this movie in both branches together 👀",
+            "If the movie is only in one branch now, you'll hear from us as soon as it lands in the other.",
+        ),
         "All good? Confirm when you're ready.",
     )
 
 
 def watch_created_new_day_cairo(movie: str, note: str = "") -> str:
     return _blocks(
-        f"✅ <b>New-day watch active</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\nthe two Cairo branches: Almaza + Mall of Egypt",
+        f"🟢 <b>New-day watch active</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n📍 the two Cairo branches: Almaza + Mall of Egypt",
         note,
-        "As soon as a new day opens for booking at either branch, you'll get a message.",
-        "This watch doesn't expire automatically.\nIt stays active until you stop it.",
+        _stack(
+            "As soon as a new day opens for booking at either branch, you'll get a message 🎟️",
+            "This watch doesn't expire automatically — it stays active until you stop it.",
+        ),
     )
 
 
@@ -164,8 +172,10 @@ def cairo_movies_unavailable(unreachable: list[str] | None = None) -> str:
     )
     return _blocks(
         f"⏳ <b>Couldn't load the Cairo movie list</b>\n{DIVIDER}",
-        detail,
-        "Try again in a moment 🙏",
+        _stack(
+            detail,
+            "The cinema seems to be on a coffee break ☕ — try again in a moment.",
+        ),
     )
 
 
@@ -275,7 +285,7 @@ def choose_seats(context: str = "") -> str:
     return _blocks(
         f"🪑 <b>How many seats do you need?</b>\n{DIVIDER}",
         f"<i>{esc(path)}</i>",
-        "I'll alert you once that many seats are available or more.",
+        "I'll alert you once that many seats are free or more 🎯",
         "Pick one below, or type a custom number.",
     )
 
@@ -283,7 +293,7 @@ def choose_seats(context: str = "") -> str:
 def seats_custom_prompt() -> str:
     return _blocks(
         f"🪑 <b>Type the seat count</b>\n{DIVIDER}",
-        "Send a number from <b>1</b> to <b>10</b>.",
+        "Send a number from <b>1</b> to <b>10</b> — we'll take it from there.",
     )
 
 
@@ -392,12 +402,12 @@ BTN_SUPPORT = "💜 Support the project"
 BTN_FEEDBACK = "💬 Send feedback"
 BTN_BACK = "⬅️ Back"
 BTN_HOME = "🏠 Home"
-BTN_CANCEL = "Cancel"
-BTN_NEXT = "Next"
-BTN_PREV = "Previous"
+BTN_CANCEL = "✖️ Cancel"
+BTN_NEXT = "➡️ Next"
+BTN_PREV = "⬅️ Previous"
 BTN_RETRY = "🔁 Try again"
 BTN_ONBOARD_NEXT = "⏭️ Next"
-BTN_ONBOARD_SKIP = "Skip"
+BTN_ONBOARD_SKIP = "⏭️ Skip"
 BTN_ONBOARD_START = "🎬 Start — pick the branch"
 BTN_CONFIRM = "✅ Confirm watch"
 BTN_DELETE_ALL = "🧹 Delete all"
@@ -427,7 +437,7 @@ BTN_WATCH_ALL_DATES = "📅 Every available date"
 BTN_WATCH_NEW_DAY = "🆕 Watch a new day open"
 BTN_I_PAID = "✅ I paid"
 BTN_YES_DELETE = "🗑️ Yes, delete my data"
-BTN_NO = "No, take me back"
+BTN_NO = "↩️ No, take me back"
 BTN_DONE = "✅ Done"
 BTN_ALL_SHOWTIMES = "All showtimes"
 BTN_ALL_SHOWTIMES_LINK = "🎟️ See all showtimes"
@@ -435,8 +445,8 @@ BTN_ALL_FORMATS = "🎭 All formats"
 BTN_MOVIE_INFO = "🎬 Movie info"
 BTN_TRAILER = "📽️ Watch trailer"
 BTN_BACK_TO_SHOWTIMES = "⬅️ Back to showtimes"
-BTN_VODAFONE_CASH = "Vodafone Cash"
-BTN_INSTAPAY = "InstaPay"
+BTN_VODAFONE_CASH = "📱 Vodafone Cash"
+BTN_INSTAPAY = "🏦 InstaPay"
 BTN_DISCOVERY_ALERTS = "🍿 Movie and showtime alerts"
 BTN_DELIVERY = "⏱️ Delivery"
 BTN_DELIVERY_INSTANT = "⚡ Instant"
@@ -481,7 +491,7 @@ def donation_amount_label(amount: int) -> str:
 
 
 def donation_custom_label() -> str:
-    return "Another amount"
+    return "✍️ Another amount"
 
 
 def donation_approve_label() -> str:
@@ -535,19 +545,18 @@ def dashboard(
     who = f", {esc(name)}" if name else ""
     if active_watches:
         status = (
-            f"You have <b>{active_watches}</b> active "
-            f"{_plural(active_watches, 'watch', 'watches')}."
+            f"You have <b>{active_watches}</b> running like clockwork ⏰"
         )
     else:
-        status = "No watches yet — shall we start with one?"
+        status = "No watches yet — shall we start with one? 🍿"
     if limit and active_watches >= limit:
         status += f"\n<i>You've hit the current limit: {_count(limit, 'watch', 'watches')}.</i>"
     return _blocks(
         f"🎬 <b>Cinema Radar</b>\n{DIVIDER}",
-        "<i>Your VOX showtime companion — the moment something changes.</i>",
+        "<i>We watch VOX for you — and wake up early so you don't have to ⏰</i>",
         _stack(f"Welcome{who} 👋", status),
         next_watch or "",
-        "Pick an option below.",
+        "Pick an option below and let's catch the show 🍿",
     )
 
 
@@ -618,36 +627,43 @@ def onboard_intro(name: str = "") -> str:
     who = f", {esc(name)}" if name else ""
     return _blocks(
         f"🍿 <b>Welcome{who}</b>\n{DIVIDER}",
-        "I'm Cinema Radar. I watch <b>VOX</b> and tell you the moment something changes.",
+        _stack(
+            "I'm Cinema Radar — your eyes on <b>VOX</b> 👀",
+            "I watch the listings and ping you before the good seats disappear.",
+        ),
         _stack(
             "<b>Three steps and you're in:</b>",
             "1️⃣ Pick a VOX branch.",
-            "2️⃣ Pick the movie and showtime you care about.",
+            "2️⃣ Pick the movie and showtime you fancy.",
             "3️⃣ Set the alert type from the watch screen.",
         ),
-        "I never book or take payment — I only report changes; booking happens on the VOX site.",
-        "In a hurry? Skip this and explore the bot on your own.",
+        "🎟️ I never book or take payment — I only report changes; booking happens on the VOX site.",
+        "😎 In a hurry? Skip this and explore the bot on your own.",
     )
 
 
 def onboard_alerts() -> str:
     return _blocks(
         f"🔔 <b>What you'll get</b>\n{DIVIDER}",
-        "🎟️ <b>Booking opened</b> — the moment a showtime goes on sale.",
-        "🪑 <b>Seats came back</b> — when a sold-out show frees up.",
-        "📅 <b>New date</b> — when a movie opens another day.",
-        "🍿 <b>A new movie or showtime</b> — <b>Movie and showtime alerts</b> are on by default; you can turn them off in Settings.",
-        "⚙️ Each watch's alert type is set from that watch's own screen.",
+        _stack(
+            "🎟️ <b>Booking opened</b> — the moment a showtime goes on sale.",
+            "🪑 <b>Seats came back</b> — when a sold-out show suddenly frees up.",
+            "📅 <b>New date</b> — when a movie opens another day.",
+            "🍿 <b>A new movie or showtime</b> — <b>Movie and showtime alerts</b> are on by default; you can turn them off in Settings.",
+            "⚙️ Each watch's alert type is set from its own screen.",
+        ),
     )
 
 
 def onboard_safety() -> str:
     return _blocks(
         f"🙏 <b>Before we start</b>\n{DIVIDER}",
-        "✅ The bot is free and only sends the booking link.",
-        "🙅 It never books or pays for you.",
-        "🔒 It never asks for your name, phone or payment details.",
-        "⚠️ It is unofficial and not affiliated with any cinema.",
+        _stack(
+            "✅ The bot is free and only sends the booking link.",
+            "🙅 It never books or pays for you.",
+            "🔒 It never asks for your name, phone or payment details.",
+            "⚠️ It is unofficial and not affiliated with any cinema.",
+        ),
         "📄 Full details: /privacy\n🗑️ Erase your data: /delete_me",
     )
 
@@ -783,10 +799,13 @@ def consent_declined() -> str:
 def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>Choose a cinema</b>\n{DIVIDER}",
-        "Where do you want to watch?",
-        "Pick a VOX branch,\n"
-        "<b>Cairo branches only</b>,\n"
-        "or <b>All VOX branches</b>.",
+        "Where shall we start? 👀",
+        _stack(
+            "🏢 <b>A VOX branch</b> — pick the one that suits you.",
+            "🏙️ <b>The Cairo branches</b> — Almaza + Mall of Egypt.",
+            "🌍 <b>All VOX branches</b> — eyes on everything.",
+        ),
+        "Pick an option below.",
     )
 
 
@@ -843,7 +862,7 @@ def confirm_window(
         f"{required_seats_line(required_seats)}",
         f"I'll watch every show in this period across {branch_scope_label(scope)},\n"
         "and message you when a new show opens or a seat comes back.",
-        "Confirm the watch?",
+        "All good? Confirm when you're ready.",
     )
 
 
@@ -929,8 +948,8 @@ def choose_branch() -> str:
     return _blocks(
         step_header(1, 4, "Branch"),
         "🏢 <b>Pick a branch</b>",
-        "Where should we start?\n"
-        "Or use <b>Cairo branches only</b> / <b>All VOX branches</b> below.",
+        "The one nearby, or the one you like more? 😄",
+        "Or use <b>🏙️ Cairo branches only</b> / <b>🌍 All VOX branches</b> below.",
     )
 
 
@@ -938,8 +957,8 @@ def choose_date(branch: str) -> str:
     return _blocks(
         step_header(2, 4, branch),
         "📅 <b>Pick a date</b>",
-        "Choose the day that works for you.",
-        "If the day you want isn't listed yet, tap <b>🆕 Watch a new day open</b>.",
+        "The day that works for you — we'll catch the show 🗓️",
+        "If the day you want isn't listed yet, we have a magic button 🆕 <b>Watch a new day open</b>.",
     )
 
 
@@ -947,7 +966,7 @@ def choose_movie_new_day(branch: str) -> str:
     return _blocks(
         step_header(3, 4, "New day"),
         "🆕 <b>Pick a movie</b>",
-        f"I'll watch for the first new bookable day for this movie at <b>{esc(branch)}</b>.",
+        f"I'll watch for the first new bookable day for this movie at <b>{esc(branch)}</b> 🗓️",
         "Can't find it? Tap <b>🔎 Search by name</b>.",
     )
 
@@ -957,6 +976,7 @@ def choose_movie(branch: str, date: str) -> str:
     return _blocks(
         step_header(3, 4, path),
         "🎞️ <b>Pick a movie</b>",
+        "The one you're in the mood for 🍿",
         "Can't find it? Tap <b>🔎 Search by name</b>.",
     )
 
@@ -967,9 +987,11 @@ def search_choose_branch(query: str = "") -> str:
         return _blocks(
             head,
             f"🔎 <b>Searching for “{esc(query)}”</b>",
-            "Pick the branch first:",
+            "Pick the branch first, and we'll do the digging 🕵️",
         )
-    return _blocks(head, "🔎 <b>Movie search</b>", "Pick the branch first:")
+    return _blocks(
+        head, "🔎 <b>Movie search</b>", "Pick the branch first, and we'll do the digging 🕵️"
+    )
 
 
 def search_prompt(branch: str, date: str) -> str:
@@ -977,8 +999,8 @@ def search_prompt(branch: str, date: str) -> str:
     return _blocks(
         step_header(3, 4, path),
         "🔎 <b>Type the movie name</b>",
-        "In Arabic or English.",
-        "Typos are fine — part of the name is enough.",
+        "In Arabic or English — however you like ✍️",
+        "Typos are fine, part of the name is enough.",
     )
 
 
@@ -989,16 +1011,15 @@ def search_too_short() -> str:
 def search_results(query: str, count: int, total: int) -> str:
     return _blocks(
         f"🔎 <b>Search results</b>\n{DIVIDER}",
-        f"“<b>{esc(query)}</b>”",
-        f"Found <b>{count}</b> of {_count(total, 'movie')}.",
-        "Pick the movie you want:",
+        f"“<b>{esc(query)}</b>” — found <b>{count}</b> of {_count(total, 'movie')}.",
+        "Pick the movie you want 🍿",
     )
 
 
 def search_no_results(query: str, suggestions: list[str] | None = None) -> str:
     lines = [
         f"🍿 <b>No results</b>\n{DIVIDER}",
-        f"No movie close to “<b>{esc(query)}</b>” on that date.",
+        f"No movie close to “<b>{esc(query)}</b>” on that date — maybe it's hiding 🕵️",
     ]
     if suggestions:
         lines.append("Did you mean one of these? Tap it 👇")
@@ -1015,6 +1036,7 @@ def choose_showtime(movie: str, date: str, extra: str = "") -> str:
     lines += [
         "🎟️ <b>Pick a showtime</b>",
         "🟢 Available · 🔴 Sold out · ⚪ Not on sale yet",
+        "Pick the one you fancy — we'll handle the rest 🍿",
         "Or watch a group below.",
     ]
     return _blocks(*lines)
@@ -1098,51 +1120,51 @@ def no_data() -> str:
 
 def loading_branches() -> str:
     return _blocks(
-        f"⏳ <b>Loading branches…</b>\n{DIVIDER}", "One moment 🙏"
+        f"⏳ <b>Loading branches…</b>\n{DIVIDER}", "One moment, setting the stage ☕"
     )
 
 
 def loading_showtimes() -> str:
     return _blocks(
         f"⏳ <b>Loading shows from VOX branches…</b>\n{DIVIDER}",
-        "This can take a few seconds 🙏",
+        "Seeing what's new — this can take a few seconds ☕",
     )
 
 
 def window_movie_prompt(scope: str | None = None) -> str:
     return _blocks(
         f"🔎 <b>Type the movie name</b>\n{DIVIDER}",
-        f"Type the movie you want to watch across {branch_scope_label(scope)} (Arabic or English).",
+        f"Type the movie you want to watch across {branch_scope_label(scope)} (Arabic or English) ✍️",
     )
 
 
 def choose_date_all_cinemas(scope: str | None = None) -> str:
     return _blocks(
         f"📅 <b>Pick a day</b>\n{DIVIDER}",
-        f"Pick the day you want to watch across {branch_scope_label(scope)}.",
+        f"Pick the day you want to watch across {branch_scope_label(scope)} 🗓️",
     )
 
 
 def no_dates() -> str:
     return _blocks(
         f"📅 <b>No dates available</b>\n{DIVIDER}",
-        "This branch hasn't opened any dates yet.",
-        "Try another branch, or wait a bit.",
+        "This branch hasn't opened any dates yet — taking its time ☕",
+        "Try another branch, or wait a bit and we'll let you know.",
     )
 
 
 def no_movies() -> str:
     return _blocks(
         f"🎬 <b>Booking isn't open yet</b>\n{DIVIDER}",
-        "No movies are available on that date right now.",
-        "Try another date,\nand when showtimes appear they'll be right here.",
+        "No movies on that date right now — they're still getting ready 🍿",
+        "Try another date, and when showtimes appear they'll be right here.",
     )
 
 
 def no_showtimes() -> str:
     return _blocks(
         f"🎟️ <b>No showtimes</b>\n{DIVIDER}",
-        "Booking isn't open for this movie on that date yet.",
+        "Booking isn't open for this movie on that date yet — taking a deep breath 😮‍💨",
         "Try another movie or date.",
     )
 
@@ -1416,8 +1438,8 @@ def availability_now(
 def all_dates_unavailable() -> str:
     return _blocks(
         f"📅 <b>No dates available</b>\n{DIVIDER}",
-        "This branch hasn't opened any dates yet.",
-        "Try a specific date,\nor wait for booking to open.",
+        "This branch hasn't opened any dates yet — taking its time ☕",
+        "Try a specific date, or wait for booking to open.",
     )
 
 
@@ -1454,14 +1476,18 @@ def watches_trimmed(removed: int, limit: int) -> str:
 
 
 def duplicate_watch() -> str:
-    return "👌 You already have this watch — I'll message you when something changes."
+    return _blocks(
+        f"👌 <b>You already have this watch</b>\n{DIVIDER}",
+        "No need to repeat it — I'll message you when something changes 🔔",
+    )
 
 
 # ------------------------------------------------------------------- my watches
 def no_watches() -> str:
     return _blocks(
         f"🍿 <b>No watches yet</b>\n{DIVIDER}",
-        "Add your first watch, and we'll message you when booking opens or a seat comes back.",
+        "A fresh start — add your first watch and we'll keep an eye on it 👀",
+        "We'll message you when booking opens or a seat comes back.",
         "Tap <b>🎯 Add a watch</b> below.",
     )
 
@@ -2036,10 +2062,13 @@ def advanced_settings_text(
 def choose_branches_text() -> str:
     return _blocks(
         f"🏢 <b>Pick your VOX branches</b>\n{DIVIDER}",
-        "Where should movie and showtime alerts come from?\n"
-        "Pick one or more branches,\n"
-        "<b>Cairo branches only</b>,\n"
-        "or <b>all VOX branches</b>.",
+        "Where should movie and showtime alerts come from? 🔔",
+        _stack(
+            "🏢 <b>One or more branches</b> — your call.",
+            "🏙️ <b>Cairo branches only</b> — Almaza + Mall of Egypt.",
+            "🌍 <b>All VOX branches</b> — everything, as it happens.",
+        ),
+        "Pick an option below.",
     )
 
 
@@ -2051,24 +2080,29 @@ def support_text(
     current_limit: int = 2,
 ) -> str:
     if is_supporter:
-        status = (
-            "You already support the project 💛\n"
-            f"Your current limit is <b>{_count(current_limit, 'watch', 'watches')}</b>.\n"
-            "You can donate again whenever you like."
+        status = _stack(
+            "You already support the project 💛",
+            f"Your current limit is <b>{_count(current_limit, 'watch', 'watches')}</b>.",
+            "You can donate again whenever you like.",
         )
     else:
-        status = (
-            "Cinema Radar is free for everyone,\nand every user gets <b>2 watches</b> for free."
+        status = _stack(
+            "Cinema Radar is free for everyone 🍿",
+            "Every user gets <b>2 watches</b> for free.",
         )
     return _blocks(
         f"💛 <b>Support the project</b>\n{DIVIDER}",
         status,
-        f"Optional support, minimum <b>{min_amount} EGP</b> each time,\n"
-        f"and your watch limit becomes <b>{_count(limit, 'watch', 'watches')}</b> for good.\n"
-        "Not a monthly subscription.",
-        "Pay with Vodafone Cash or InstaPay,\n"
-        "then send a screenshot of the transfer or the transaction ID.\n"
-        "The admin reviews and approves it.",
+        _stack(
+            f"Optional support, minimum <b>{min_amount} EGP</b> each time,",
+            f"and your watch limit becomes <b>{_count(limit, 'watch', 'watches')}</b> for good.",
+            "Not a monthly subscription, and zero pressure 🙌",
+        ),
+        _stack(
+            "Pay with Vodafone Cash or InstaPay,",
+            "then send a screenshot of the transfer or the transaction ID.",
+            "The admin reviews and approves it.",
+        ),
         "How would you like to support?",
     )
 
@@ -2078,12 +2112,17 @@ def support_manual_text(method: str, account: str, min_amount: int = 50, limit: 
     target = "Vodafone Cash number" if method == "vodafone_cash" else "InstaPay account"
     return _blocks(
         f"💛 <b>Support via {name}</b>\n{DIVIDER}",
-        f"Send to this {target}:\n<code>{esc(account)}</code>",
+        _stack(
+            f"Send to this {target}:",
+            f"<code>{esc(account)}</code>",
+        ),
         f"Minimum <b>{min_amount} EGP</b> — not a subscription.",
-        "After paying, tap <b>✅ I paid</b>,\n"
-        "then send the transfer screenshot or transaction ID.\n"
-        f"The admin reviews it, and once approved your limit becomes "
-        f"<b>{_count(limit, 'watch', 'watches')}</b>.",
+        _stack(
+            "After paying, tap <b>✅ I paid</b>,",
+            "then send the transfer screenshot or transaction ID.",
+            f"The admin reviews it, and once approved your limit becomes "
+            f"<b>{_count(limit, 'watch', 'watches')}</b>.",
+        ),
         "⚠️ <i>Transfers are not activated automatically.</i>",
     )
 
@@ -2114,25 +2153,27 @@ def support_below_minimum_warning() -> str:
 def support_ask_proof(method: str) -> str:
     name = "Vodafone Cash" if method == "vodafone_cash" else "InstaPay"
     return _blocks(
-        f"📸 <b>{name} transfer proof</b>",
-        "Send the transfer screenshot or the transaction ID.\n"
-        "If the screenshot is a file, send it as-is.",
+        f"📸 <b>{name} transfer proof</b>\n{DIVIDER}",
+        _stack(
+            "Send the transfer screenshot or the transaction ID.",
+            "If the screenshot is a file, send it as-is.",
+        ),
         "If you'd rather stop, tap <b>Cancel</b>.",
     )
 
 
 def support_proof_received() -> str:
     return _blocks(
-        "✅ <b>Proof received</b>",
-        "It's with the admin for review.\nYou'll get a message as soon as it's checked.",
+        f"✅ <b>Proof received</b>\n{DIVIDER}",
+        "It's with the admin for review, and you'll get a message as soon as it's checked 🙌",
     )
 
 
 def support_approved(amount: float | None = None, limit: int = 10) -> str:
     amount_text = f" ({amount:g} EGP)" if amount else ""
     return _blocks(
-        f"✅ <b>Your support is confirmed{amount_text}</b>",
-        f"Thank you so much 💛\nYour limit is now <b>{_count(limit, 'watch', 'watches')}</b>.",
+        f"✅ <b>Your support is confirmed{amount_text}</b>\n{DIVIDER}",
+        f"Thank you so much 💛\nYour limit is now <b>{_count(limit, 'watch', 'watches')}</b> — enjoy 🍿",
     )
 
 
@@ -2194,8 +2235,14 @@ def support_not_configured() -> str:
 def feedback_categories_text() -> str:
     return _blocks(
         f"✍️ <b>Send us feedback</b>\n{DIVIDER}",
-        "Pick the type first,\nthen write the details in one message.",
-        "Every message reaches the admin\nand helps us improve the bot.",
+        _stack(
+            "Pick the type first,",
+            "then write the details in one message.",
+        ),
+        _stack(
+            "Every message reaches the admin,",
+            "and helps us improve the bot 💛",
+        ),
     )
 
 
@@ -2219,8 +2266,8 @@ def feedback_text(category: str | None = None) -> str:
 
 def feedback_thanks() -> str:
     return _blocks(
-        "✅ <b>We got your feedback</b>",
-        "Thanks for helping us improve the bot 💛",
+        f"✅ <b>We got your feedback</b>\n{DIVIDER}",
+        "Thanks for helping us improve the bot 💛\nYour opinion genuinely matters.",
     )
 
 
