@@ -9,6 +9,16 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.3.2] - 2026-12-12
+
+### Changed
+
+- **Calmer, more consistent screens.** A quieter full-width divider, italic step
+  progress, tighter alert-type and settings cards, and one emoji-first style for
+  buttons — the whole bot now follows the same visual rhythm.
+- **Clearer confirmation prompts.** Confirmation screens end with a calm
+  "all good?" line instead of a trailing check on the instruction.
+
 ## [5.3.1] - 2026-12-12
 
 ### Changed

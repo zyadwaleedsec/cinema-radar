@@ -6,6 +6,7 @@ import i18n
 import strings
 from models import AVAILABLE, Showtime, WatchEvent
 from notifier import Notifier
+from ui.theme import DIVIDER
 
 
 def _showtime(time: str, booking_url: str | None = "https://example/booking/1") -> Showtime:
@@ -113,7 +114,7 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     # One blank line separates sections, so each block stays readable.
     title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
     assert lines[title_row - 1] == ""
-    assert lines[title_row - 2].startswith("┈")
+    assert lines[title_row - 2].startswith(DIVIDER)
     assert lines[title_row + 1] == ""
     assert "Madinaty" in lines[title_row + 2]
     assert any("📅" in line and "🕐" not in line for line in lines)
@@ -205,7 +206,7 @@ def test_showtime_alerts_leave_a_blank_line_between_sections():
     assert "" in lines
     title_row = next(index for index, line in enumerate(lines) if "Dune" in line)
     assert lines[title_row - 1] == ""
-    assert lines[title_row - 2].startswith("┈")
+    assert lines[title_row - 2].startswith(DIVIDER)
     assert lines[title_row + 1] == ""
     assert "Madinaty" in lines[title_row + 2]
     assert any("📅" in line for line in lines)
