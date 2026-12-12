@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from datetime import datetime
 
 import i18n
@@ -146,6 +148,32 @@ async def test_daily_delivery_waits_for_the_digest_hour(db, test_settings, clock
     i18n.set_language("ar")
 
 
+async def test_disabled_provider_events_are_never_delivered(db, test_settings, clock):
+    vox_only = replace(test_settings, providers=("vox",))
+    subscriber = await _subscriber(db, vox_only, 4110, delivery="hourly")
+    sender = Sender()
+    broadcaster = Broadcaster(vox_only, db, sender, clock=clock)
+    premiere_event = _event(
+        "NEW_DATE_OPENED",
+        Branch("1", "Premiere Plaza", "premiere"),
+        Movie("p1", "Dune", "dune", "premiere"),
+    )
+
+    # A live event for a provider that is no longer enabled is ignored.
+    assert await broadcaster.process([premiere_event], now=clock()) == 0
+    assert sender.sent == []
+
+    # A payload queued before the switch is dropped instead of sent later.
+    await db.enqueue_discovery_events(
+        int(subscriber["id"]),
+        [json.dumps(premiere_event.to_dict(), ensure_ascii=False)],
+        due_at=0.0,
+    )
+    assert await broadcaster.flush_due(now=clock()) == 0
+    assert sender.sent == []
+    assert await db.pending_discovery_queue() == []
+
+
 async def test_a_movie_is_not_repeated_beyond_the_daily_limit(db, test_settings, clock):
     i18n.set_language("ar")
     await _subscriber(db, test_settings, 4104)
@@ -170,13 +198,13 @@ async def test_a_movie_is_not_repeated_beyond_the_daily_limit(db, test_settings,
     i18n.set_language("ar")
 
 
-async def test_new_subscription_defaults_to_hourly(db):
+async def test_new_subscription_defaults_to_instant(db):
     user = await db.get_or_create_user(4106)
     await db.upsert_subscription(int(user["id"]), [], [], None, True)
 
     sub = await db.get_subscription(int(user["id"]))
     assert sub is not None
-    assert sub["delivery"] == "hourly"
+    assert sub["delivery"] == "instant"
 
 
 async def test_default_migration_is_one_time(db):
@@ -231,11 +259,11 @@ async def test_single_card_adds_synopsis_and_trailer(db, test_settings, clock):
 async def test_switching_delivery_never_turns_alerts_on(db):
     user = await db.get_or_create_user(4105)
     await db.upsert_subscription(int(user["id"]), [], [], None, False)
-    await db.set_subscription_delivery(int(user["id"]), "daily")
+    await db.set_subscription_delivery(int(user["id"]), "hourly")
 
     sub = await db.get_subscription(int(user["id"]))
     assert sub is not None
-    assert sub["delivery"] == "daily"
+    assert sub["delivery"] == "hourly"
     assert sub["active"] == 0
 
     # Saving a filter keeps the chosen delivery and the off switch.
@@ -245,24 +273,32 @@ async def test_switching_delivery_never_turns_alerts_on(db):
     await db.upsert_subscription(int(user["id"]), **values)
     refreshed = await db.get_subscription(int(user["id"]))
     assert refreshed is not None
-    assert refreshed["delivery"] == "daily"
+    assert refreshed["delivery"] == "hourly"
     assert refreshed["active"] == 0
 
 
-def test_settings_offer_the_frequency_picker():
+def test_settings_offer_two_delivery_modes_under_advanced():
     i18n.set_language("ar")
     try:
-        from keyboards import delivery_keyboard, settings_keyboard
+        from keyboards import advanced_settings_keyboard, delivery_keyboard, settings_keyboard
 
-        user = {"notify_cancellations": 1}
         sub = {"active": 1, "delivery": "hourly", "branch_ids": "[]", "event_types": "[]"}
         settings_callbacks = [
             button.callback_data
-            for row in settings_keyboard(user, sub).inline_keyboard
+            for row in settings_keyboard(True).inline_keyboard
             for button in row
             if button.callback_data
         ]
-        assert "set:delivery" in settings_callbacks
+        assert "set:advanced" in settings_callbacks
+        assert "set:delivery" not in settings_callbacks
+
+        advanced_callbacks = [
+            button.callback_data
+            for row in advanced_settings_keyboard(sub).inline_keyboard
+            for button in row
+            if button.callback_data
+        ]
+        assert "set:delivery" in advanced_callbacks
 
         delivery_callbacks = [
             button.callback_data
@@ -270,7 +306,14 @@ def test_settings_offer_the_frequency_picker():
             for button in row
             if button.callback_data
         ]
-        assert {"dl:instant", "dl:hourly", "dl:daily"} <= set(delivery_callbacks)
-        assert "ملخص كل ساعة" in i18n.for_language("ar").delivery_text("hourly")
+        assert {"dl:instant", "dl:hourly"} <= set(delivery_callbacks)
+        assert "dl:daily" not in delivery_callbacks
+        screens = (
+            i18n.for_language("ar").delivery_text("hourly"),
+            i18n.for_language("ar").advanced_settings_text(0, "instant"),
+            i18n.for_language("ar").settings_text(True),
+        )
+        assert all("{DIVIDER}" not in screen for screen in screens)
+        assert "ملخص كل ساعة" in screens[0]
     finally:
         i18n.set_language("ar")

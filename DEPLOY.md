@@ -92,9 +92,9 @@ and it must be in the same region as the machine
 fly volumes create cinema_data_fra --region fra --size 1 --yes
 ```
 
-> **Region matters for Premiere.** Premiere's Cloudflare edge answers `403` to
-> the Paris (`cdg`) address range but serves Frankfurt (`fra`) normally. Keep
-> the bot in `fra`; Paris cannot fetch Premiere showtimes.
+> **Region matters for VOX.** Frankfurt (`fra`) is the tested production
+> region. Keep the bot there unless you re-test the upstream from another
+> region.
 
 Create exactly **one** volume: one volume = one machine.
 
@@ -128,8 +128,8 @@ fly deploy --remote-only
 fly scale count 1 --region fra
 ```
 
-Do not use `cdg`: it is blocked by Premiere even though it is closer to Egypt.
-`fra` (Frankfurt) is reachable by all three cinemas.
+`fra` (Frankfurt) is the tested production region for VOX. If you re-enable
+another provider, verify its upstream from the chosen region first.
 
 ---
 
@@ -150,11 +150,10 @@ fly secrets set CHANNEL_ID="-100xxxxxxxxxx"
 
 `DB_PATH` is already set in `fly.toml` to `/data/cinemaradar.sqlite3`, together
 with `HTTP_IMPERSONATE=chrome124` (VOX Egypt resets plain TLS clients).
-Everything else (providers, cache TTLs) has a safe
-default in `config.py` and can stay unset. The default
-`PROVIDERS=vox,renaissance,premiere` includes Premiere: if you pin `PROVIDERS`
-in a Fly secret or env var, add `premiere` to that list or the new cinema stays
-hidden.
+Everything else (cache TTLs) has a safe
+default in `config.py` and can stay unset. Production pins `PROVIDERS=vox` in
+`fly.toml`; add `renaissance`, `premiere` or `scene` to that value to re-enable
+another provider.
 
 Check what is configured:
 
@@ -181,7 +180,7 @@ fly scale count 1 --region fra   # must be 1, never 2
 fly logs
 ```
 
-`fly logs` should show `Cinema Radar v4.9.1 starting` and no traceback.
+`fly logs` should show `Cinema Radar v5.0.0 starting` and no traceback.
 
 ---
 

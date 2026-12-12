@@ -4,8 +4,7 @@
 
 <h1 align="center">Cinema Radar</h1>
 
-A Telegram bot that watches **VOX Cinemas**, **Renaissance Cinemas** and
-**Premiere Cinemas** showtimes in Egypt for you.
+A Telegram bot that watches **VOX Cinemas** showtimes in Egypt for you.
 
 Pick a branch, date, movie and showtime. Cinema Radar checks it quietly in the
 background and messages you the moment booking opens — or when a sold-out show
@@ -26,24 +25,23 @@ page.
 - 🆕 **Watch the next day open** — if the day you want is not on sale yet, pick
   the movie once and get one alert when the cinema adds that new day. Perfect
   when every listed date is already full.
-- 🪑 **Seats, where the cinema reports them** — VOX has live seat counts and a
-  1–10 threshold; Renaissance alerts when a sold-out show comes back, without a
-  count; Premiere and Scene hide the option because they publish no seat data.
-- 🎭 **Every format included** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever
-  the selected cinemas sell; alerts never skip a hall type.
-- 🏢 **Three cinemas** — VOX, Renaissance and Premiere run together; pick one
-  in-app, or limit to a single cinema with `PROVIDERS` in `.env`.
+- 🪑 **Seats where VOX reports them** — live seat counts and a 1–10 threshold;
+  when a count is not available, the bot says so instead of promising one.
+- 🎭 **Every format included** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever the
+  selected branch sells; alerts never skip a hall type.
+- 🏢 **VOX only** — one `PROVIDERS=vox` setting drives the whole bot. The other
+  provider modules are still shipped and can be re-enabled from that setting.
 - 🔔 **Instant alerts** for a new day opening, a booking opening, a new
   showtime, or seats becoming available / coming back.
 - ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds. The card
   you get when a watch is created shows the seats available right then, and
   confirms that monitoring keeps running for new seats and bookings.
-- 🌍 **All-cinemas watch** — pick a movie, a day and morning/evening, and watch
-  every show in that period across VOX, Renaissance and Premiere at once.
-- 🎬 **Follow a movie in every cinema** — one watch for every show of that film
-  on every date, in every branch, including a cinema that adds it later. A new
-  showtime, a new day, booking opening or seats coming back all trigger an
-  alert, and the follow uses a single watch slot.
+- 🌍 **All-branch watch** — pick a movie, a day and morning/evening, and watch
+  every show in that period across every VOX branch at once.
+- 🎬 **Follow a movie in every VOX branch** — one watch for every show of that
+  film on every date, in every branch. A new showtime, a new day, booking
+  opening or seats coming back all trigger an alert, and the follow uses a
+  single watch slot.
 - 🆕 **Release alerts on by default** for new movies, new dates and Coming Soon
   titles.
 - 🔎 **Search in Arabic or English**, typos included — an Arabic name finds the
@@ -63,12 +61,11 @@ English**. Almost every step is an inline button; you only type a movie name whe
 searching. You choose the language before anything
 else, and Settings (`/language`) changes it later.
 
-> **Scene Cinemas:** the provider is implemented (`providers/scene.py`) but
-> disabled by default. Scene's Cloudflare edge answers HTTP 403 to our hosting
-> provider from every region tested, so enabling it only produces failed scans.
-> Set `PROVIDERS=...,scene` on a network the site accepts if you want to try it.
+> **Other providers:** Renaissance, Premiere and Scene remain implemented in
+> `providers/` but are not enabled in production. Add their names to
+> `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v4.9.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.0.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -111,7 +108,7 @@ Open `.env` and set these values:
 | `DONATION_PHONE` | optional; shared Vodafone Cash / InstaPay number users see |
 | `DONATION_VODAFONE` | optional; Vodafone Cash number (falls back to `DONATION_PHONE`) |
 | `DONATION_INSTAPAY` | optional; InstaPay number or address (falls back to `DONATION_PHONE`) |
-| `PROVIDERS` | comma-separated cinemas, default `vox,renaissance,premiere` |
+| `PROVIDERS` | comma-separated cinemas; production uses `vox` |
 | `PROVIDER` | fallback brand for single-cinema mode |
 | `TMDB_READ_TOKEN` | optional TMDB API read token; enables posters |
 
@@ -198,9 +195,9 @@ the chat.
 ## Disclaimer
 
 Cinema Radar is **not affiliated with, endorsed by or sponsored by VOX
-Cinemas, Renaissance Cinemas or Premiere Cinemas**. Showtime data can be
-delayed, incomplete or wrong — always confirm on the cinema's official website.
-Booking, payment and tickets happen entirely on the cinema's site.
+Cinemas**. Showtime data can be delayed, incomplete or wrong — always confirm on
+the cinema's official website. Booking, payment and tickets happen entirely on
+the cinema's site.
 
 The IMAX snapshot in `data/imax_films.json` is derived from Wikipedia and is
 licensed **CC BY-SA 4.0**.

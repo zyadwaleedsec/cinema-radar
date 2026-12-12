@@ -88,10 +88,14 @@ def _env_choice(name: str, default: str, allowed: set[str]) -> str:
 
 
 def _parse_providers(raw: str) -> tuple[str, ...]:
-    """Parse the comma-separated ``PROVIDERS`` list; every cinema by default."""
+    """Parse the comma-separated ``PROVIDERS`` list; VOX only by default.
+
+    Production pins this in ``fly.toml``.  The other provider modules stay in
+    the image, so re-enabling one is only a matter of adding its name here.
+    """
 
     values = tuple(item.strip().lower() for item in raw.split(",") if item.strip())
-    return values or ("vox", "renaissance", "premiere")
+    return values or ("vox",)
 
 
 @dataclass(frozen=True)
@@ -113,7 +117,7 @@ class Settings:
     log_level: str = "INFO"
     timezone: str = "Africa/Cairo"
     provider: str = "vox"
-    providers: tuple[str, ...] = ("vox", "renaissance", "premiere")
+    providers: tuple[str, ...] = ("vox",)
     # classic: HTML + inline keyboards (the default, because Telegram clients
     # that do not render rich messages show their HTML source); auto: rich with
     # a classic fallback; rich: always try.
@@ -228,8 +232,8 @@ class Settings:
     #: remembered, so a full cycle costs one request per date, not per pass.
     discovery_future_dates: int = 4
     coming_soon_interval: int = 1800
-    #: How discovery alerts are delivered by default.  Users can switch to an
-    #: hourly or daily digest from Settings; watches always stay instant.
+    #: Hour of the hourly digest anchor.  Users choose instant or hourly from
+    #: Settings; watches always stay instant.
     discovery_digest_hour: int = 21
     #: How long a "new movie" alert waits so branches that list the film in the
     #: same pass are summarised as one card ("started in 5 branches").

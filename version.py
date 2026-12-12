@@ -12,12 +12,12 @@ more than one place: everything reads ``__version__`` from here.
 
 from __future__ import annotations
 
-__version__ = "4.9.1"
+__version__ = "5.0.0"
 
 #: Displayed in ``/help``, the settings screen and the admin panel.
 VERSION = __version__
 
 #: Human readable, used in logs and release notes.
-RELEASE_NAME = "Faster VOX day opening"
+RELEASE_NAME = "VOX-only and simpler settings"
 
 __all__ = ["RELEASE_NAME", "VERSION", "__version__"]

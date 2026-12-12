@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     event_types TEXT NOT NULL DEFAULT '["NEW_MOVIE","NEW_DATE_OPENED","NEW_SHOWTIMES","NEW_FORMAT_OPENED","UPCOMING_MOVIE"]',
     hall_type TEXT,
     active INTEGER NOT NULL DEFAULT 0,
-    delivery TEXT NOT NULL DEFAULT 'hourly',
+    delivery TEXT NOT NULL DEFAULT 'instant',
     last_digest_at TEXT,
     created_at TEXT NOT NULL
 );
@@ -334,6 +334,36 @@ class Database:
                 "UPDATE subscriptions SET delivery = 'hourly' WHERE delivery = 'instant'"
             )
             await self.set_meta("delivery_hourly_default", "done")
+        await self._migrate_simplified_settings()
+
+    async def _migrate_simplified_settings(self) -> None:
+        """Apply the simpler VOX-only preference model exactly once.
+
+        The seat-return switch and the event-type filter were removed from the
+        interface, so every user gets seat alerts again and every subscription
+        receives all event kinds.  The removed "daily" digest falls back to the
+        hourly digest; nobody loses alerts.
+        """
+
+        if await self.get_meta("settings_simplified_v1") == "done":
+            return
+        await self.execute("UPDATE users SET notify_cancellations = 1")
+        await self.execute(
+            "UPDATE subscriptions SET event_types = ?",
+            (
+                json.dumps(
+                    [
+                        "NEW_MOVIE",
+                        "NEW_DATE_OPENED",
+                        "NEW_SHOWTIMES",
+                        "NEW_FORMAT_OPENED",
+                        "UPCOMING_MOVIE",
+                    ]
+                ),
+            ),
+        )
+        await self.execute("UPDATE subscriptions SET delivery = 'hourly' WHERE delivery = 'daily'")
+        await self.set_meta("settings_simplified_v1", "done")
 
     async def _migrate_subscription_event_types(self) -> None:
         """Add the Coming Soon release event to rows holding the old default.
@@ -1369,12 +1399,12 @@ class Database:
         created = utc_now_iso()
         if delivery is None:
             # Filters and toggles never change the delivery mode; a brand new
-            # row starts with the hourly default.
+            # row starts instantly, and the user can choose an hourly digest.
             await self.execute(
                 """
                 INSERT INTO subscriptions
                     (user_id, branch_ids, event_types, hall_type, active, delivery, created_at)
-                VALUES (?, ?, ?, ?, ?, 'hourly', ?)
+                VALUES (?, ?, ?, ?, ?, 'instant', ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     branch_ids = excluded.branch_ids,
                     event_types = excluded.event_types,

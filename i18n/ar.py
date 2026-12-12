@@ -133,7 +133,7 @@ def cinema_name(provider: str | None = None) -> str:
     if code == "scene":
         return "سينما سين"
     if code == "all":
-        return "كل السينمات"
+        return "كل فروع فوكس"
     return "فوكس"
 
 
@@ -250,7 +250,7 @@ BTN_PREV = "السابق"
 BTN_RETRY = "🔁 جرّب تاني"
 BTN_ONBOARD_NEXT = "التالي ⏭️"
 BTN_ONBOARD_SKIP = "تخطي"
-BTN_ONBOARD_START = "🎬 ابدأ — اختار سينما"
+BTN_ONBOARD_START = "🎬 ابدأ — اختار الفرع"
 BTN_CONFIRM = "أكد المراقبة ✅"
 BTN_DELETE_ALL = "🧹 امسح الكل"
 BTN_CONFIRM_DELETE_ALL = "أيوه، امسح الكل"
@@ -289,26 +289,21 @@ BTN_TRAILER = "📽️ شوف التريلر"
 BTN_BACK_TO_SHOWTIMES = "⬅️ رجوع للحفلات"
 BTN_VODAFONE_CASH = "فودافون كاش"
 BTN_INSTAPAY = "إنستاباي"
-BTN_CANCELLATIONS = "🪑 رجوع الكراسي"
 BTN_DISCOVERY_ALERTS = "🍿 تنبيهات الأفلام والمواعيد"
-BTN_DELIVERY = "⏱️ وتيرة التنبيهات"
+BTN_DELIVERY = "⏱️ طريقة الإرسال"
 BTN_DELIVERY_INSTANT = "⚡ فوري"
 BTN_DELIVERY_HOURLY = "🕐 ملخص كل ساعة"
-BTN_DELIVERY_DAILY = "🌙 ملخص يومي"
-BTN_BRANCHES_FILTER = "📍 الفروع"
-BTN_TYPES_FILTER = "🏷️ الأنواع"
+BTN_BRANCHES_FILTER = "📍 فروع فوكس المفضلة"
+BTN_ADVANCED = "⚙️ خيارات متقدمة"
 BTN_DELETE_MY_DATA = "🧹 امسح بياناتي"
-BTN_SECTION_ALERTS = "🔔 التنبيهات"
-BTN_SECTION_FILTERS = "📍 فلاتر الأفلام"
-BTN_SECTION_GENERAL = "🌐 عام"
 BTN_COPY_PHONE = "☎️ نسخ الرقم"
 BTN_MANAGE_WATCH = "🛠️ إدارة المراقبة"
 BTN_SEATS_CUSTOM = "🖊️ عدد معين"
 BTN_LANGUAGE = "🗣️ اللغة"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
-BTN_ALL_CINEMAS = "🌍 كل السينمات"
-BTN_FOLLOW_ALL = "🎬 تابع الفيلم في كل السينمات"
+BTN_ALL_CINEMAS = "🌍 كل فروع فوكس"
+BTN_FOLLOW_ALL = "🎬 تابع الفيلم في كل فروع فوكس"
 BTN_CONSENT_ACCEPT = "✅ موافق، ابدأ"
 BTN_CONSENT_DECLINE = "❌ مش موافق"
 BTN_CONSENT_REVIEW = "🔐 راجع الموافقة تاني"
@@ -463,14 +458,14 @@ def onboard_intro(name: str = "") -> str:
     who = f" يا {esc(name)}" if name else ""
     return _blocks(
         f"🍿 <b>أهلاً بيك{who}</b>\n{DIVIDER}",
-        "أنا سينما رادار — بتابع <b>VOX</b> و<b>رينيسانس</b> و<b>بريمير</b> وأقولك أول ما يحصل جديد.",
+        "أنا سينما رادار — بتابع <b>فوكس</b> وأقولك أول ما يحصل جديد.",
         _stack(
             "<b>3 خطوات وتبدأ:</b>",
-            "1️⃣ اختار السينما والفرع.",
+            "1️⃣ اختار فرع فوكس.",
             "2️⃣ اختار الفيلم والحفلة اللي تهمك.",
             "3️⃣ ظبط نوع التنبيه من صفحة المراقبة.",
         ),
-        "مش باحجز ومش باخد فلوس — بابلغك بالتغيير، والحجز على موقع السينما.",
+        "مش باحجز ومش باخد فلوس — بابلغك بالتغيير، والحجز على موقع فوكس.",
         "لو مستعجل، تقدر تتخطى وتستكشف البوت بنفسك.",
     )
 
@@ -482,7 +477,7 @@ def onboard_alerts() -> str:
         "🪑 <b>كراسي رجعت</b> — لما كرسي يتفضى.",
         "📅 <b>يوم جديد</b> — لما الفيلم ينزل في يوم جديد.",
         "🍿 <b>فيلم أو حفلة جديدة</b> — <b>تنبيهات الأفلام والمواعيد</b> مفعّلة من البداية، وتقدر توقفها من الإعدادات.",
-        "⚙️ تظبط كل نوع من <b>الإعدادات</b>.",
+        "⚙️ نوع التنبيه بتاع كل متابعة بتظبطه من صفحة المراقبة نفسها.",
     )
 
 
@@ -506,7 +501,7 @@ def help_text() -> str:
         f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}",
         _stack(
             "<b>1 · ضيف مراقبة</b>",
-            "اختار السينما والفرع واليوم والفيلم والحفلة،\n"
+            "اختار فرع فوكس واليوم والفيلم والحفلة،\n"
             "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.",
         ),
         _stack(
@@ -542,9 +537,9 @@ def help_text() -> str:
             "/delete_me — امسح بياناتي",
             "/cancel — إلغاء الخطوة",
         ),
-        "⚠️ <i>البوت غير رسمي وغير تابع لـ VOX أو Renaissance أو Premiere Cinemas.\n"
+        "⚠️ <i>البوت غير رسمي وغير تابع لـ VOX.\n"
         "البيانات ممكن تتأخر أو تكون غلط،\n"
-        "والحجز بيتم على موقع السينما نفسه.</i>",
+        "والحجز بيتم على موقع فوكس نفسه.</i>",
         version_line(),
     )
 
@@ -625,7 +620,7 @@ def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>اختار السينما</b>\n{DIVIDER}",
         "منين تحب تراقب؟",
-        "اختار سينما معيّنة،\nأو <b>كل السينمات</b> لو عايز الفيلم في كل الفروع.",
+        "اختار فرع فوكس،\nأو <b>كل فروع فوكس</b> لو عايز الفيلم في كل الفروع.",
     )
 
 
@@ -706,7 +701,7 @@ def confirm_window(
         f"{window_label(window, morning_end_hour)}\n"
         f"{_branches(branch_count)}\n"
         f"{required_seats_line(required_seats)}",
-        "هنراقب كل الحفلات المتاحة في الفترة دي في كل السينمات،\n"
+        "هنراقب كل الحفلات المتاحة في الفترة دي في كل فروع فوكس،\n"
         "وأول ما حفلة جديدة تفتح أو كرسي يرجع هتوصلك رسالة.",
         "تأكد المراقبة؟",
     )
@@ -719,7 +714,7 @@ def watch_created_window(
         f"✅ <b>المراقبة شغالة</b>\n{DIVIDER}",
         f"{esc(movie)}\n"
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
-        f"كل السينمات ({_branches(branch_count)})",
+        f"كل فروع فوكس ({_branches(branch_count)})",
         "أول ما يفتح حجز أو يظهر وقت جديد في الفترة دي،\nهتوصلك رسالة.",
     )
 
@@ -734,8 +729,8 @@ def confirm_follow_all(
     seat_note: str = "",
 ) -> str:
     lines = [
-        f"🎬 <b>متابعة الفيلم في كل السينمات</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)} في {_cinemas(cinemas)}",
+        f"🎬 <b>متابعة الفيلم في كل فروع فوكس</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)}",
         "🔔 هنبعتلك عند أي تغيير في أي حفلة:\n"
         "• حفلة جديدة تتضاف\n"
         "• يوم جديد يفتح للحجز\n"
@@ -745,28 +740,25 @@ def confirm_follow_all(
     if supports_seats and supports_seat_counts:
         lines.append(required_seats_line(required_seats))
     if not supports_seats:
-        lines.append("ℹ️ السينمات دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس.")
+        lines.append("ℹ️ فوكس مش بتوفر بيانات كراسي في الحفلات دي، فهنبلغك بالحفلات وفتح الحجز بس.")
     elif not supports_seat_counts:
-        lines.append("ℹ️ الكراسي هتوصلك كإشعار إنها رجعت، من غير عدد؛ لأن مفيش سينما بتوفر العدد هنا.")
+        lines.append("ℹ️ الكراسي هتوصلك كإشعار إنها رجعت، من غير عدد.")
     elif seat_note:
-        # VOX-style counts and Premiere-style silence can share one follow; say
-        # which cinemas give what instead of promising a count everywhere.
         lines.append(f"ℹ️ {esc(seat_note)}")
-    lines.append("➕ أي سينما جديدة يعرض فيها الفيلم هنضيفها تلقائيًا.")
     lines.append("كله تمام؟ أكد من تحت ✅")
     return _blocks(*lines)
 
 
 def follow_scope_label(branches: int) -> str:
-    return f"{relative_date('*')} — {follow_branch_label(branches)} في كل السينمات"
+    return f"{relative_date('*')} — {follow_branch_label(branches)} في كل فروع فوكس"
 
 
 def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
     return _blocks(
         f"✅ <b>المتابعة اشتغلت</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>",
-        f"🌍 {_branches(branches)} في {_cinemas(cinemas)}",
-        "هنراقب كل حفلة في كل سينما، وأي سينما جديدة يعرض فيها الفيلم.",
+        f"🌍 {_branches(branches)}",
+        "هنراقب كل حفلة في فروع فوكس.",
         "أول ما يحصل أي تغيير هتوصلك رسالة.",
         "تقدر تغيّر نوع التنبيه أو توقف المتابعة من <b>🎟️ مراقباتي</b>.",
     )
@@ -775,7 +767,7 @@ def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
 def no_showtimes_window(movie: str, date: str) -> str:
     return _blocks(
         "🍿 <b>مفيش حفلات</b>",
-        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في أي سينما.",
+        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في أي فرع فوكس.",
         "جرّب يوم تاني أو فترة تانية.",
     )
 
@@ -953,7 +945,7 @@ def loading_branches() -> str:
 
 def loading_showtimes() -> str:
     return _blocks(
-        "⏳ <b>بجيب الحفلات من كل السينمات…</b>",
+        "⏳ <b>بجيب الحفلات من فروع فوكس…</b>",
         "دي ممكن تاخد شوية ثواني 🙏",
     )
 
@@ -961,14 +953,14 @@ def loading_showtimes() -> str:
 def window_movie_prompt() -> str:
     return _blocks(
         "🔎 <b>اكتب اسم الفيلم</b>",
-        "اكتب اسم الفيلم اللي عايز تراقبه في كل السينمات (عربي أو إنجليزي).",
+        "اكتب اسم الفيلم اللي عايز تراقبه في كل فروع فوكس (عربي أو إنجليزي).",
     )
 
 
 def choose_date_all_cinemas() -> str:
     return _blocks(
         "📅 <b>اختار اليوم</b>",
-        "اختار اليوم اللي عايز تراقب فيه في كل السينمات.",
+        "اختار اليوم اللي عايز تراقب فيه في كل فروع فوكس.",
     )
 
 
@@ -1372,11 +1364,7 @@ def seat_data_note(provider: str | None = None) -> str:
 
 
 def seat_data_summary() -> str:
-    return (
-        "• <b>VOX</b>: عدد الكراسي متاح، وتقدر تحدد أقل عدد.\n"
-        "• <b>رينيسانس</b>: بنعرف لما حفلة ترجع متاحة، من غير عدد.\n"
-        "• <b>بريمير</b>: مفيش بيانات كراسي."
-    )
+    return "• <b>فوكس</b>: عدد الكراسي متاح، وتقدر تحدد أقل عدد تحتاجه."
 
 
 def watch_row(
@@ -1812,35 +1800,22 @@ def alert_sent_at(clock: str) -> str:
 
 # ------------------------------------------------------------------- settings
 def delivery_label(mode: str | None) -> str:
-    return {
-        "hourly": "ملخص كل ساعة",
-        "daily": "ملخص يومي",
-    }.get((mode or "hourly").lower(), "فوري")
+    return "ملخص كل ساعة" if (mode or "instant").lower() == "hourly" else "فوري"
 
 
-def delivery_text(current: str | None = None, hour: int = 21) -> str:
+def delivery_text(current: str | None = None) -> str:
     return _blocks(
-        f"⏱️ <b>وتيرة تنبيهات الأفلام</b>\n{DIVIDER}",
+        f"⏱️ <b>طريقة إرسال تنبيهات الأفلام</b>\n{DIVIDER}",
         _stack(
             "<b>⚡ فوري</b> — كل فيلم أو يوم أو حفلة جديدة توصلك على طول.",
             "<b>🕐 ملخص كل ساعة</b> — رسالة واحدة كل ساعة بكل الجديد.",
-            f"<b>🌙 ملخص يومي</b> — رسالة واحدة كل يوم الساعة {format_clock(f'{hour % 24:02d}:00')}.",
         ),
         "تنبيهات المراقبات اللي بتعملها بنفسك بتوصل فورًا في كل الحالات.",
         f"الحالي: <b>{delivery_label(current)}</b>",
     )
 
 
-def settings_text(
-    notify_cancellations: bool,
-    discovery_enabled: bool,
-    branch_count: int,
-    event_types: list[str],
-    language: str | None = None,
-    delivery: str | None = "hourly",
-) -> str:
-    types = "، ".join(event_type_label(t) for t in event_types) or "كل الأنواع"
-    branches = "كل الفروع" if branch_count == 0 else _branches(branch_count)
+def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
     hint = (
         ""
         if discovery_enabled
@@ -1848,49 +1823,30 @@ def settings_text(
     )
     return _blocks(
         f"⚙️ <b>الإعدادات</b>\n{DIVIDER}",
-        _stack(
-            "<b>🔔 التنبيهات</b>",
-            f"رجوع الكراسي: {'مفعل ✅' if notify_cancellations else 'مقفول ⛔'}",
-            f"الأفلام والمواعيد الجديدة: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
-            f"وتيرة الأفلام والمواعيد: {delivery_label(delivery)}",
-        ),
+        f"🍿 تنبيهات الأفلام والمواعيد: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
         hint,
-        _stack("<b>🪑 بيانات الكراسي</b>", seat_data_summary()),
-        _stack(
-            "<b>🎯 فلاتر تنبيهات الأفلام</b>",
-            f"الفروع: {esc(branches)}",
-            f"الأنواع: {esc(types)}",
-        ),
-        _stack(
-            "<b>🌐 عام</b>",
-            f"اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
-        ),
+        "🔔 نوع تنبيه كل متابعة بتظبطه من صفحة المراقبة نفسها.",
+        f"🗣️ اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
+        version_line(),
+    )
+
+
+def advanced_settings_text(branch_count: int, delivery: str | None = "instant") -> str:
+    branches = "كل فروع فوكس" if branch_count == 0 else _branches(branch_count)
+    return _blocks(
+        f"⚙️ <b>خيارات متقدمة</b>\n{DIVIDER}",
+        _stack("<b>📍 فروع فوكس المفضلة</b>", f"الحالي: {esc(branches)}"),
+        _stack("<b>⏱️ طريقة الإرسال</b>", f"الحالي: {delivery_label(delivery)}"),
+        "ℹ️ تنبيهات الكراسي شغالة دايمًا، وكل متابعة تقدر تظبط نوع التنبيه بتاعها.",
         version_line(),
     )
 
 
 def choose_branches_text() -> str:
     return _blocks(
-        "🏢 <b>اختار الفروع</b>",
-        "منين تحب توصلك التنبيهات؟\nتقدر تختار أكتر من فرع.",
+        "🏢 <b>اختار فروع فوكس</b>",
+        "منين تحب توصلك تنبيهات الأفلام والمواعيد؟\nتقدر تختار أكتر من فرع، أو تسيبها كلها.",
     )
-
-
-def choose_event_types_text() -> str:
-    return _blocks(
-        "🎯 <b>اختار أنواع التنبيهات</b>",
-        "إيه اللي يهمك تعرفه أول ما يحصل؟",
-    )
-
-
-def event_type_label(kind: str) -> str:
-    return {
-        "NEW_MOVIE": "فيلم جديد",
-        "NEW_DATE_OPENED": "حجز يوم جديد",
-        "NEW_SHOWTIMES": "حفلات جديدة",
-        "NEW_FORMAT_OPENED": "أنواع حفلات جديدة",
-        "UPCOMING_MOVIE": "قولّي لما ينزل",
-    }.get(kind, kind)
 
 
 # -------------------------------------------------------------------- support

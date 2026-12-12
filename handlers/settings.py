@@ -1,9 +1,8 @@
-"""Notification preferences: branches, event types and halls."""
+"""Notification preferences: discovery, delivery, branches and account actions."""
 
 from __future__ import annotations
 
 import contextlib
-import re
 from typing import Any
 
 from aiogram import F, Router
@@ -19,9 +18,9 @@ from config import Settings
 from db import Database
 from handlers.utils import answer, edit, int_part, json_list, send, split_cb
 from keyboards import (
+    advanced_settings_keyboard,
     branches_filter_keyboard,
     delivery_keyboard,
-    event_types_keyboard,
     settings_keyboard,
 )
 
@@ -34,10 +33,6 @@ ALL_EVENT_TYPES = [
     "NEW_FORMAT_OPENED",
     "UPCOMING_MOVIE",
 ]
-
-_EVENT_TYPE_CALLBACK = re.compile(
-    rf"^ft:({'|'.join(re.escape(event) for event in ALL_EVENT_TYPES)})$"
-)
 
 
 class SettingsFlow(StatesGroup):
@@ -66,33 +61,34 @@ def _subscription_values(sub: dict[str, Any] | None, **overrides: Any) -> dict[s
         # and saving any preference clears a value left by an older version.
         "hall_type": None,
         "active": bool(sub.get("active")) if sub else False,
-        "delivery": (sub or {}).get("delivery") or "hourly",
+        "delivery": (sub or {}).get("delivery") or "instant",
     }
     values.update(overrides)
     return values
 
 
-async def _render(
-    callback: CallbackQuery, user: dict[str, Any], sub: dict[str, Any] | None, settings: Settings
-) -> None:
-    text, keyboard = _settings_view(user, sub, settings)
+def _settings_view(sub: dict[str, Any] | None) -> tuple[str, Any]:
+    discovery = bool(sub and sub.get("active"))
+    return (
+        strings.settings_text(discovery, i18n.get_language()),
+        settings_keyboard(discovery),
+    )
+
+
+def _advanced_view(sub: dict[str, Any] | None) -> tuple[str, Any]:
+    branches = json_list(sub.get("branch_ids")) if sub else []
+    delivery = (sub or {}).get("delivery") or "instant"
+    return strings.advanced_settings_text(len(branches), delivery), advanced_settings_keyboard(sub)
+
+
+async def _render(callback: CallbackQuery, sub: dict[str, Any] | None) -> None:
+    text, keyboard = _settings_view(sub)
     await edit(callback, text, keyboard)
 
 
-def _settings_view(
-    user: dict[str, Any], sub: dict[str, Any] | None, settings: Settings
-) -> tuple[str, Any]:
-    branches = json_list(sub.get("branch_ids")) if sub else []
-    types = json_list(sub.get("event_types")) if sub else ALL_EVENT_TYPES
-    text = strings.settings_text(
-        bool(user.get("notify_cancellations", 1)),
-        bool(sub and sub.get("active")),
-        len(branches),
-        types or ALL_EVENT_TYPES,
-        i18n.get_language(),
-        (sub or {}).get("delivery") or "hourly",
-    )
-    return text, settings_keyboard(user, sub)
+async def _render_advanced(callback: CallbackQuery, sub: dict[str, Any] | None) -> None:
+    text, keyboard = _advanced_view(sub)
+    await edit(callback, text, keyboard)
 
 
 @router.message(Command("settings"))
@@ -100,8 +96,8 @@ async def settings_cmd(
     message: Message, db: Database, settings: Settings, state: FSMContext
 ) -> None:
     await state.clear()
-    user, sub = await _user_and_sub(db, message.from_user.id, settings)
-    text, keyboard = _settings_view(user, sub, settings)
+    _, sub = await _user_and_sub(db, message.from_user.id, settings)
+    text, keyboard = _settings_view(sub)
     await send(message, text, keyboard)
 
 
@@ -111,19 +107,18 @@ async def open_settings(
 ) -> None:
     await answer(callback)
     await state.clear()
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
+    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await _render(callback, sub)
 
 
-@router.callback_query(F.data == "set:cancel")
-async def toggle_cancel(callback: CallbackQuery, db: Database, settings: Settings) -> None:
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await db.update_user_settings(
-        int(user["id"]), notify_cancellations=0 if user.get("notify_cancellations") else 1
-    )
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
-    await answer(callback, strings.setting_saved())
+@router.callback_query(F.data == "set:advanced")
+async def open_advanced(
+    callback: CallbackQuery, db: Database, settings: Settings, state: FSMContext
+) -> None:
+    await answer(callback)
+    await state.clear()
+    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await _render_advanced(callback, sub)
 
 
 @router.callback_query(F.data == "set:disc")
@@ -135,8 +130,8 @@ async def toggle_discovery(callback: CallbackQuery, db: Database, settings: Sett
         # The only place that opts a user in.  Filters chosen while the feature
         # was off are kept and take effect now.
         await db.upsert_subscription(int(user["id"]), **_subscription_values(sub, active=True))
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
+    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await _render(callback, sub)
     await answer(callback, strings.setting_saved())
 
 
@@ -147,15 +142,13 @@ async def delivery_menu(
     _, sub = await _user_and_sub(db, callback.from_user.id, settings)
     await edit(
         callback,
-        strings.delivery_text(
-            (sub or {}).get("delivery") or "hourly", settings.discovery_digest_hour
-        ),
+        strings.delivery_text((sub or {}).get("delivery")),
         delivery_keyboard((sub or {}).get("delivery")),
     )
     await answer(callback)
 
 
-@router.callback_query(F.data.regexp(r"^dl:(instant|hourly|daily)$"))
+@router.callback_query(F.data.regexp(r"^dl:(instant|hourly)$"))
 async def set_delivery(
     callback: CallbackQuery, db: Database, settings: Settings
 ) -> None:
@@ -170,8 +163,8 @@ async def set_delivery(
         )
     else:
         await db.set_subscription_delivery(int(user["id"]), value)
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
+    _, sub = await _user_and_sub(db, callback.from_user.id, settings)
+    await _render_advanced(callback, sub)
     await answer(callback, strings.setting_saved())
 
 
@@ -274,52 +267,6 @@ async def save_branches(
         **_subscription_values(sub, branch_ids=selected),
     )
     await state.clear()
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
-    await answer(callback, strings.setting_saved())
-
-
-@router.callback_query(F.data == "set:types")
-async def types_menu(
-    callback: CallbackQuery, db: Database, settings: Settings, state: FSMContext
-) -> None:
     _, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    selected = json_list(sub.get("event_types")) if sub else ALL_EVENT_TYPES
-    await state.set_state(SettingsFlow.filters)
-    await state.update_data(selected_types=selected, mode="types")
-    await edit(callback, strings.choose_event_types_text(), event_types_keyboard(selected))
-    await answer(callback)
-
-
-@router.callback_query(
-    SettingsFlow.filters,
-    F.data.regexp(_EVENT_TYPE_CALLBACK),
-)
-async def toggle_type(callback: CallbackQuery, state: FSMContext) -> None:
-    data = await state.get_data()
-    selected = list(data.get("selected_types", []))
-    value = split_cb(callback.data, 2)[1]
-    if value in ALL_EVENT_TYPES:
-        if value in selected:
-            selected.remove(value)
-        else:
-            selected.append(value)
-        await state.update_data(selected_types=selected)
-    await edit(callback, strings.choose_event_types_text(), event_types_keyboard(selected))
-    await answer(callback)
-
-
-@router.callback_query(F.data == "ft:done")
-async def save_types(
-    callback: CallbackQuery, db: Database, settings: Settings, state: FSMContext
-) -> None:
-    data = await state.get_data()
-    selected = list(data.get("selected_types", ALL_EVENT_TYPES)) or ALL_EVENT_TYPES
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await db.upsert_subscription(int(user["id"]), **_subscription_values(sub, event_types=selected))
-    await state.clear()
-    user, sub = await _user_and_sub(db, callback.from_user.id, settings)
-    await _render(callback, user, sub, settings)
+    await _render_advanced(callback, sub)
     await answer(callback, strings.setting_saved())
-
-

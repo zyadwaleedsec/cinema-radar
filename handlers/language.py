@@ -69,7 +69,7 @@ async def language_chosen(
         from handlers.settings import _settings_view
 
         sub = await db.get_subscription(int(user["id"]))
-        text, keyboard = _settings_view(user, sub, settings)
+        text, keyboard = _settings_view(sub)
         await edit(callback, text, keyboard)
         return
 

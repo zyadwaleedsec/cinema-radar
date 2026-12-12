@@ -232,9 +232,9 @@ without touching matching:
 `PROVIDER_FORMATS` in `providers/base.py` lists the formats each cinema chain
 sells. `available_formats(branch_ids, enabled_providers)` unions the selected
 branches' chains (an empty branch filter means every enabled cinema) and orders
-the result by `CANONICAL_FORMATS`. The settings screen only renders those
-buttons; an unknown callback value is rejected, and changing branches clears a
-stored format the new selection cannot serve.
+the result by `CANONICAL_FORMATS`. The add-a-watch flow only renders those
+buttons; an unknown callback value is rejected. Format selection is per watch,
+never a global alert filter.
 
 ### Release checklist
 
@@ -728,16 +728,15 @@ near-identical "new showtimes" card for the same film and cinema. The suppressed
 waves are still recorded in the branch state, so they are not announced late;
 a different film at that cinema alerts normally.
 
-Users choose how discovery cards arrive from **Settings → Alert frequency**:
-`hourly` (default), `instant` or `daily` (at `DISCOVERY_DIGEST_HOUR`, 21:00
-local by default). Watch alerts are always instant; the setting only affects
-discovery. Deferred cards are stored as JSON in `discovery_queue` (one row per
-event, joined to its subscription), so a deploy or restart inside the window
-does not lose them. A worker checks the queue every `DELIVERY_FLUSH_SECONDS`
-and sends one digest per subscriber when its hour or day is due. The queue
-keeps rows for three days at most, then the maintenance pass removes them.
-The hourly default is applied once to installations that still carry the
-original `instant` default; a later explicit choice is never rewritten.
+Users choose how discovery cards arrive from **Settings → Advanced → Delivery**:
+`instant` (default) or `hourly`. Watch alerts are always instant; the setting
+only affects discovery. Deferred cards are stored as JSON in
+`discovery_queue` (one row per event, joined to its subscription), so a deploy
+or restart inside the window does not lose them. A worker checks the queue
+every `DELIVERY_FLUSH_SECONDS` and sends one digest per subscriber when it is
+due. The queue keeps rows for three days at most, then the maintenance pass
+removes them. The removed `daily` option falls back to `hourly` once; an
+explicit choice is never rewritten afterwards.
 
 A film's first showtime at several branches would otherwise produce one
 `NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait
@@ -882,7 +881,7 @@ from `.env`. Secrets are only read from the environment.
 | `UI_RENDERER` | `classic` | `classic` = HTML + buttons, `auto` = rich with classic fallback, `rich` |
 | `DB_PATH` | `cinemaradar.sqlite3` | SQLite file |
 | `TIMEZONE` | `Africa/Cairo` | Quiet hours, daily caps, stats |
-| `PROVIDERS` | `vox,renaissance,premiere` | Comma-separated enabled cinemas |
+| `PROVIDERS` | `vox` | Comma-separated enabled cinemas; add a provider to re-enable it |
 | `PROVIDER` | `vox` | Fallback brand for single-cinema mode |
 | `VOX_BASE_URL` | `https://egy.voxcinemas.com` | VOX provider base URL |
 | `RENAISSANCE_BASE_URL` | `https://rnscinemas.com` | Renaissance provider base URL |
@@ -952,14 +951,16 @@ from `.env`. Secrets are only read from the environment.
 | `BACKOFF_GLOBAL_MAX` | `8.0` | Maximum AIMD multiplier |
 | `CACHE_*_TTL` | see `.env.example` | Static/listings/showtimes/stale TTLs |
 
-Discovery alerts are created automatically for new users and their filters are
-stored on the same `subscriptions` row. Saving branch or type filters copies the
-existing `active` value; only the dedicated toggle in Settings writes
+Discovery alerts are created automatically for new users and their preferences
+are stored on the same `subscriptions` row. Saving the branch preference copies
+the existing `active` value; only the dedicated toggle in Settings writes
 `active = 1`, so adjusting a filter can never quietly start sending alerts.
 Filters chosen while the feature is off are kept and take effect when the user
-turns it on. Hall type is not a subscription filter: every alert reaches every
-format, and any `hall_type` left by an older version is ignored and cleared the
-next time the user saves a preference.
+turns it on. Event types are no longer a user filter: every subscription
+receives every kind, while each watch's own alert mode still controls what that
+watch sends. Hall type is not a subscription filter either: every alert reaches
+every format, and any `hall_type` left by an older version is ignored and
+cleared the next time the user saves a preference.
 
 ---
 

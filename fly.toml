@@ -6,9 +6,8 @@
 # Run exactly ONE machine. Two long-polling processes on the same token fight
 # over getUpdates and Telegram answers both with 409 Conflict.
 app = "cinema-radar-eg"
-# Frankfurt serves all three cinemas.  Premiere's Cloudflare edge answers 403 to
-# the Paris (cdg) address range, so keep the only machine where all providers
-# are reachable.
+# Frankfurt serves VOX reliably.  The other provider modules stay in the codebase
+# and only need their names added to PROVIDERS below to be re-enabled.
 primary_region = "fra"
 
 [build]
@@ -41,6 +40,10 @@ kill_timeout = "20s"
   DB_PATH = "/data/cinemaradar.sqlite3"
   PYTHONUNBUFFERED = "1"
   PYTHONPATH = "/app"
+  # Production runs VOX only.  Add "renaissance", "premiere" or "scene" to this
+  # comma-separated list to re-enable another provider; every module stays in
+  # the image, so no code change is needed.
+  PROVIDERS = "vox"
   # VOX Egypt resets plain TLS clients; curl_cffi gives the bot a real Chrome
   # fingerprint. Without this the VOX requests time out.
   HTTP_IMPERSONATE = "chrome124"

@@ -19,6 +19,30 @@ the project uses [Semantic Versioning](https://semver.org):
   512 MB memory footprint, leaving headroom for discovery and interactive
   screens.
 
+## [5.0.0] - 2026-12-12
+
+### Changed
+
+- **The bot now runs VOX only.** A single `PROVIDERS=vox` setting drives
+  discovery, branches and alerts; the Renaissance, Premiere and Scene modules
+  stay in the codebase and can be re-enabled by adding their names to that
+  setting. Existing non-VOX watches are closed, not deleted.
+- **Much simpler Settings.** The main screen now has three choices: movie and
+  showtime alerts, language, and Advanced options. The branch preference,
+  instant/hourly delivery and account deletion live under Advanced. The event
+  type filter is gone: every subscription receives every kind, and each watch's
+  own alert mode stays the authority.
+- **Seat-return alerts are always on.** The global switch was removed; a watch's
+  own alert mode still decides whether seat changes are included.
+- **New subscriptions default to instant delivery.** Existing users keep their
+  chosen hourly digest; the daily option was removed.
+- **The follow-everything option is now "كل فروع فوكس" / "All VOX branches".**
+  Onboarding, help, seat notes and the disclaimer no longer mention other
+  cinemas.
+- **Discovery never delivers a disabled cinema.** Events already queued for a
+  provider that is no longer enabled are dropped instead of sent after a
+  provider switch.
+
 ## [4.9.1] - 2026-12-10
 
 ### Changed

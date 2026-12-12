@@ -338,6 +338,51 @@ async def test_picker_always_leads_to_onboarding_even_for_existing_users(db, tes
     assert answers == [i18n.for_language("en").language_saved()]
 
 
+@pytest.mark.asyncio
+async def test_language_change_from_settings_returns_to_settings(db, test_settings):
+    from handlers import language
+
+    user = await db.get_or_create_user(8)
+    await db.mark_user_onboarded(8)
+    await db.record_user_consent(8, "ar", test_settings.free_watch_limit, 1)
+    await db.set_user_language(8, "ar")
+
+    class FakeState:
+        async def clear(self):
+            pass
+
+    class FakeCallback:
+        data = "lang:set:en:s"
+        message = object()
+        from_user = User(id=8, is_bot=False, first_name="Tester")
+
+    edits: list[object] = []
+
+    async def fake_edit(callback, text, keyboard=None, photo_url=None):
+        edits.append(keyboard)
+
+    async def fake_answer(callback, text=None, alert=False):
+        pass
+
+    with (
+        patch.object(language, "edit", fake_edit),
+        patch.object(language, "answer", fake_answer),
+    ):
+        await language.language_chosen(FakeCallback(), FakeState(), db, test_settings)
+
+    assert edits, "settings screen was not re-rendered"
+    callbacks = {
+        button.callback_data
+        for row in edits[0].inline_keyboard
+        for button in row
+        if button.callback_data
+    }
+    assert {"set:disc", "set:lang", "set:advanced"} <= callbacks
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is None or sub["active"] == 0
+    i18n.set_language("ar")
+
+
 def test_freshness_state_is_rendered_in_the_current_language():
     try:
         i18n.set_language("en")
@@ -415,9 +460,9 @@ def test_admin_alert_does_not_cry_outage_before_the_breaker_opens():
         True,
     )
 
-    # Static screens mention both cinemas generically.
-    assert "VOX" in ar.onboard_intro("Zyad") and "رينيسانس" in ar.onboard_intro("Zyad")
-    assert "VOX" in en.onboard_intro("Zyad") and "Renaissance" in en.onboard_intro("Zyad")
+    # Static screens describe the VOX-only product.
+    assert "فوكس" in ar.onboard_intro("Zyad") and "رينيسانس" not in ar.onboard_intro("Zyad")
+    assert "VOX" in en.onboard_intro("Zyad") and "Renaissance" not in en.onboard_intro("Zyad")
 
 
 # --------------------------------------------------------------------- version
@@ -439,6 +484,6 @@ def test_version_is_shown_to_users():
     i18n.set_language("en")
     try:
         assert version.__version__ in strings.version_line()
-        assert version.__version__ in strings.settings_text(True, False, 0, [], "en")
+        assert version.__version__ in strings.settings_text(True, "en")
     finally:
         i18n.set_language("ar")

@@ -173,6 +173,16 @@ class Broadcaster:
         now = self._clock() if now is None else now
         if not events:
             return 0
+        # A provider can be switched off while its events are still in flight.
+        # Never deliver an alert for a cinema the bot no longer watches.
+        enabled = {str(name) for name in self.settings.providers}
+        events = [
+            event
+            for event in events
+            if not event.branch.provider or str(event.branch.provider) in enabled
+        ]
+        if not events:
+            return 0
         await self._post_to_channel(events)
 
         subscriptions = await self.db.list_active_subscriptions()
@@ -242,9 +252,25 @@ class Broadcaster:
         rows = await self.db.pending_discovery_queue()
         if not rows:
             return 0
+        enabled = {str(name) for name in self.settings.providers}
         grouped: dict[int, list[dict[str, Any]]] = {}
+        dropped: list[int] = []
         for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+            except (TypeError, ValueError):
+                # Leave unreadable rows for the existing cleanup below.
+                grouped.setdefault(int(row["subscription_id"]), []).append(row)
+                continue
+            branch = payload.get("branch") if isinstance(payload, dict) else None
+            provider = branch.get("provider") if isinstance(branch, dict) else None
+            if provider and str(provider) not in enabled:
+                dropped.append(int(row["id"]))
+                continue
             grouped.setdefault(int(row["subscription_id"]), []).append(row)
+        if dropped:
+            # Queued before the provider was disabled; drop instead of sending.
+            await self.db.delete_discovery_queue(dropped)
         sent = 0
         for items in grouped.values():
             sub = items[0]

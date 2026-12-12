@@ -33,7 +33,7 @@ def cinema_name(provider: str | None = None) -> str:
     if code == "scene":
         return "Scene Cinemas"
     if code == "all":
-        return "All cinemas"
+        return "All VOX branches"
     return "VOX"
 
 
@@ -265,7 +265,7 @@ BTN_PREV = "Previous"
 BTN_RETRY = "🔁 Try again"
 BTN_ONBOARD_NEXT = "Next ⏭️"
 BTN_ONBOARD_SKIP = "Skip"
-BTN_ONBOARD_START = "🎬 Start — pick a cinema"
+BTN_ONBOARD_START = "🎬 Start — pick the branch"
 BTN_CONFIRM = "Confirm watch ✅"
 BTN_DELETE_ALL = "🧹 Delete all"
 BTN_CONFIRM_DELETE_ALL = "Yes, delete all"
@@ -304,26 +304,21 @@ BTN_TRAILER = "📽️ Watch trailer"
 BTN_BACK_TO_SHOWTIMES = "⬅️ Back to showtimes"
 BTN_VODAFONE_CASH = "Vodafone Cash"
 BTN_INSTAPAY = "InstaPay"
-BTN_CANCELLATIONS = "🪑 Seats back"
 BTN_DISCOVERY_ALERTS = "🍿 Movie and showtime alerts"
-BTN_DELIVERY = "⏱️ Alert frequency"
+BTN_DELIVERY = "⏱️ Delivery"
 BTN_DELIVERY_INSTANT = "⚡ Instant"
 BTN_DELIVERY_HOURLY = "🕐 Hourly digest"
-BTN_DELIVERY_DAILY = "🌙 Daily digest"
-BTN_BRANCHES_FILTER = "📍 Branches"
-BTN_TYPES_FILTER = "🏷️ Types"
+BTN_BRANCHES_FILTER = "📍 Favourite VOX branches"
+BTN_ADVANCED = "⚙️ Advanced options"
 BTN_DELETE_MY_DATA = "🧹 Erase my data"
-BTN_SECTION_ALERTS = "🔔 Alerts"
-BTN_SECTION_FILTERS = "📍 Movie filters"
-BTN_SECTION_GENERAL = "🌐 General"
 BTN_COPY_PHONE = "☎️ Copy number"
 BTN_MANAGE_WATCH = "🛠️ Manage watch"
 BTN_SEATS_CUSTOM = "🖊️ Custom number"
 BTN_LANGUAGE = "🗣️ Language"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
-BTN_ALL_CINEMAS = "🌍 All cinemas"
-BTN_FOLLOW_ALL = "🎬 Follow this movie in every cinema"
+BTN_ALL_CINEMAS = "🌍 All VOX branches"
+BTN_FOLLOW_ALL = "🎬 Follow this movie in every VOX branch"
 BTN_CONSENT_ACCEPT = "✅ I agree, start"
 BTN_CONSENT_DECLINE = "❌ I don't agree"
 BTN_CONSENT_REVIEW = "🔐 Review consent again"
@@ -487,15 +482,14 @@ def onboard_intro(name: str = "") -> str:
     who = f", {esc(name)}" if name else ""
     return _blocks(
         f"🍿 <b>Welcome{who}</b>\n{DIVIDER}",
-        "I'm Cinema Radar. I watch <b>VOX</b>, <b>Renaissance</b> and <b>Premiere</b> "
-        "and tell you the moment something changes.",
+        "I'm Cinema Radar. I watch <b>VOX</b> and tell you the moment something changes.",
         _stack(
             "<b>Three steps and you're in:</b>",
-            "1️⃣ Pick the cinema and branch.",
+            "1️⃣ Pick a VOX branch.",
             "2️⃣ Pick the movie and showtime you care about.",
             "3️⃣ Set the alert type from the watch screen.",
         ),
-        "I never book or take payment — I only report changes; booking happens on the cinema's site.",
+        "I never book or take payment — I only report changes; booking happens on the VOX site.",
         "In a hurry? Skip this and explore the bot on your own.",
     )
 
@@ -507,7 +501,7 @@ def onboard_alerts() -> str:
         "🪑 <b>Seats came back</b> — when a sold-out show frees up.",
         "📅 <b>New date</b> — when a movie opens another day.",
         "🍿 <b>A new movie or showtime</b> — <b>Movie and showtime alerts</b> are on by default; you can turn them off in Settings.",
-        "⚙️ Set each type in <b>Settings</b>.",
+        "⚙️ Each watch's alert type is set from that watch's own screen.",
     )
 
 
@@ -531,7 +525,7 @@ def help_text() -> str:
         f"🎬 <b>How to use Cinema Radar</b>\n{DIVIDER}",
         _stack(
             "<b>1 · Add a watch</b>",
-            "Pick the cinema, branch, date, movie and showtime.\n"
+            "Pick a VOX branch, date, movie and showtime.\n"
             "Or watch every showtime that day, or every available date.",
         ),
         _stack(
@@ -568,9 +562,9 @@ def help_text() -> str:
             "/delete_me — Delete my data",
             "/cancel — Cancel the current step",
         ),
-        "⚠️ <i>The bot is unofficial and not affiliated with VOX, Renaissance or "
-        "Premiere Cinemas.\nData may be delayed or wrong,\n"
-        "and booking happens on the cinema's own site.</i>",
+        "⚠️ <i>The bot is unofficial and not affiliated with VOX.\n"
+        "Data may be delayed or wrong,\n"
+        "and booking happens on the VOX site.</i>",
         version_line(),
     )
 
@@ -654,7 +648,7 @@ def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>Choose a cinema</b>\n{DIVIDER}",
         "Where do you want to watch?",
-        "Pick one cinema,\nor <b>All cinemas</b> to watch the movie across every branch.",
+        "Pick a VOX branch,\nor <b>All VOX branches</b> to watch the movie across every branch.",
     )
 
 
@@ -706,7 +700,7 @@ def confirm_window(
         f"{window_label(window, morning_end_hour)}\n"
         f"{_count(branch_count, 'branch', 'branches')}\n"
         f"{required_seats_line(required_seats)}",
-        "I'll watch every show in this period across all cinemas,\n"
+        "I'll watch every show in this period across all VOX branches,\n"
         "and message you when a new show opens or a seat comes back.",
         "Confirm the watch?",
     )
@@ -719,7 +713,7 @@ def watch_created_window(
         f"✅ <b>Watch active</b>\n{DIVIDER}",
         f"{esc(movie)}\n"
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
-        f"All cinemas ({_count(branch_count, 'branch', 'branches')})",
+        f"All VOX branches ({_count(branch_count, 'branch', 'branches')})",
         "I'll message you when a new show opens in this period.",
     )
 
@@ -734,8 +728,8 @@ def confirm_follow_all(
     seat_note: str = "",
 ) -> str:
     lines = [
-        f"🎬 <b>Follow this movie in every cinema</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)} across {_cinemas(cinemas)}",
+        f"🎬 <b>Follow this movie in every VOX branch</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)}",
         "🔔 I'll message you on any change to any show:\n"
         "• a new showtime appears\n"
         "• a new day opens for booking\n"
@@ -746,31 +740,26 @@ def confirm_follow_all(
         lines.append(required_seats_line(required_seats))
     if not supports_seats:
         lines.append(
-            "ℹ️ These cinemas publish no seat data, so alerts cover showtimes and booking only."
+            "ℹ️ VOX publishes no seat data for these shows, so alerts cover showtimes and booking only."
         )
     elif not supports_seat_counts:
-        lines.append(
-            "ℹ️ Seats arrive as a \"came back\" alert without a count, because no cinema here publishes live counts."
-        )
+        lines.append("ℹ️ Seats arrive as a \"came back\" alert without a count.")
     elif seat_note:
-        # A follow can mix VOX-style counts with Premiere-style silence; say
-        # which cinemas give what instead of promising a count everywhere.
         lines.append(f"ℹ️ {esc(seat_note)}")
-    lines.append("➕ Any cinema that starts showing the film is added automatically.")
     lines.append("Looks good? Confirm below ✅")
     return _blocks(*lines)
 
 
 def follow_scope_label(branches: int) -> str:
-    return f"{relative_date('*')} — {follow_branch_label(branches)} across all cinemas"
+    return f"{relative_date('*')} — {follow_branch_label(branches)} across all VOX branches"
 
 
 def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
     return _blocks(
         f"✅ <b>Follow active</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>",
-        f"🌍 {_branches(branches)} across {_cinemas(cinemas)}",
-        "I'm watching every show in every cinema, plus any cinema that adds the film later.",
+        f"🌍 {_branches(branches)}",
+        "I'm watching every show across VOX branches.",
         "You'll get a message the moment anything changes.",
         "Change the alert type or stop the follow from <b>🎟️ My watches</b>.",
     )
@@ -779,7 +768,7 @@ def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
 def no_showtimes_window(movie: str, date: str) -> str:
     return _blocks(
         "🍿 <b>No shows</b>",
-        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} at any cinema.",
+        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} at any VOX branch.",
         "Try another day or period.",
     )
 
@@ -960,7 +949,7 @@ def loading_branches() -> str:
 
 def loading_showtimes() -> str:
     return _blocks(
-        "⏳ <b>Loading shows from all cinemas…</b>",
+        "⏳ <b>Loading shows from VOX branches…</b>",
         "This can take a few seconds 🙏",
     )
 
@@ -968,14 +957,14 @@ def loading_showtimes() -> str:
 def window_movie_prompt() -> str:
     return _blocks(
         "🔎 <b>Type the movie name</b>",
-        "Type the movie you want to watch across all cinemas (Arabic or English).",
+        "Type the movie you want to watch across all VOX branches (Arabic or English).",
     )
 
 
 def choose_date_all_cinemas() -> str:
     return _blocks(
         "📅 <b>Pick a day</b>",
-        "Pick the day you want to watch across all cinemas.",
+        "Pick the day you want to watch across all VOX branches.",
     )
 
 
@@ -1397,11 +1386,7 @@ def seat_data_note(provider: str | None = None) -> str:
 
 
 def seat_data_summary() -> str:
-    return (
-        "• <b>VOX</b>: seat counts, so you can set a minimum.\n"
-        "• <b>Renaissance</b>: we know when a show comes back, but not how many seats.\n"
-        "• <b>Premiere</b>: no seat data."
-    )
+    return "• <b>VOX</b>: live seat counts, so you can set a minimum."
 
 
 def watch_row(
@@ -1836,37 +1821,23 @@ def alert_sent_at(clock: str) -> str:
 
 
 # ------------------------------------------------------------------- settings
-# ------------------------------------------------------------------- settings
 def delivery_label(mode: str | None) -> str:
-    return {
-        "hourly": "Hourly digest",
-        "daily": "Daily digest",
-    }.get((mode or "hourly").lower(), "Instant")
+    return "Hourly digest" if (mode or "instant").lower() == "hourly" else "Instant"
 
 
-def delivery_text(current: str | None = None, hour: int = 21) -> str:
+def delivery_text(current: str | None = None) -> str:
     return _blocks(
-        f"⏱️ <b>Movie alert frequency</b>\n{DIVIDER}",
+        f"⏱️ <b>How movie alerts are delivered</b>\n{DIVIDER}",
         _stack(
             "<b>⚡ Instant</b> — every new movie, date or showtime arrives right away.",
             "<b>🕐 Hourly digest</b> — one message every hour with everything new.",
-            f"<b>🌙 Daily digest</b> — one message every day at {format_clock(f'{hour % 24:02d}:00')}.",
         ),
         "Alerts from watches you create yourself always arrive instantly.",
         f"Current: <b>{delivery_label(current)}</b>",
     )
 
 
-def settings_text(
-    notify_cancellations: bool,
-    discovery_enabled: bool,
-    branch_count: int,
-    event_types: list[str],
-    language: str | None = None,
-    delivery: str | None = "hourly",
-) -> str:
-    types = ", ".join(event_type_label(t) for t in event_types) or "All types"
-    branches = "All branches" if branch_count == 0 else _count(branch_count, "branch", "branches")
+def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
     hint = (
         ""
         if discovery_enabled
@@ -1875,49 +1846,35 @@ def settings_text(
     )
     return _blocks(
         f"⚙️ <b>Settings</b>\n{DIVIDER}",
-        _stack(
-            "<b>🔔 Alerts</b>",
-            f"Seats back: {'on ✅' if notify_cancellations else 'off ⛔'}",
-            f"New movies and showtimes: {'on ✅' if discovery_enabled else 'off ⛔'}",
-            f"Movie and showtime frequency: {delivery_label(delivery)}",
-        ),
+        f"🍿 Movie and showtime alerts: {'on ✅' if discovery_enabled else 'off ⛔'}",
         hint,
-        _stack("<b>🪑 Seat data</b>", seat_data_summary()),
-        _stack(
-            "<b>🎯 Movie-alert filters</b>",
-            f"Branches: {esc(branches)}",
-            f"Types: {esc(types)}",
-        ),
-        _stack(
-            "<b>🌐 General</b>",
-            f"Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
-        ),
+        "🔔 Each watch's alert type is set from that watch's own screen.",
+        f"🗣️ Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
+        version_line(),
+    )
+
+
+def advanced_settings_text(branch_count: int, delivery: str | None = "instant") -> str:
+    branches = (
+        "All VOX branches"
+        if branch_count == 0
+        else _count(branch_count, "branch", "branches")
+    )
+    return _blocks(
+        f"⚙️ <b>Advanced options</b>\n{DIVIDER}",
+        _stack("<b>📍 Favourite VOX branches</b>", f"Current: {esc(branches)}"),
+        _stack("<b>⏱️ Delivery</b>", f"Current: {delivery_label(delivery)}"),
+        "ℹ️ Seat alerts are always on; each watch still controls its own alert type.",
         version_line(),
     )
 
 
 def choose_branches_text() -> str:
     return _blocks(
-        "🏢 <b>Pick your branches</b>",
-        "Where should the alerts come from?\nYou can pick more than one.",
+        "🏢 <b>Pick your VOX branches</b>",
+        "Where should movie and showtime alerts come from?\n"
+        "Pick one or more, or leave them all.",
     )
-
-
-def choose_event_types_text() -> str:
-    return _blocks(
-        "🎯 <b>Pick your alert types</b>",
-        "What do you want to hear about first?",
-    )
-
-
-def event_type_label(kind: str) -> str:
-    return {
-        "NEW_MOVIE": "New movie",
-        "NEW_DATE_OPENED": "New date opened",
-        "NEW_SHOWTIMES": "New showtimes",
-        "NEW_FORMAT_OPENED": "New hall types",
-        "UPCOMING_MOVIE": "Tell me when it's out",
-    }.get(kind, kind)
 
 
 # -------------------------------------------------------------------- support

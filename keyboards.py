@@ -554,18 +554,11 @@ def watch_alert_keyboard(
     return _markup(rows)
 
 
-def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None) -> Any:
-    cancellations = bool(user.get("notify_cancellations", 1))
-    discovery = bool(subscription and subscription.get("active"))
+def settings_keyboard(discovery: bool) -> Any:
+    """The three everyday choices; everything rare lives under Advanced."""
+
     return _markup(
         [
-            [_btn(strings.BTN_SECTION_ALERTS, disabled=True)],
-            [
-                _btn(
-                    f"{'✅' if cancellations else '⛔'} {strings.BTN_CANCELLATIONS}",
-                    "set:cancel",
-                )
-            ],
             [
                 _btn(
                     f"{'✅' if discovery else '⛔'} {strings.BTN_DISCOVERY_ALERTS}",
@@ -574,30 +567,35 @@ def settings_keyboard(user: dict[str, Any], subscription: dict[str, Any] | None)
             ],
             [
                 _btn(
-                    f"{strings.BTN_DELIVERY}: "
-                    f"{strings.delivery_label((subscription or {}).get('delivery'))}",
-                    "set:delivery",
+                    f"{strings.BTN_LANGUAGE}: {i18n.language_name(i18n.get_language())}",
+                    "set:lang",
                 )
             ],
-            [_btn(strings.BTN_SECTION_FILTERS, disabled=True)],
-            [
-                _btn(strings.BTN_BRANCHES_FILTER, "set:branches"),
-                _btn(strings.BTN_TYPES_FILTER, "set:types"),
-            ],
-            [_btn(strings.BTN_SECTION_GENERAL, disabled=True)],
-            [
-                _btn(
-                    f"{strings.BTN_LANGUAGE}: {i18n.language_name(i18n.get_language())}", "set:lang"
-                )
-            ],
-            [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
+            [_btn(strings.BTN_ADVANCED, "set:advanced")],
             [_btn(strings.BTN_HOME, "menu:home")],
         ]
     )
 
 
+def advanced_settings_keyboard(subscription: dict[str, Any] | None) -> Any:
+    delivery = (subscription or {}).get("delivery") or "instant"
+    return _markup(
+        [
+            [_btn(strings.BTN_BRANCHES_FILTER, "set:branches")],
+            [
+                _btn(
+                    f"{strings.BTN_DELIVERY}: {strings.delivery_label(delivery)}",
+                    "set:delivery",
+                )
+            ],
+            [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
+            [_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")],
+        ]
+    )
+
+
 def delivery_keyboard(current: str | None = None) -> Any:
-    current = (current or "hourly").lower()
+    current = (current or "instant").lower()
 
     def label(mode: str, text: str) -> str:
         return f"{'✅' if current == mode else '•'} {text}"
@@ -606,8 +604,7 @@ def delivery_keyboard(current: str | None = None) -> Any:
         [
             [_btn(label("instant", strings.BTN_DELIVERY_INSTANT), "dl:instant", style="success")],
             [_btn(label("hourly", strings.BTN_DELIVERY_HOURLY), "dl:hourly")],
-            [_btn(label("daily", strings.BTN_DELIVERY_DAILY), "dl:daily")],
-            [_btn(strings.BTN_BACK, "menu:settings")],
+            [_btn(strings.BTN_BACK, "set:advanced")],
         ]
     )
 
@@ -622,30 +619,14 @@ def branches_filter_keyboard(branches: list[Any], selected: list[str], page: int
         key = f"{provider}:{_field(branch, 'id')}"
         mark = "✅ " if key in selected else ""
         label = _field(branch, "name")
-        if label and provider in PROVIDER_DISPLAY:
+        # VOX-only mode reads better without repeating "VOX" on every row.
+        if label and provider in PROVIDER_DISPLAY and provider != "vox":
             label = f"{PROVIDER_DISPLAY[provider]} · {label}"
         rows.append([_btn(f"{mark}{label}", f"fb:{start + index}")])
     if pages > 1:
         rows.append(_page_row(page, pages, f"fb_p:{page - 1}", f"fb_p:{page + 1}"))
     rows.append([_btn(strings.BTN_DONE, "fb:done")])
-    rows.append([_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")])
-    return _markup(rows)
-
-
-def event_types_keyboard(selected: list[str]) -> Any:
-    kinds = [
-        "NEW_MOVIE",
-        "NEW_DATE_OPENED",
-        "NEW_SHOWTIMES",
-        "NEW_FORMAT_OPENED",
-        "UPCOMING_MOVIE",
-    ]
-    rows = [
-        [_btn(("✅ " if kind in selected else "") + strings.event_type_label(kind), f"ft:{kind}")]
-        for kind in kinds
-    ]
-    rows.append([_btn(strings.BTN_DONE, "ft:done")])
-    rows.append([_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")])
+    rows.append([_btn(strings.BTN_BACK, "set:advanced"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 
 

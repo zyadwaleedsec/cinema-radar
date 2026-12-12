@@ -56,6 +56,23 @@ async def test_new_user_gets_an_active_default_subscription(db):
     assert json.loads(sub["event_types"]) == list(ALL_EVENT_TYPES)
 
 
+async def test_simplified_migration_widens_types_and_restores_seat_alerts(db):
+    user = await db.get_or_create_user(557, watch_limit=2)
+    await db.upsert_subscription(int(user["id"]), ["vox:x"], ["NEW_MOVIE"], None, True)
+    await db.update_user_settings(int(user["id"]), notify_cancellations=0)
+    await db.set_subscription_delivery(int(user["id"]), "daily")
+    await db.execute("DELETE FROM bot_meta WHERE key = 'settings_simplified_v1'")
+
+    await db.init_schema()
+
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None
+    assert json.loads(sub["event_types"]) == list(ALL_EVENT_TYPES)
+    assert sub["delivery"] == "hourly"
+    refreshed = await db.get_or_create_user(557, watch_limit=2)
+    assert refreshed["notify_cancellations"] == 1
+
+
 async def test_default_subscription_never_overrides_an_existing_choice(db):
     user = await db.get_or_create_user(556, watch_limit=2)
     await db.upsert_subscription(int(user["id"]), ["vox:x"], ["NEW_MOVIE"], None, False)
@@ -70,12 +87,12 @@ async def test_default_subscription_never_overrides_an_existing_choice(db):
 def test_settings_explains_how_to_turn_alerts_on():
     i18n.set_language("ar")
     try:
-        off = strings.settings_text(True, False, 0, [])
-        on = strings.settings_text(True, True, 0, [])
+        off = strings.settings_text(False)
+        on = strings.settings_text(True)
 
         assert "فعّل تنبيهات الأفلام والمواعيد" in off
         assert "فعّل تنبيهات الأفلام والمواعيد" not in on
-        assert "الأفلام والمواعيد الجديدة: مقفولة" in off
+        assert "تنبيهات الأفلام والمواعيد: مقفولة" in off
     finally:
         i18n.set_language("ar")
 
@@ -96,8 +113,6 @@ def test_english_copy_uses_the_same_wording():
         assert "Movie and showtime alerts" in strings.help_text()
         assert "Movie and showtime alerts" in strings.onboard_alerts()
         assert "showtime" in strings.BTN_DISCOVERY_ALERTS.lower()
-        assert "New movies and showtimes" in strings.settings_text(
-            True, True, 0, [], "en"
-        )
+        assert "Movie and showtime alerts: on" in strings.settings_text(True, "en")
     finally:
         i18n.set_language("ar")

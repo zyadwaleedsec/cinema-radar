@@ -5,7 +5,6 @@ from __future__ import annotations
 from keyboards import (
     branch_keyboard,
     branches_filter_keyboard,
-    event_types_keyboard,
     main_menu_keyboard,
     movie_keyboard,
     search_keyboard,
@@ -237,10 +236,3 @@ def test_created_watch_offers_settings_button():
         button.callback_data for row in watch_created_keyboard(9).inline_keyboard for button in row
     }
     assert "w:cfg:9" in callbacks
-
-
-def test_event_types_keyboard_includes_coming_soon_release():
-    callbacks = {
-        button.callback_data for row in event_types_keyboard([]).inline_keyboard for button in row
-    }
-    assert "ft:UPCOMING_MOVIE" in callbacks

@@ -9,21 +9,20 @@
 
 ## Goal
 
-Cinema Radar is a **public** Telegram bot that monitors VOX Cinemas and
-Renaissance Cinemas showtimes and tells users when booking opens or when a
-sold-out session frees up seats. Anyone with the link can use it; there is no
-invitation or allowlist. It also announces new movies, newly opened dates and
-new showtimes to users (on by default for new accounts).
+Cinema Radar is a **public** Telegram bot that monitors VOX Cinemas showtimes
+and tells users when booking opens or when a sold-out session frees up seats.
+Anyone with the link can use it; there is no invitation or allowlist. It also
+announces new movies, newly opened dates and new showtimes to users (on by
+default for new accounts).
 
 Users pick a branch, date, movie, showtime and optional screening format. The
 bot watches that target and sends an alert with a button that opens the cinema's
 own booking page. The bot **never books, pays or logs in to the cinema site**;
 it only sends a link.
 
-VOX, Renaissance and Premiere are supported. The enabled cinemas are selected
-with `PROVIDERS`, with `PROVIDER` as the fallback brand; the provider contract
-keeps the watcher, discovery and bot layers unchanged when another cinema is
-added.
+Production runs VOX only (`PROVIDERS=vox`). Renaissance, Premiere and Scene
+remain implemented: the provider contract keeps the watcher, discovery and bot
+layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
 
 ## Stack
 
@@ -157,12 +156,14 @@ Detection:
 
 Subscriptions (in Settings):
 
-- Toggle plus filters: branches (multi-select), event types, optional format.
-- Delivery frequency: hourly digest (default), instant, or daily digest (21:00
-  local by default). Watch alerts stay instant.
+- One toggle for movie and showtime alerts, with a VOX branch filter under
+  Advanced. Event types are no longer a filter: every subscription receives
+  every kind, and each watch's own alert mode stays the authority.
+- Delivery: instant (default) or hourly digest under Advanced. Watch alerts
+  stay instant.
 - Default: ON for new users - the subscription is created automatically when
-  onboarding finishes, so every cinema is covered from day one. Anyone can turn
-  it off in Settings.
+  onboarding finishes, so every VOX branch is covered from day one. Anyone can
+  turn it off in Settings.
 
 Sending:
 
@@ -231,8 +232,9 @@ Inline keyboards only, minimal typing, three short onboarding screens on first
   the matching movie.
 - **My watches**: paged list with per-watch management (format filter, alert
   mode, remove), "remove all" with confirmation, and a clear empty state.
-- **Settings**: cancellation alerts, discovery subscription, delivery frequency
-  and its filters, data controls.
+- **Settings**: the movie/showtime alert toggle and language on the main
+  screen; the VOX branch preference, instant/hourly delivery and data deletion
+  under Advanced.
 - **Support**: the manual donation flow.
 - **Feedback**: one free-text message forwarded to the admin.
 - Every screen keeps Back/Home navigation and breadcrumbs.
@@ -300,8 +302,8 @@ stores no card or bank data.
   watches, subscriptions, feedback, donations and proof references; only
   anonymous counters remain.
 - Add a disclaimer in `/help` and the README: the bot is unofficial, not
-  affiliated with VOX Cinemas or Renaissance Cinemas, availability data can be
-  delayed or wrong, and booking happens on the cinema's own site.
+  affiliated with VOX Cinemas, availability data can be delayed or wrong, and
+  booking happens on the cinema's own site.
 - The README must include a "Terms of use of the source site" section: review
   each cinema's terms before scaling, keep request volume low as designed, and
   remove or disable the provider if requested.
@@ -351,7 +353,8 @@ is `vX.Y.Z`.
 
 More cinemas can be added without touching the watcher, discovery or bot
 layers: the provider contract and the `provider` columns already isolate them.
-The in-app cinema picker (VOX, Renaissance and Premiere side by side) is built.
+When more than one provider is enabled, the in-app cinema picker appears;
+VOX-only mode skips it and goes straight to the branch.
 
 ## Deliverables
 
