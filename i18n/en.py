@@ -240,13 +240,6 @@ def relative_date(value: str, today: date_cls | None = None) -> str:
     return f"{_WEEKDAYS_EN[d.weekday()]} {d.day}/{d.month:02d}"
 
 
-def _opened_day(value: str | None) -> str:
-    """The day booking actually opened, with a relative and a short date."""
-
-    day = value or date_cls.today().isoformat()
-    return f"{relative_date(day)} · {format_date(day)}"
-
-
 # --------------------------------------------------------------------- buttons
 BTN_ADD_WATCH = "🎯 Add a watch"
 BTN_SEARCH = "🧭 Find a movie"
@@ -1611,7 +1604,6 @@ def alert_booking_opened(
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
-            f"🗓️ Booking opened: {_opened_day(opened_date)}",
             f"📅 Screening: {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
             f"🪑 {_seats(seats)} available" if seats else "",
@@ -1638,6 +1630,11 @@ def alert_seats_available(
     if came_back and seats:
         body = (
             f"This show was full, and now <b>{_seats(seats)}</b> came back. "
+            "Book before it fills up again."
+        )
+    elif came_back:
+        body = (
+            "This show was full, and seats are available again. "
             "Book before it fills up again."
         )
     elif seats:
@@ -1670,7 +1667,6 @@ def alert_movie_booking_opened(
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
-            f"🗓️ Booking opened: {_opened_day(opened_date)}",
             f"📅 Screening: {relative_date(date)}",
             f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats(seats)} available" if seats else "",
@@ -2235,11 +2231,31 @@ def discovery_booking_opened(
         "🎟️ <b>Booking just opened</b>",
         DIVIDER,
         _place(movie, branch, provider),
-        f"🗓️ Booking opened: {_opened_day(opened_date)}",
         f"📅 Screening: {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}",
         "🏁 <i>These shows are on sale now — book below before they fill up.</i>",
+    )
+
+
+def discovery_booking_reopened(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    provider: str | None = None,
+    hall: str | None = None,
+    opened_date: str | None = None,
+) -> str:
+    joined = _times_list(times, limit=6)
+    return _blocks(
+        "🪑 <b>Seats came back</b>",
+        DIVIDER,
+        _place(movie, branch, provider),
+        f"📅 Screening: {relative_date(date)}",
+        f"🎭 {esc(hall)}" if hall else "",
+        f"🕘 {joined}",
+        "🏁 <i>This show was full, and seats are available again — book before it fills up.</i>",
     )
 
 
@@ -2732,7 +2748,6 @@ def discovery_line_booking_opened(
         return _event_line_text(
             "🎟️",
             name,
-            f"🗓️ Booking opened: {_opened_day(opened_date)}",
             f"📅 Screening: {relative_date(date_text)}" if date_text else "",
             f"🕛 {formatted}" if formatted else "",
             _hall_chip(hall),
@@ -2742,6 +2757,38 @@ def discovery_line_booking_opened(
         "🎟️",
         name,
         "booking opened",
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
+
+
+def discovery_line_booking_reopened(
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    opened_date: str | None = None,
+    multiline: bool = False,
+) -> str:
+    shown = times[:6]
+    formatted = ", ".join(format_time(value) for value in shown)
+    if len(times) > len(shown):
+        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
+    if multiline:
+        return _event_line_text(
+            "🪑",
+            name,
+            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🪑",
+        name,
+        "seats came back",
         relative_date(date_text) if date_text else "",
         formatted,
         _hall_chip(hall),

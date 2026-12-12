@@ -1170,7 +1170,12 @@ def _event_text(
             movie_name, event.branch.name, event.date or "", provider, hall, seats
         )
     elif event.kind == BOOKING_OPENED:
-        text = strings.discovery_booking_opened(
+        copy = (
+            strings.discovery_booking_reopened
+            if event.reopened
+            else strings.discovery_booking_opened
+        )
+        text = copy(
             movie_name,
             event.branch.name,
             event.date or "",
@@ -1233,7 +1238,12 @@ def _event_line(
             name, event.date or "", hall, multiline=multiline
         )
     if event.kind == BOOKING_OPENED:
-        return strings.discovery_line_booking_opened(
+        copy = (
+            strings.discovery_line_booking_reopened
+            if event.reopened
+            else strings.discovery_line_booking_opened
+        )
+        return copy(
             name,
             event.times or (),
             hall,

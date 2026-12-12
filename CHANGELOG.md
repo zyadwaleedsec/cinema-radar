@@ -9,6 +9,19 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.1.1] - 2026-12-12
+
+### Fixed
+
+- **Refunded seats are no longer called a new booking.** When VOX removes the
+  booking link from a sold-out session and a refund brings it back, the card
+  now says "seats came back" (كراسي رجعت متاحة) instead of "booking opened".
+  Discovery remembers which sessions were bookable before, and watch snapshots
+  do the same so individual watches make the same distinction.
+- **The booking-opened date line is gone.** Cards keep only the actual screening
+  date (e.g. "النهاردة" / "22/12"), so a refund alert no longer shows today's
+  date next to the show date.
+
 ## [5.1.0] - 2026-12-12
 
 ### Changed

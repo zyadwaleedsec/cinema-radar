@@ -257,3 +257,53 @@ def test_booking_link_appearing_on_a_live_session_is_not_duplicate_news() -> Non
     current = [showtime(AVAILABLE, seats=10)]
     assert compute_watch_events(previous, current, [watch()]) == []
     assert compute_watch_events(previous, current, [movie_watch()]) == []
+
+
+def test_refunded_session_reports_seats_came_back() -> None:
+    # The session had a link before, sold out, and now has one again.
+    previous = [showtime(SOLD_OUT, url=None)]
+    current = [showtime(AVAILABLE, seats=8)]
+
+    events = compute_watch_events(
+        previous,
+        current,
+        [watch()],
+        previously_bookable={"10:45|MAX"},
+    )
+
+    assert [event[1].kind for event in events] == [BOOKING_OPENED]
+    assert events[0][1].reopened is True
+    assert events[0][1].previous_status == SOLD_OUT
+
+
+def test_first_time_opening_is_not_marked_as_reopened() -> None:
+    previous = [showtime(SOLD_OUT, url=None)]
+    current = [showtime(AVAILABLE, seats=8)]
+
+    events = compute_watch_events(previous, current, [watch()])
+
+    assert [event[1].kind for event in events] == [BOOKING_OPENED]
+    assert events[0][1].reopened is False
+
+
+def test_refunded_movie_watch_reports_seats_came_back() -> None:
+    previous = [
+        showtime(SOLD_OUT, time="10:45", hall="MAX", url=None),
+        showtime(SOLD_OUT, time="13:30", hall="Standard", url=None),
+    ]
+    current = [
+        showtime(AVAILABLE, time="10:45", hall="MAX", seats=4),
+        showtime(AVAILABLE, time="13:30", hall="Standard", seats=6),
+    ]
+
+    events = compute_watch_events(
+        previous,
+        current,
+        [movie_watch()],
+        previously_bookable={"10:45|MAX", "13:30|Standard"},
+    )
+
+    assert len(events) == 1
+    assert events[0][1].kind == BOOKING_OPENED
+    assert events[0][1].reopened is True
+    assert events[0][1].previous_status == SOLD_OUT

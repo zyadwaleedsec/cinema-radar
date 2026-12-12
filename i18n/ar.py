@@ -225,13 +225,6 @@ def relative_date(value: str, today: date_cls | None = None) -> str:
     return f"{_WEEKDAYS_AR[d.weekday()]} {d.day}/{d.month:02d}"
 
 
-def _opened_day(value: str | None) -> str:
-    """The day booking actually opened, with a relative and a short date."""
-
-    day = value or date_cls.today().isoformat()
-    return f"{relative_date(day)} · {format_date(day)}"
-
-
 # --------------------------------------------------------------------- buttons
 BTN_ADD_WATCH = "🎯 ضيف مراقبة"
 BTN_SEARCH = "🧭 دوّر على فيلم"
@@ -1587,7 +1580,6 @@ def alert_booking_opened(
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
-            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
             f"📅 العرض: {relative_date(date)}",
             f"🕐 {format_time(time)} · {esc(hall)}",
             f"🪑 {_seats_state(seats)}" if seats else "",
@@ -1617,6 +1609,8 @@ def alert_seats_available(
             f"الحفلة كانت كاملة، ودلوقتي بقى فيها <b>{seat_text}</b>. "
             "احجز قبل ما تتقفل تاني."
         )
+    elif came_back:
+        body = "الحفلة كانت كاملة، ودلوقتي رجعت لها كراسي. احجز قبل ما تتقفل تاني."
     elif seats:
         body = f"بقى فيه <b>{seat_text}</b> للحفلة دي. اختار كرسيك من الزرار تحت."
     else:
@@ -1647,7 +1641,6 @@ def alert_movie_booking_opened(
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
             f"🏢 {esc(branch)}",
-            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
             f"📅 العرض: {relative_date(date)}",
             f"🕘 {times_text}" if times_text else "",
             f"🪑 {_seats_state(seats)}" if seats else "",
@@ -2217,11 +2210,31 @@ def discovery_booking_opened(
         _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
-        _rtl(f"🗓️ الحجز فتح: {_opened_day(opened_date)}"),
         _rtl(f"📅 العرض: {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}"),
         _rtl("🏁 <i>الحفلات دي بقت على البيع — احجز من الزرار تحت قبل ما تتكمل.</i>"),
+    )
+
+
+def discovery_booking_reopened(
+    movie: str,
+    branch: str,
+    date: str,
+    times: list[str],
+    provider: str | None = None,
+    hall: str | None = None,
+    opened_date: str | None = None,
+) -> str:
+    joined = _times_list(times, limit=6)
+    return _blocks(
+        _rtl("🪑 <b>كراسي رجعت متاحة</b>"),
+        _rtl(DIVIDER),
+        _place(movie, branch, provider),
+        _rtl(f"📅 العرض: {relative_date(date)}"),
+        _rtl(f"🎭 {esc(hall)}") if hall else "",
+        _rtl(f"🕘 {joined}"),
+        _rtl("🏁 <i>الحفلة كانت كاملة، ودلوقتي رجعت لها كراسي — احجز قبل ما تتقفل تاني.</i>"),
     )
 
 
@@ -2734,7 +2747,6 @@ def discovery_line_booking_opened(
         return _event_line_text(
             "🎟️",
             name,
-            f"🗓️ الحجز فتح: {_opened_day(opened_date)}",
             f"📅 العرض: {relative_date(date_text)}" if date_text else "",
             f"🕛 {formatted}" if formatted else "",
             _hall_chip(hall),
@@ -2744,6 +2756,38 @@ def discovery_line_booking_opened(
         "🎟️",
         name,
         "الحجز فتح",
+        relative_date(date_text) if date_text else "",
+        formatted,
+        _hall_chip(hall),
+    )
+
+
+def discovery_line_booking_reopened(
+    name: object,
+    times: tuple[str, ...],
+    hall: str | None = None,
+    *,
+    date_text: str | None = None,
+    opened_date: str | None = None,
+    multiline: bool = False,
+) -> str:
+    shown = times[:6]
+    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
+    if len(times) > len(shown):
+        formatted += f" {_more_showtimes(len(times) - len(shown))}"
+    if multiline:
+        return _event_line_text(
+            "🪑",
+            name,
+            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
+            f"🕛 {formatted}" if formatted else "",
+            _hall_chip(hall),
+            multiline=True,
+        )
+    return _event_line_text(
+        "🪑",
+        name,
+        "كراسي رجعت",
         relative_date(date_text) if date_text else "",
         formatted,
         _hall_chip(hall),

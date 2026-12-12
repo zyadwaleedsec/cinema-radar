@@ -149,12 +149,20 @@ def compute_watch_events(
     current: Iterable[Showtime],
     watches: Iterable[dict[str, Any]],
     morning_end_hour: int = 17,
+    previously_bookable: set[str] | None = None,
 ) -> list[tuple[dict[str, Any], WatchEvent]]:
-    """Pure diff logic, easy to unit-test with mocked provider responses."""
+    """Pure diff logic, easy to unit-test with mocked provider responses.
+
+    ``previously_bookable`` holds the ``time|hall`` keys that have had a real
+    booking link in an earlier poll.  When the link comes back for one of
+    them the session was sold out and seats were refunded: the alert must say
+    "seats came back", not "booking opened".
+    """
 
     previous_map = showtime_map(previous)
     current_map = showtime_map(current)
     watches = list(watches)
+    ever_bookable = previously_bookable or set()
     events: list[tuple[dict[str, Any], WatchEvent]] = []
 
     def scan(prev_map: dict[str, Showtime], curr_map: dict[str, Showtime]):
@@ -162,6 +170,7 @@ def compute_watch_events(
         opened_by_movie: dict[str, list[Showtime]] = {}
         seats_by_movie: dict[str, list[Showtime]] = {}
         booked_by_movie: dict[str, list[Showtime]] = {}
+        reopened_by_movie: dict[str, list[Showtime]] = {}
         for key, curr in curr_map.items():
             prev = prev_map.get(key)
             if prev is None:
@@ -176,7 +185,8 @@ def compute_watch_events(
                 and curr.booking_url is not None
                 and prev.status != AVAILABLE
             ):
-                booked_by_movie.setdefault(curr.movie_id, []).append(curr)
+                target = reopened_by_movie if key in ever_bookable else booked_by_movie
+                target.setdefault(curr.movie_id, []).append(curr)
                 continue
             if prev.status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE:
                 opened_by_movie.setdefault(curr.movie_id, []).append(curr)
@@ -188,13 +198,21 @@ def compute_watch_events(
                 and curr.seats_available > prev.seats_available
             ):
                 seats_by_movie.setdefault(curr.movie_id, []).append(curr)
-        return new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie
+        return (
+            new_by_movie,
+            opened_by_movie,
+            seats_by_movie,
+            booked_by_movie,
+            reopened_by_movie,
+        )
 
     def aggregated(
         watch: dict[str, Any],
         shows: list[Showtime],
         kind: str,
         previous_status: str | None = None,
+        *,
+        reopened: bool = False,
     ):
         ordered = sorted(shows, key=lambda s: (s.time, s.hall_type))
         seats = [s.seats_available for s in ordered]
@@ -207,6 +225,7 @@ def compute_watch_events(
                 previous_status=previous_status,
                 seats_available=total,
                 times=tuple(sorted({s.time for s in ordered})),
+                reopened=reopened,
             ),
         )
 
@@ -228,14 +247,24 @@ def compute_watch_events(
                 curr_map = {
                     k: v for k, v in curr_map.items() if _in_window(v, window, morning_end_hour)
                 }
-            new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie = scan(
-                prev_map, curr_map
+            new_by_movie, opened_by_movie, seats_by_movie, booked_by_movie, reopened_by_movie = (
+                scan(prev_map, curr_map)
             )
             movie_id = watch["movie_id"]
             if movie_id in opened_by_movie:
                 events.append(aggregated(watch, opened_by_movie[movie_id], BOOKING_OPENED))
             if movie_id in booked_by_movie:
                 events.append(aggregated(watch, booked_by_movie[movie_id], BOOKING_OPENED))
+            if movie_id in reopened_by_movie:
+                events.append(
+                    aggregated(
+                        watch,
+                        reopened_by_movie[movie_id],
+                        BOOKING_OPENED,
+                        previous_status=SOLD_OUT,
+                        reopened=True,
+                    )
+                )
             if movie_id in seats_by_movie:
                 eligible = [
                     show
@@ -278,9 +307,21 @@ def compute_watch_events(
 
         prev_status = prev.status
         just_bookable = prev.booking_url is None and curr.booking_url is not None
-        if (just_bookable and prev_status != AVAILABLE) or (
-            prev_status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE
-        ):
+        if just_bookable and prev_status != AVAILABLE:
+            events.append(
+                (
+                    watch,
+                    WatchEvent(
+                        kind=BOOKING_OPENED,
+                        showtime=curr,
+                        previous_status=prev_status,
+                        previous_seats=prev.seats_available,
+                        seats_available=curr.seats_available,
+                        reopened=key in ever_bookable,
+                    ),
+                )
+            )
+        elif prev_status in {NOT_AVAILABLE, UNKNOWN} and curr.status == AVAILABLE:
             events.append(
                 (
                     watch,
@@ -778,15 +819,23 @@ class Watcher:
             allow_stale=True,
         )
         previous = [Showtime.from_dict(item) for item in previous_raw] if previous_raw else []
+        # Sessions that have had a booking link at any earlier poll.  A link
+        # that reappears for one of them means refunded seats, not a first-time
+        # booking opening.
+        previously_bookable = {
+            f"{item.get('time')}|{item.get('hall_type')}"
+            for item in (previous_raw or [])
+            if item.get("ever_bookable") or item.get("booking_url")
+        }
 
         if previous_raw is None:
             # Baseline: never flood users because the bot just started.
             events, updates = await self._all_dates_candidates(
-                all_dates_watches, [], movie_showtimes, target
+                all_dates_watches, [], movie_showtimes, target, previously_bookable
             )
             sent, deferred = await self._dispatch(events, now)
             await self._commit_baselines(updates, deferred)
-            await self._store_snapshot(target, movie_showtimes)
+            await self._store_snapshot(target, movie_showtimes, previous_raw)
             await self._update_watch_states(normal_watches, current_map, target.date)
             self._reschedule(
                 target,
@@ -798,10 +847,14 @@ class Watcher:
             return sent
 
         normal_events = compute_watch_events(
-            previous, movie_showtimes, normal_watches, self.settings.morning_end_hour
+            previous,
+            movie_showtimes,
+            normal_watches,
+            self.settings.morning_end_hour,
+            previously_bookable,
         )
         all_events, updates = await self._all_dates_candidates(
-            all_dates_watches, previous, movie_showtimes, target
+            all_dates_watches, previous, movie_showtimes, target, previously_bookable
         )
         events = normal_events + all_events
         if events:
@@ -819,16 +872,20 @@ class Watcher:
                 return 0
             movie_showtimes = confirmed
             normal_events = compute_watch_events(
-                previous, movie_showtimes, normal_watches, self.settings.morning_end_hour
+                previous,
+                movie_showtimes,
+                normal_watches,
+                self.settings.morning_end_hour,
+                previously_bookable,
             )
             all_events, updates = await self._all_dates_candidates(
-                all_dates_watches, previous, movie_showtimes, target
+                all_dates_watches, previous, movie_showtimes, target, previously_bookable
             )
             events = normal_events + all_events
 
         sent, deferred = await self._dispatch(events, now)
         await self._commit_baselines(updates, deferred)
-        await self._store_snapshot(target, movie_showtimes)
+        await self._store_snapshot(target, movie_showtimes, previous_raw)
         await self._update_watch_states(normal_watches, showtime_map(movie_showtimes), target.date)
         self._reschedule(
             target,
@@ -845,6 +902,7 @@ class Watcher:
         previous: list[Showtime],
         current: list[Showtime],
         target: TargetKey,
+        previously_bookable: set[str] | None = None,
     ) -> tuple[list[tuple[dict[str, Any], WatchEvent]], list[tuple[int, str, str | None]]]:
         """Diff all-days watches against their own per-date baseline.
 
@@ -879,7 +937,11 @@ class Watcher:
                 continue
             events.extend(
                 compute_watch_events(
-                    previous_shows, current_shows, [watch], self.settings.morning_end_hour
+                    previous_shows,
+                    current_shows,
+                    [watch],
+                    self.settings.morning_end_hour,
+                    previously_bookable,
                 )
             )
         return events, updates
@@ -996,10 +1058,29 @@ class Watcher:
         except (TypeError, ValueError):
             return False
 
-    async def _store_snapshot(self, target: TargetKey, showtimes: list[Showtime]) -> None:
+    async def _store_snapshot(
+        self,
+        target: TargetKey,
+        showtimes: list[Showtime],
+        previous_raw: list[dict[str, Any]] | None = None,
+    ) -> None:
+        # Carry "has been bookable before" forward so a refunded session is
+        # recognised even after its link disappears on a sell-out.
+        previously_bookable = {
+            f"{item.get('time')}|{item.get('hall_type')}"
+            for item in (previous_raw or [])
+            if item.get("ever_bookable") or item.get("booking_url")
+        }
+        payload: list[dict[str, Any]] = []
+        for showtime in showtimes:
+            item = showtime.to_dict()
+            item["ever_bookable"] = bool(item.get("booking_url")) or (
+                showtime.key in previously_bookable
+            )
+            payload.append(item)
         await self.cache.put_json(
             snapshot_key(target.provider, target.branch_id, target.date, target.movie_id),
-            [s.to_dict() for s in showtimes],
+            payload,
             ttl=self.settings.cache_stale_ttl,
         )
 

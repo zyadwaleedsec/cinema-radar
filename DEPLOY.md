@@ -180,7 +180,7 @@ fly scale count 1 --region fra   # must be 1, never 2
 fly logs
 ```
 
-`fly logs` should show `Cinema Radar v5.1.0 starting` and no traceback.
+`fly logs` should show `Cinema Radar v5.1.1 starting` and no traceback.
 
 ---
 

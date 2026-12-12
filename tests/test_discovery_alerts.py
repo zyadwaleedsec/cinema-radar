@@ -161,19 +161,45 @@ def test_booking_opened_card_has_its_own_copy():
     i18n.set_language("en")
     english = _event_text(event, opened_date="2026-11-09")
     assert "Booking just opened" in english
-    assert "Booking opened:" in english and "Nov 9" in english
+    assert "Booking opened:" not in english and "Nov 9" not in english
     assert "9:30 PM" in english and "11:45 PM" in english
 
     i18n.set_language("ar")
     arabic = _event_text(event, opened_date="2026-11-09")
     assert "الحجز فتح" in arabic
-    assert "09/11" in arabic
+    assert "09/11" not in arabic
     assert "9:30 م" in arabic
 
     line = _event_line(event, opened_date="2026-11-09", multiline=True)
-    assert "الحجز فتح" in line
-    assert "09/11" in line
+    assert "🎟️" in line
+    assert "09/11" not in line
     assert "12/16" in line or "16/12" in line
+
+
+def test_reopened_card_is_about_refunded_seats():
+    event = DiscoveryEvent(
+        kind="BOOKING_OPENED",
+        branch=Branch("madina", "Madinaty", "vox"),
+        movie=Movie("m1", "Dune", "dune"),
+        date="2026-12-16",
+        times=("21:30",),
+        reopened=True,
+    )
+
+    i18n.set_language("en")
+    english = _event_text(event)
+    assert "Seats came back" in english
+    assert "Booking just opened" not in english
+    assert "Screening" in english
+
+    i18n.set_language("ar")
+    arabic = _event_text(event)
+    assert "كراسي رجعت متاحة" in arabic
+    assert "الحجز فتح دلوقتي" not in arabic
+
+    line = _event_line(event, multiline=True)
+    assert "🪑" in line
+    assert "🎟️" not in line
 
 
 async def test_new_showtimes_subscribers_also_hear_when_booking_opens(db, test_settings):

@@ -20,7 +20,7 @@ from http_client import TokenBucket
 from keyboards import watch_alert_keyboard, watch_expired_keyboard
 from links import branch_showtimes_url, watch_cinema_url, watch_movie_url
 from metadata import display_language
-from models import Branch
+from models import SOLD_OUT, Branch
 from timeutil import clock_from_iso, clock_text, today_iso
 
 logger = logging.getLogger(__name__)
@@ -370,7 +370,29 @@ class Notifier:
                 showtime.hall_type,
             )
         elif event.kind == "BOOKING_OPENED":
-            if movie_scope and len(times) > 1:
+            if getattr(event, "reopened", False):
+                # The session was bookable before, sold out, and now has seats
+                # again.  Use the refund copy instead of "booking opened".
+                if movie_scope and len(times) > 1:
+                    text = strings.alert_movie_seats_available(
+                        movie_title,
+                        watch["branch_name"],
+                        showtime.date,
+                        times,
+                        event.seats_available,
+                        previous_status=SOLD_OUT,
+                    )
+                else:
+                    text = strings.alert_seats_available(
+                        movie_title,
+                        showtime.hall_type,
+                        showtime.time,
+                        watch["branch_name"],
+                        event.seats_available,
+                        showtime.date,
+                        previous_status=SOLD_OUT,
+                    )
+            elif movie_scope and len(times) > 1:
                 text = strings.alert_movie_booking_opened(
                     movie_title,
                     watch["branch_name"],

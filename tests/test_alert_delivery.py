@@ -66,6 +66,7 @@ def test_discovery_event_survives_a_json_round_trip():
             Movie("m1", "Dune", "dune", "vox", duration_minutes=155),
         ),
         detected_at=1234.5,
+        reopened=True,
     )
 
     restored = DiscoveryEvent.from_dict(event.to_dict())
@@ -76,6 +77,7 @@ def test_discovery_event_survives_a_json_round_trip():
     assert restored.showtime == event.showtime
     assert restored.date == event.date
     assert restored.detected_at == 1234.5
+    assert restored.reopened is True
 
 
 async def test_instant_new_movie_waits_then_names_every_branch(db, test_settings, clock):

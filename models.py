@@ -174,6 +174,9 @@ class WatchEvent:
     seats_available: int | None = None
     is_new: bool = False
     times: tuple[str, ...] = ()
+    #: The session was already bookable in an earlier poll.  A booking link
+    #: that reappears is then refunded seats, not a first-time opening.
+    reopened: bool = False
 
 
 @dataclass(frozen=True)
@@ -198,6 +201,9 @@ class DiscoveryEvent:
     #: Unix time the discovery scan detected this event.  Used only to log the
     #: end-to-end alert latency; 0 means the producer did not record it.
     detected_at: float = 0.0
+    #: The session was already bookable before this link appeared again, so the
+    #: alert is about refunded seats rather than a first-time booking opening.
+    reopened: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """A JSON-safe snapshot used by the deferred discovery queue."""
@@ -216,6 +222,7 @@ class DiscoveryEvent:
             "formats": list(self.formats),
             "previous_formats": list(self.previous_formats),
             "detected_at": self.detected_at,
+            "reopened": self.reopened,
         }
 
     @classmethod
@@ -255,6 +262,7 @@ class DiscoveryEvent:
                 str(item) for item in data.get("previous_formats") or ()
             ),
             detected_at=float(data.get("detected_at") or 0.0),
+            reopened=bool(data.get("reopened")),
         )
 
 

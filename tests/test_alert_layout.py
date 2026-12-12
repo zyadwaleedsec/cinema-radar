@@ -117,9 +117,26 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     assert lines[title_row + 1] == ""
     assert "Madinaty" in lines[title_row + 2]
     assert any("📅" in line and "🕐" not in line for line in lines)
-    assert any("الحجز فتح:" in line for line in lines)
+    assert not any("الحجز فتح:" in line for line in lines)
     assert any("🕐" in line and "MAX" in line for line in lines)
     i18n.set_language("ar")
+
+
+def test_reopened_watch_alert_uses_the_seats_came_back_card(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="BOOKING_OPENED",
+        showtime=_showtime("18:00"),
+        previous_status="SOLD_OUT",
+        reopened=True,
+    )
+
+    text, _ = notifier._watch_alert_payload(_watch(), event)
+
+    assert "كراسي رجعت في حفلة" in text
+    assert "كانت كاملة" in text
+    assert "الحجز فتح" not in text
 
 
 def test_new_date_alert_is_about_booking_not_seats():

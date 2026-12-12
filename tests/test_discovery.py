@@ -716,6 +716,7 @@ async def test_session_gaining_a_booking_link_alerts_once(db, cache, test_settin
     assert await job.run_once(now=clock()) == 1
     event = broadcaster.events[0]
     assert event.kind == "BOOKING_OPENED"
+    assert event.reopened is False
     assert event.date == date
     assert event.movie.id == movie.id
     assert event.times == ("22:00",)
@@ -724,6 +725,53 @@ async def test_session_gaining_a_booking_link_alerts_once(db, cache, test_settin
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 0
     assert len(broadcaster.events) == 1
+
+
+@pytest.mark.asyncio
+async def test_refunded_seats_are_not_announced_as_a_new_booking(
+    db, cache, test_settings, clock
+):
+    """A link that comes back after a sell-out is a refund, not an opening."""
+
+    movie = Movie("HO1", "Avengers: Doomsday", "avengers-doomsday")
+    date = "2026-12-21"
+    bookable = _placeholder_session(movie, date, bookable=True)
+    overview = _single_day_overview(movie, date, [bookable])
+    provider = FakeProvider(overview)
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    # Baseline: the session is already bookable, so nothing is announced.
+    assert await job.run_once(now=clock()) == 0
+
+    # It sells out and VOX drops the booking link; no alert for that either.
+    sold_out = replace(bookable, booking_url=None)
+    provider.current = _single_day_overview(movie, date, [sold_out])
+    provider.confirm = provider.current
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
+
+    # Refunded seats bring the link back.  This must be a "seats came back"
+    # event, not a first-time booking-opened card.
+    provider.current = overview
+    provider.confirm = overview
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 1
+    event = broadcaster.events[-1]
+    assert event.kind == "BOOKING_OPENED"
+    assert event.reopened is True
+
+    # It is only announced once.
+    clock.advance(test_settings.discovery_interval + 1)
+    assert await job.run_once(now=clock()) == 0
 
 
 @pytest.mark.asyncio
@@ -763,8 +811,8 @@ async def test_legacy_state_baselines_bookability_silently(db, cache, test_setti
     assert await job.run_once(now=clock()) == 0
     assert broadcaster.events == []
 
-    # The link disappears and comes back: the first pass recorded it, so the
-    # reappearance is a real (new) opening.
+    # The link disappears and comes back: the session had already been
+    # bookable, so this is refunded seats rather than a new opening.
     provider.current = _single_day_overview(movie, date, [replace(session, booking_url=None)])
     provider.confirm = provider.current
     clock.advance(test_settings.discovery_interval + 1)
@@ -775,6 +823,7 @@ async def test_legacy_state_baselines_bookability_silently(db, cache, test_setti
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 1
     assert broadcaster.events[-1].kind == "BOOKING_OPENED"
+    assert broadcaster.events[-1].reopened is True
 
 @pytest.mark.asyncio
 async def test_future_scan_prefers_unbookable_dates(db, cache, test_settings, clock):

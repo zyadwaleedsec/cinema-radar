@@ -81,6 +81,11 @@ class _State:
     #: session as a grey placeholder long before it can be booked, so the
     #: appearance of the link is the actual "booking opened" signal.
     bookable: set[str] | None = None
+    #: Session keys that have ever been bookable.  A link that comes back after
+    #: a sell-out means refunded seats, not a first-time opening.  ``None``
+    #: marks state written before this was tracked; the current ``bookable``
+    #: set is used as the baseline on that first pass.
+    ever_bookable: set[str] | None = None
     #: Dates whose booking state is fully known.  ``None`` means the state was
     #: written before bookability was tracked; such a date is baselined
     #: silently on its first scan instead of alerting for every open session.
@@ -116,6 +121,11 @@ class _State:
                 if payload.get("bookable") is None
                 else {str(item) for item in payload.get("bookable") or ()}
             ),
+            ever_bookable=(
+                None
+                if payload.get("ever_bookable") is None
+                else {str(item) for item in payload.get("ever_bookable") or ()}
+            ),
             bookable_dates=(
                 None
                 if payload.get("bookable_dates") is None
@@ -140,6 +150,9 @@ class _State:
             "cursor": int(self.cursor),
             "announced": {k: v for k, v in sorted(self.announced.items())},
             "bookable": None if self.bookable is None else sorted(self.bookable),
+            "ever_bookable": (
+                None if self.ever_bookable is None else sorted(self.ever_bookable)
+            ),
             "bookable_dates": (
                 None if self.bookable_dates is None else sorted(self.bookable_dates)
             ),
@@ -272,6 +285,7 @@ def build_state(overview: BranchOverview) -> _State:
         flap={},
         scanned=scanned,
         bookable=bookable,
+        ever_bookable=set(bookable),
         bookable_dates=set(scanned),
         formats=formats,
     )
@@ -472,8 +486,15 @@ def diff_states(
     # baseline, exactly like the session baseline above.
     known_bookable_dates = previous.bookable_dates or set()
     if previous.bookable is not None and known_bookable_dates:
+        # A link that was already seen before means the session sold out and
+        # seats were refunded, not that booking is opening for the first time.
+        previously_bookable = (
+            previous.ever_bookable
+            if previous.ever_bookable is not None
+            else previous.bookable
+        )
         newly_bookable = current.bookable - previous.bookable
-        booked_new: dict[tuple[str, str], list[Showtime]] = {}
+        booked_new: dict[tuple[str, str, bool], list[Showtime]] = {}
         for showtime in overview.showtimes:
             key = _showtime_key(showtime.movie_id, showtime.date, showtime)
             if key not in newly_bookable or showtime.date not in known_bookable_dates:
@@ -484,8 +505,11 @@ def diff_states(
                 continue
             if key in new_showtimes:
                 continue
-            booked_new.setdefault((showtime.movie_id, showtime.date), []).append(showtime)
-        for (movie_id, date), showtimes in sorted(booked_new.items()):
+            reopened = key in previously_bookable
+            booked_new.setdefault(
+                (showtime.movie_id, showtime.date, reopened), []
+            ).append(showtime)
+        for (movie_id, date, reopened), showtimes in sorted(booked_new.items()):
             movie = movie_by_id.get(movie_id) or Movie(movie_id, movie_id, movie_id)
             first = min(showtimes, key=lambda s: (s.time, s.hall_type))
             times = tuple(sorted({s.time for s in showtimes}))
@@ -499,10 +523,12 @@ def diff_states(
                     booking_url=first.booking_url,
                     event_key=(
                         f"{BOOKING_OPENED}:{overview.branch.id}:{movie_id}:{date}:"
+                        + ("reopened:" if reopened else "opened:")
                         + ",".join(times)
                     ),
                     times=times,
                     sessions=tuple(showtimes),
+                    reopened=reopened,
                 )
             )
 
@@ -549,13 +575,17 @@ def _forget_event(state: _State, event: DiscoveryEvent, previous: _State) -> Non
                 if key not in previous.showtimes:
                     state.showtimes.discard(key)
         return
-    if event.kind == BOOKING_OPENED and event.date:
-        prefix = f"{event.movie.id}|{event.date}|"
+    if event.kind == BOOKING_OPENED:
         known = previous.bookable or set()
+        event_keys = {
+            _showtime_key(session.movie_id, session.date, session)
+            for session in event.sessions
+            if session is not None
+        }
         state.bookable = {
             key
             for key in (state.bookable or set())
-            if not (key.startswith(prefix) and key not in known)
+            if key not in event_keys or key in known
         }
         return
     if event.date:
@@ -1036,6 +1066,23 @@ class DiscoveryJob:
             key for key in (diff_state.bookable or set()) if _showtime_date(key) in fresh_days
         }
 
+        # Remember every session that was ever bookable so a link that comes
+        # back after a sell-out is reported as refunded seats, not a brand-new
+        # opening.  The set is bounded to sessions the branch still lists.
+        next_showtimes = kept_showtimes | baseline_showtimes | diff_showtimes
+        listed_sessions = {
+            key for key in augmented_state.showtimes if _showtime_date(key) in dates
+        }
+        ever_bookable = set(
+            previous.ever_bookable
+            if previous.ever_bookable is not None
+            else (previous.bookable or set())
+        )
+        ever_bookable |= {
+            key for key in (augmented_state.bookable or ()) if _showtime_date(key) in dates
+        }
+        ever_bookable &= next_showtimes | listed_sessions
+
         # Hall formats follow the same rule as the sessions.  A day that was
         # read this pass takes the post-confirmation state so a flapped format
         # is reported again; an untouched day keeps what was known before.
@@ -1076,13 +1123,14 @@ class DiscoveryJob:
             movies=movie_ids,
             dates=dates,
             pairs=kept_pairs | baseline_pairs | diff_pairs,
-            showtimes=kept_showtimes | baseline_showtimes | diff_showtimes,
+            showtimes=next_showtimes,
             flap=dict(diff_state.flap),
             scanned=scanned,
             pending=pending,
             cursor=plan.cursor,
             announced=dict(previous.announced),
             bookable=kept_bookable | baseline_bookable | fresh_bookable,
+            ever_bookable=ever_bookable,
             bookable_dates=bookable_dates,
             formats=formats,
         )
