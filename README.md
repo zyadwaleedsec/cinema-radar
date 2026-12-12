@@ -66,7 +66,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.1.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.2.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

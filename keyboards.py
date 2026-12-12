@@ -8,6 +8,7 @@ from typing import Any
 
 import i18n
 import strings
+from branch_scopes import key_in_scope
 from links import youtube_watch_url
 from providers.base import PROVIDER_DISPLAY
 
@@ -213,13 +214,26 @@ def cinema_keyboard(providers: list[str], current: str | None = None) -> Any:
         ]
         for name in providers
     ]
+    if "vox" in providers:
+        rows.append(
+            [
+                _btn(
+                    ("✅ " if current == "cairo" else "")
+                    + strings.BTN_CAIRO_BRANCHES,
+                    "pr:cairo",
+                )
+            ]
+        )
     rows.append([_btn(("✅ " if current == "all" else "") + strings.BTN_ALL_CINEMAS, "pr:all")])
     rows.append([_btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 
 
 def window_keyboard(
-    morning_count: int, evening_count: int, follow_count: int = 0
+    morning_count: int,
+    evening_count: int,
+    follow_count: int = 0,
+    scope: str | None = None,
 ) -> Any:
     """Morning / evening / every-show choice for the cross-cinema flow."""
 
@@ -229,16 +243,36 @@ def window_keyboard(
     if evening_count > 0:
         rows.append([_btn(strings.BTN_EVENING(evening_count), "win:evening")])
     if follow_count > 0:
+        follow_label = strings.BTN_FOLLOW_CAIRO if scope == "cairo" else strings.BTN_FOLLOW_ALL
         rows.append(
-            [_btn(f"{strings.BTN_FOLLOW_ALL} ({follow_count})", "win:follow", style="primary")]
+            [_btn(f"{follow_label} ({follow_count})", "win:follow", style="primary")]
         )
     rows.append([_btn(strings.BTN_BACK, "ab:date"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
 
 
-def branch_keyboard(branches: Iterable[Any], page: int = 0, back_cb: str | None = None) -> Any:
+def branch_keyboard(
+    branches: Iterable[Any],
+    page: int = 0,
+    back_cb: str | None = None,
+    show_groups: bool = False,
+) -> Any:
     items = list(branches)
-    rows, _ = paginate(items, page, "br", lambda b: str(_field(b, "name")))
+
+    def label(branch: Any) -> str:
+        provider = _field(branch, "provider") or "vox"
+        return strings.branch_name(provider, _field(branch, "id"), str(_field(branch, "name")))
+
+    rows, _ = paginate(items, page, "br", label)
+    if show_groups:
+        # ``paginate`` leaves its Home row at the end; the shortcuts belong
+        # directly under the branches, before navigation.
+        if rows and getattr(rows[-1][0], "callback_data", None) == "menu:home":
+            rows = rows[:-1]
+        rows.append([_btn(strings.BTN_CAIRO_BRANCHES, "bg:cairo")])
+        rows.append([_btn(strings.BTN_ALL_CINEMAS, "bg:all")])
+        if back_cb is None:
+            rows.append([_btn(strings.BTN_HOME, "menu:home")])
     if back_cb is not None:
         rows = _with_back(rows, back_cb)
     return _markup(rows)
@@ -612,13 +646,25 @@ def delivery_keyboard(current: str | None = None) -> Any:
 def branches_filter_keyboard(branches: list[Any], selected: list[str], page: int = 0) -> Any:
     pages = max(1, (len(branches) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, pages - 1))
-    rows = []
+    all_keys = [
+        f"{_field(branch, 'provider') or 'vox'}:{_field(branch, 'id')}" for branch in branches
+    ]
+    cairo = [key for key in all_keys if key_in_scope(key, "cairo")]
+    all_selected = not selected or set(selected) >= set(all_keys)
+    cairo_selected = bool(cairo) and set(selected) == set(cairo)
+    rows = [
+        [_btn(("✅ " if all_selected else "• ") + strings.BTN_ALL_CINEMAS, "fb:all")],
+    ]
+    if cairo:
+        rows.append(
+            [_btn(("✅ " if cairo_selected else "• ") + strings.BTN_CAIRO_BRANCHES, "fb:cairo")]
+        )
     start = page * PAGE_SIZE
     for index, branch in enumerate(branches[start : start + PAGE_SIZE]):
         provider = _field(branch, "provider") or "vox"
         key = f"{provider}:{_field(branch, 'id')}"
-        mark = "✅ " if key in selected else ""
-        label = _field(branch, "name")
+        mark = "✅ " if all_selected or key in selected else ""
+        label = strings.branch_name(provider, _field(branch, "id"), str(_field(branch, "name")))
         # VOX-only mode reads better without repeating "VOX" on every row.
         if label and provider in PROVIDER_DISPLAY and provider != "vox":
             label = f"{PROVIDER_DISPLAY[provider]} · {label}"

@@ -37,6 +37,25 @@ def cinema_name(provider: str | None = None) -> str:
     return "VOX"
 
 
+_VOX_BRANCH_NAMES = {
+    "city-centre-almaza": "City Centre Almaza",
+    "mall-of-egypt": "Mall of Egypt",
+    "city-centre-alexandria": "City Centre Alexandria",
+}
+
+
+def branch_name(provider: str | None, branch_id: str | None, fallback: str = "") -> str:
+    if (provider or "").lower() in {"", "vox"}:
+        localized = _VOX_BRANCH_NAMES.get(branch_id or "")
+        if localized:
+            return localized
+    return fallback
+
+
+def branch_scope_label(scope: str | None = None) -> str:
+    return "the two Cairo branches" if scope == "cairo" else "all VOX branches"
+
+
 STATUS_LABELS_EN = {
     AVAILABLE: "Available",
     SOLD_OUT: "Sold out",
@@ -311,7 +330,9 @@ BTN_LANGUAGE = "🗣️ Language"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
 BTN_ALL_CINEMAS = "🌍 All VOX branches"
+BTN_CAIRO_BRANCHES = "🏙️ Cairo branches only"
 BTN_FOLLOW_ALL = "🎬 Follow this movie in every VOX branch"
+BTN_FOLLOW_CAIRO = "🎬 Follow this movie in the two Cairo branches"
 BTN_CONSENT_ACCEPT = "✅ I agree, start"
 BTN_CONSENT_DECLINE = "❌ I don't agree"
 BTN_CONSENT_REVIEW = "🔐 Review consent again"
@@ -641,7 +662,9 @@ def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>Choose a cinema</b>\n{DIVIDER}",
         "Where do you want to watch?",
-        "Pick a VOX branch,\nor <b>All VOX branches</b> to watch the movie across every branch.",
+        "Pick a VOX branch,\n"
+        "<b>Cairo branches only</b>,\n"
+        "or <b>All VOX branches</b>.",
     )
 
 
@@ -687,26 +710,32 @@ def confirm_window(
     branch_count: int,
     morning_end_hour: int = 17,
     required_seats: int = 1,
+    scope: str | None = None,
 ) -> str:
     return _blocks(
         f"🎬 <b>{esc(movie)}</b> · 📅 {relative_date(date)}\n{DIVIDER}",
         f"{window_label(window, morning_end_hour)}\n"
         f"{_count(branch_count, 'branch', 'branches')}\n"
         f"{required_seats_line(required_seats)}",
-        "I'll watch every show in this period across all VOX branches,\n"
+        f"I'll watch every show in this period across {branch_scope_label(scope)},\n"
         "and message you when a new show opens or a seat comes back.",
         "Confirm the watch?",
     )
 
 
 def watch_created_window(
-    movie: str, date: str, window: str, branch_count: int, morning_end_hour: int = 17
+    movie: str,
+    date: str,
+    window: str,
+    branch_count: int,
+    morning_end_hour: int = 17,
+    scope: str | None = None,
 ) -> str:
     return _blocks(
         f"✅ <b>Watch active</b>\n{DIVIDER}",
         f"{esc(movie)}\n"
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
-        f"All VOX branches ({_count(branch_count, 'branch', 'branches')})",
+        f"{branch_scope_label(scope)} ({_count(branch_count, 'branch', 'branches')})",
         "I'll message you when a new show opens in this period.",
     )
 
@@ -719,9 +748,10 @@ def confirm_follow_all(
     supports_seats: bool = True,
     supports_seat_counts: bool = True,
     seat_note: str = "",
+    scope: str | None = None,
 ) -> str:
     lines = [
-        f"🎬 <b>Follow this movie in every VOX branch</b>\n{DIVIDER}",
+        f"🎬 <b>Follow this movie in {branch_scope_label(scope)}</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)}",
         "🔔 I'll message you on any change to any show:\n"
         "• a new showtime appears\n"
@@ -744,24 +774,29 @@ def confirm_follow_all(
 
 
 def follow_scope_label(branches: int) -> str:
-    return f"{relative_date('*')} — {follow_branch_label(branches)} across all VOX branches"
+    return f"{relative_date('*')} — {follow_branch_label(branches)} across VOX branches"
 
 
-def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
+def watch_created_follow(
+    movie: str,
+    branches: int,
+    cinemas: int,
+    scope: str | None = None,
+) -> str:
     return _blocks(
         f"✅ <b>Follow active</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>",
         f"🌍 {_branches(branches)}",
-        "I'm watching every show across VOX branches.",
+        f"I'm watching every show across {branch_scope_label(scope)}.",
         "You'll get a message the moment anything changes.",
         "Change the alert type or stop the follow from <b>🎟️ My watches</b>.",
     )
 
 
-def no_showtimes_window(movie: str, date: str) -> str:
+def no_showtimes_window(movie: str, date: str, scope: str | None = None) -> str:
     return _blocks(
         "🍿 <b>No shows</b>",
-        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} at any VOX branch.",
+        f"No shows for «<b>{esc(movie)}</b>» on {relative_date(date)} in {branch_scope_label(scope)}.",
         "Try another day or period.",
     )
 
@@ -770,7 +805,8 @@ def choose_branch() -> str:
     return _blocks(
         step_header(1, 4, "Branch"),
         "🏢 <b>Pick a branch</b>",
-        "Where should we start?",
+        "Where should we start?\n"
+        "Or use <b>Cairo branches only</b> / <b>All VOX branches</b> below.",
     )
 
 
@@ -947,17 +983,17 @@ def loading_showtimes() -> str:
     )
 
 
-def window_movie_prompt() -> str:
+def window_movie_prompt(scope: str | None = None) -> str:
     return _blocks(
         "🔎 <b>Type the movie name</b>",
-        "Type the movie you want to watch across all VOX branches (Arabic or English).",
+        f"Type the movie you want to watch across {branch_scope_label(scope)} (Arabic or English).",
     )
 
 
-def choose_date_all_cinemas() -> str:
+def choose_date_all_cinemas(scope: str | None = None) -> str:
     return _blocks(
         "📅 <b>Pick a day</b>",
-        "Pick the day you want to watch across all VOX branches.",
+        f"Pick the day you want to watch across {branch_scope_label(scope)}.",
     )
 
 
@@ -1850,12 +1886,15 @@ def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
     )
 
 
-def advanced_settings_text(branch_count: int, delivery: str | None = "instant") -> str:
-    branches = (
-        "All VOX branches"
-        if branch_count == 0
-        else _count(branch_count, "branch", "branches")
-    )
+def advanced_settings_text(
+    branch_count: int, delivery: str | None = "instant", cairo_only: bool = False
+) -> str:
+    if branch_count == 0:
+        branches = "All VOX branches"
+    elif cairo_only:
+        branches = "Cairo branches only"
+    else:
+        branches = _count(branch_count, "branch", "branches")
     return _blocks(
         f"⚙️ <b>Advanced options</b>\n{DIVIDER}",
         _stack("<b>📍 Favourite VOX branches</b>", f"Current: {esc(branches)}"),
@@ -1869,7 +1908,9 @@ def choose_branches_text() -> str:
     return _blocks(
         "🏢 <b>Pick your VOX branches</b>",
         "Where should movie and showtime alerts come from?\n"
-        "Pick one or more, or leave them all.",
+        "Pick one or more branches,\n"
+        "<b>Cairo branches only</b>,\n"
+        "or <b>all VOX branches</b>.",
     )
 
 

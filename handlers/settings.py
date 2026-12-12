@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, Message
 
 import i18n
 import strings
+from branch_scopes import CAIRO_BRANCH_KEYS, cairo_keys
 from cache import branches_key
 from config import Settings
 from db import Database
@@ -78,7 +79,11 @@ def _settings_view(sub: dict[str, Any] | None) -> tuple[str, Any]:
 def _advanced_view(sub: dict[str, Any] | None) -> tuple[str, Any]:
     branches = json_list(sub.get("branch_ids")) if sub else []
     delivery = (sub or {}).get("delivery") or "instant"
-    return strings.advanced_settings_text(len(branches), delivery), advanced_settings_keyboard(sub)
+    cairo_only = bool(branches) and set(branches) == set(CAIRO_BRANCH_KEYS)
+    return (
+        strings.advanced_settings_text(len(branches), delivery, cairo_only),
+        advanced_settings_keyboard(sub),
+    )
 
 
 async def _render(callback: CallbackQuery, sub: dict[str, Any] | None) -> None:
@@ -226,11 +231,45 @@ async def branches_page(callback: CallbackQuery, state: FSMContext) -> None:
     await answer(callback)
 
 
+@router.callback_query(SettingsFlow.filters, F.data == "fb:all")
+async def select_all_branches(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    await state.update_data(selected_branches=[])
+    await edit(
+        callback,
+        strings.choose_branches_text(),
+        branches_filter_keyboard(data.get("branches", []), []),
+    )
+    await answer(callback)
+
+
+@router.callback_query(SettingsFlow.filters, F.data == "fb:cairo")
+async def select_cairo_branches(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    branches = data.get("branches", [])
+    selected = cairo_keys(branches)
+    if not selected:
+        await answer(callback, strings.error_generic(), alert=True)
+        return
+    await state.update_data(selected_branches=selected)
+    await edit(
+        callback,
+        strings.choose_branches_text(),
+        branches_filter_keyboard(branches, selected),
+    )
+    await answer(callback)
+
+
 @router.callback_query(SettingsFlow.filters, F.data.regexp(r"^fb:\d+$"))
 async def toggle_branch(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     branches = data.get("branches", [])
     selected = list(data.get("selected_branches", []))
+    if not selected:
+        # An empty selection means "every branch" and the picker draws every
+        # row ticked.  Expand it first so tapping one row unticks just that
+        # branch instead of silently narrowing the filter to it.
+        selected = [f"{branch.get('provider') or 'vox'}:{branch['id']}" for branch in branches]
     index = int_part(callback.data, 1, 2)
     if index is None:
         await answer(callback, strings.error_generic(), alert=True)
@@ -261,6 +300,12 @@ async def save_branches(
 ) -> None:
     data = await state.get_data()
     selected = list(data.get("selected_branches", []))
+    all_keys = {
+        f"{branch.get('provider') or 'vox'}:{branch.get('id')}"
+        for branch in data.get("branches", [])
+    }
+    if all_keys and set(selected) >= all_keys:
+        selected = []
     user, sub = await _user_and_sub(db, callback.from_user.id, settings)
     await db.upsert_subscription(
         int(user["id"]),

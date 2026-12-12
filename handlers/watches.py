@@ -16,6 +16,7 @@ from aiogram.types import CallbackQuery, Message
 import i18n
 import search
 import strings
+from branch_scopes import branch_in_scope
 from cache import branches_key, dates_key, movies_key, showtimes_key
 from config import Settings
 from db import Database, DuplicateWatch, WatchLimitReached
@@ -112,6 +113,12 @@ def _provider_names(providers: Any, provider: Any) -> list[str]:
     return [getattr(provider, "name", None) or "vox"]
 
 
+def _show_branch_groups(provider: Any) -> bool:
+    """The Cairo/all shortcuts only make sense for VOX branches."""
+
+    return (getattr(provider, "name", None) or "vox").lower() == "vox"
+
+
 def _selected_provider(providers: Any, provider: Any, data: dict[str, Any]) -> Any:
     name = data.get("provider_name")
     if name and providers is not None and hasattr(providers, "get"):
@@ -130,8 +137,10 @@ def _window_match(showtime: Showtime, window: str, morning_end_hour: int) -> boo
     return hour < morning_end_hour if window == "morning" else hour >= morning_end_hour
 
 
-async def _all_cinemas_dates(providers: Any, provider: Any) -> list[str]:
-    """Union of every enabled branch's bookable dates."""
+async def _all_cinemas_dates(
+    providers: Any, provider: Any, scope: str | None = None
+) -> list[str]:
+    """Union of every in-scope branch's bookable dates."""
 
     dates: set[str] = set()
     for name in _provider_names(providers, provider):
@@ -141,6 +150,8 @@ async def _all_cinemas_dates(providers: Any, provider: Any) -> list[str]:
         except Exception:
             continue
         for branch in branches:
+            if not branch_in_scope(getattr(branch, "provider", None) or name, branch.id, scope):
+                continue
             try:
                 dates.update(await selected.get_dates(branch.id))
             except Exception:
@@ -203,9 +214,9 @@ async def _dates_from_release(
 
 
 async def _collect_window_showtimes(
-    providers: Any, provider: Any, date: str, query: str
+    providers: Any, provider: Any, date: str, query: str, scope: str | None = None
 ) -> list[dict[str, Any]]:
-    """Fetch the matching movie's showtimes on ``date`` across every branch."""
+    """Fetch the matching movie's showtimes on ``date`` across in-scope branches."""
 
     results: list[dict[str, Any]] = []
     for name in _provider_names(providers, provider):
@@ -215,6 +226,8 @@ async def _collect_window_showtimes(
         except Exception:
             continue
         for branch in branches:
+            if not branch_in_scope(getattr(branch, "provider", None) or name, branch.id, scope):
+                continue
             try:
                 movies = await selected.get_movies(branch.id, date)
             except Exception:
@@ -337,6 +350,8 @@ async def _begin_add(
     await state.set_state(AddWatch.branch)
     await state.update_data(
         branches=branches,
+        provider_name=getattr(provider, "name", None) or settings.provider,
+        branch_groups=_show_branch_groups(provider),
         search_first=search_first,
         supports_seats=getattr(provider, "supports_seats", True),
         seat_counts=getattr(provider, "seat_counts", True),
@@ -360,7 +375,9 @@ async def add_start(
         if not branches:
             await edit(callback, strings.no_data(), retry_keyboard("menu:add"))
             return
-        await edit(callback, strings.choose_branch(), branch_keyboard(branches))
+        await edit(callback, strings.choose_branch(), branch_keyboard(
+            branches, show_groups=_show_branch_groups(provider)
+        ))
         return
     await state.clear()
     await state.set_state(AddWatch.cinema)
@@ -389,7 +406,10 @@ async def search_cmd(
         if query:
             await state.update_data(pending_query=query)
         await message.answer(
-            strings.search_choose_branch(query), reply_markup=branch_keyboard(branches)
+            strings.search_choose_branch(query),
+            reply_markup=branch_keyboard(
+                branches, show_groups=_show_branch_groups(provider)
+            ),
         )
         return
     await state.clear()
@@ -414,7 +434,11 @@ async def add_cmd(
         if not branches:
             await send(message, strings.no_data(), retry_keyboard("menu:add"))
             return
-        await send(message, strings.choose_branch(), branch_keyboard(branches))
+        await send(
+            message,
+            strings.choose_branch(),
+            branch_keyboard(branches, show_groups=_show_branch_groups(provider)),
+        )
         return
     await state.clear()
     await state.set_state(AddWatch.cinema)
@@ -440,7 +464,11 @@ async def search_menu(
         if not branches:
             await edit(callback, strings.no_data(), retry_keyboard("menu:search"))
             return
-        await edit(callback, strings.search_choose_branch(), branch_keyboard(branches))
+        await edit(
+            callback,
+            strings.search_choose_branch(),
+            branch_keyboard(branches, show_groups=_show_branch_groups(provider)),
+        )
         return
     await state.clear()
     await state.set_state(AddWatch.cinema)
@@ -461,8 +489,16 @@ async def cinema_chosen(
     metadata: Any = None,
 ) -> None:
     name = split_cb(callback.data, 2)[1]
-    if name == "all":
-        await _all_cinemas_chosen(callback, state, settings, provider, providers, metadata)
+    if name in {"all", "cairo"}:
+        await _all_cinemas_chosen(
+            callback,
+            state,
+            settings,
+            provider,
+            providers,
+            metadata,
+            scope="cairo" if name == "cairo" else "all",
+        )
         return
     if name not in _provider_names(providers, provider):
         await answer(callback, strings.error_expired(), alert=True)
@@ -480,12 +516,19 @@ async def cinema_chosen(
     await state.update_data(
         provider_name=name,
         branches=branches,
+        branch_groups=_show_branch_groups(selected),
+        all_cinemas=False,
+        branch_scope=None,
         supports_seats=getattr(selected, "supports_seats", True),
         seat_counts=getattr(selected, "seat_counts", True),
     )
     await state.set_state(AddWatch.branch)
     text = strings.search_choose_branch(pending_query) if search_first else strings.choose_branch()
-    await edit(callback, text, branch_keyboard(branches, back_cb="ab:cinema"))
+    await edit(
+        callback,
+        text,
+        branch_keyboard(branches, back_cb="ab:cinema", show_groups=_show_branch_groups(selected)),
+    )
 
 
 async def _all_cinemas_chosen(
@@ -495,16 +538,19 @@ async def _all_cinemas_chosen(
     provider: Any,
     providers: Any,
     metadata: Any = None,
+    scope: str = "all",
 ) -> None:
     await _ack(callback)
     data = await state.get_data()
     query = search.clean_query(data.get("pending_query") or "")
-    await state.update_data(all_cinemas=True)
+    await state.update_data(all_cinemas=True, branch_scope=scope)
     if len(search.normalize(query)) >= 2:
-        await _all_cinemas_show_date(callback, state, provider, providers, metadata)
+        await _all_cinemas_show_date(callback, state, provider, providers, metadata, scope)
         return
     await state.set_state(AddWatch.window_movie)
-    await edit(callback, strings.window_movie_prompt(), back_home_keyboard())
+    await edit(
+        callback, strings.window_movie_prompt(scope), back_home_keyboard()
+    )
 
 
 async def _all_cinemas_show_date(
@@ -513,11 +559,12 @@ async def _all_cinemas_show_date(
     provider: Any,
     providers: Any,
     metadata: Any = None,
+    scope: str = "all",
 ) -> None:
     await edit(callback, strings.loading_branches(), back_home_keyboard())
     data = await state.get_data()
     query = search.clean_query(data.get("pending_query") or "")
-    dates = await _all_cinemas_dates(providers, provider)
+    dates = await _all_cinemas_dates(providers, provider, scope)
     dates = await _dates_from_release(dates, query, providers, provider, metadata)
     if not dates:
         await edit(callback, strings.no_dates(), retry_keyboard("menu:add"))
@@ -526,7 +573,7 @@ async def _all_cinemas_show_date(
     await state.set_state(AddWatch.date)
     await edit(
         callback,
-        strings.choose_date_all_cinemas(),
+        strings.choose_date_all_cinemas(scope),
         date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
     )
 
@@ -540,7 +587,8 @@ async def window_movie_query(
         await send(message, strings.search_too_short(), back_home_keyboard())
         return
     await state.update_data(pending_query=title)
-    dates = await _all_cinemas_dates(providers, provider)
+    scope = (await state.get_data()).get("branch_scope") or "all"
+    dates = await _all_cinemas_dates(providers, provider, scope)
     dates = await _dates_from_release(dates, title, providers, provider, metadata)
     if not dates:
         await send(message, strings.no_dates(), retry_keyboard("menu:add"))
@@ -549,7 +597,7 @@ async def window_movie_query(
     await state.set_state(AddWatch.date)
     await send(
         message,
-        strings.choose_date_all_cinemas(),
+        strings.choose_date_all_cinemas(scope),
         date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
     )
 
@@ -642,7 +690,12 @@ async def confirm_window_watch(
     await edit(
         callback,
         strings.watch_created_window(
-            movie_name, date, window, len(entries), settings.morning_end_hour
+            movie_name,
+            date,
+            window,
+            len(entries),
+            settings.morning_end_hour,
+            data.get("branch_scope"),
         ),
         watch_created_keyboard(
             ids[0], offer_discovery=await _offer_discovery(db, user)
@@ -730,7 +783,9 @@ async def confirm_follow_watch(
     cinemas = len({br.get("provider") for br in branches})
     await edit(
         callback,
-        strings.watch_created_follow(movie_name, len(entries), cinemas),
+        strings.watch_created_follow(
+            movie_name, len(entries), cinemas, data.get("branch_scope")
+        ),
         watch_created_keyboard(
             ids[0], offer_discovery=await _offer_discovery(db, user)
         ),
@@ -747,7 +802,11 @@ async def branches_page(callback: CallbackQuery, state: FSMContext) -> None:
         if data.get("search_first")
         else strings.choose_branch()
     )
-    await edit(callback, text, branch_keyboard(branches, page))
+    await edit(
+        callback,
+        text,
+        branch_keyboard(branches, page, show_groups=data.get("branch_groups", False)),
+    )
     await answer(callback)
 
 
@@ -790,6 +849,27 @@ async def branch_chosen(
     await edit(callback, strings.choose_date(branch["name"]), date_keyboard(dates))
 
 
+@router.callback_query(AddWatch.branch, F.data.startswith("bg:"))
+async def branch_group_chosen(
+    callback: CallbackQuery,
+    state: FSMContext,
+    settings: Settings,
+    provider: Any,
+    providers: Any = None,
+    metadata: Any = None,
+) -> None:
+    """One-tap Cairo / all-branches watch from the branch picker."""
+
+    group = split_cb(callback.data, 2)[1]
+    data = await state.get_data()
+    if group not in {"all", "cairo"} or not data.get("branch_groups"):
+        await answer(callback, strings.error_expired(), alert=True)
+        return
+    await _all_cinemas_chosen(
+        callback, state, settings, provider, providers, metadata, scope=group
+    )
+
+
 @router.callback_query(AddWatch.date, F.data.startswith("dt_p:"))
 async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
@@ -799,7 +879,7 @@ async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
     if data.get("all_cinemas"):
         await edit(
             callback,
-            strings.choose_date_all_cinemas(),
+            strings.choose_date_all_cinemas(data.get("branch_scope")),
             date_keyboard(dates, page, back_cb="ab:cinema", show_new_day=False),
         )
     else:
@@ -886,12 +966,13 @@ async def _all_cinemas_date_chosen(
         return
     chosen = dates[index]
     query = search.clean_query(data.get("pending_query") or "")
+    scope = data.get("branch_scope") or "all"
     await edit(callback, strings.loading_showtimes(), back_home_keyboard())
-    grouped = await _collect_window_showtimes(providers, provider, chosen, query)
+    grouped = await _collect_window_showtimes(providers, provider, chosen, query, scope)
     if not grouped:
         await edit(
             callback,
-            strings.no_showtimes_window(query, chosen),
+            strings.no_showtimes_window(query, chosen, scope),
             retry_keyboard(f"dt:{index}"),
         )
         return
@@ -927,7 +1008,7 @@ async def _all_cinemas_date_chosen(
     await edit(
         callback,
         strings.choose_window(movie_name, chosen, settings.morning_end_hour),
-        window_keyboard(morning, evening, len(grouped)),
+        window_keyboard(morning, evening, len(grouped), scope),
     )
 
 
@@ -1087,14 +1168,20 @@ async def add_back(
             else strings.choose_branch()
         )
         back_cb = "ab:cinema" if data.get("provider_name") else None
-        await edit(callback, text, branch_keyboard(branches, back_cb=back_cb))
+        await edit(
+            callback,
+            text,
+            branch_keyboard(
+                branches, back_cb=back_cb, show_groups=data.get("branch_groups", False)
+            ),
+        )
         return
     if target == "date" and dates and (branch or data.get("all_cinemas")):
         await state.set_state(AddWatch.date)
         if data.get("all_cinemas"):
             await edit(
                 callback,
-                strings.choose_date_all_cinemas(),
+                strings.choose_date_all_cinemas(data.get("branch_scope")),
                 date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
             )
         else:
@@ -1387,6 +1474,7 @@ def _confirm_payload(
     date = data.get("date", "")
     showtime = data.get("showtime", {})
     scope = data.get("scope", "showtime")
+    branch_scope = data.get("branch_scope")
     window = data.get("window")
     selected_format = data.get("format")
     if data.get("follow_all"):
@@ -1413,6 +1501,7 @@ def _confirm_payload(
             supports_seats=supports_seats,
             supports_seat_counts=supports_seat_counts,
             seat_note=seat_note,
+            scope=branch_scope,
         )
         return text, confirm_follow_keyboard()
     if window:
@@ -1429,6 +1518,7 @@ def _confirm_payload(
             branch_count,
             settings.morning_end_hour,
             required_seats,
+            branch_scope,
         )
         return text, confirm_window_keyboard()
     if data.get("new_day"):

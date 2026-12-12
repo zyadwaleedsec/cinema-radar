@@ -137,6 +137,27 @@ def cinema_name(provider: str | None = None) -> str:
     return "فوكس"
 
 
+_VOX_BRANCH_NAMES = {
+    "city-centre-almaza": "سيتي سنتر الماظة",
+    "mall-of-egypt": "مول مصر",
+    "city-centre-alexandria": "سيتي سنتر اسكندرية",
+}
+
+
+def branch_name(provider: str | None, branch_id: str | None, fallback: str = "") -> str:
+    """Prefer the Arabic name we ship for known VOX branches."""
+
+    if (provider or "").lower() in {"", "vox"}:
+        localized = _VOX_BRANCH_NAMES.get(branch_id or "")
+        if localized:
+            return localized
+    return fallback
+
+
+def branch_scope_label(scope: str | None = None) -> str:
+    return "فرعين القاهرة" if scope == "cairo" else "كل فروع فوكس"
+
+
 def format_time(value: str) -> str:
     """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 ص`` / ``10:45 ص`` / ``10:00 م``.
 
@@ -296,7 +317,9 @@ BTN_LANGUAGE = "🗣️ اللغة"
 BTN_ARABIC = "🇪🇬 العربية"
 BTN_ENGLISH = "🇺🇸 English"
 BTN_ALL_CINEMAS = "🌍 كل فروع فوكس"
+BTN_CAIRO_BRANCHES = "🏙️ فرعين القاهرة فقط"
 BTN_FOLLOW_ALL = "🎬 تابع الفيلم في كل فروع فوكس"
+BTN_FOLLOW_CAIRO = "🎬 تابع الفيلم في فرعين القاهرة"
 BTN_CONSENT_ACCEPT = "✅ موافق، ابدأ"
 BTN_CONSENT_DECLINE = "❌ مش موافق"
 BTN_CONSENT_REVIEW = "🔐 راجع الموافقة تاني"
@@ -613,7 +636,9 @@ def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>اختار السينما</b>\n{DIVIDER}",
         "منين تحب تراقب؟",
-        "اختار فرع فوكس،\nأو <b>كل فروع فوكس</b> لو عايز الفيلم في كل الفروع.",
+        "اختار فرع فوكس،\n"
+        "أو <b>فرعين القاهرة فقط</b>،\n"
+        "أو <b>كل فروع فوكس</b>.",
     )
 
 
@@ -688,26 +713,32 @@ def confirm_window(
     branch_count: int,
     morning_end_hour: int = 17,
     required_seats: int = 1,
+    scope: str | None = None,
 ) -> str:
     return _blocks(
         f"🎬 <b>{esc(movie)}</b> · 📅 {relative_date(date)}\n{DIVIDER}",
         f"{window_label(window, morning_end_hour)}\n"
         f"{_branches(branch_count)}\n"
         f"{required_seats_line(required_seats)}",
-        "هنراقب كل الحفلات المتاحة في الفترة دي في كل فروع فوكس،\n"
+        f"هنراقب كل الحفلات المتاحة في الفترة دي في {branch_scope_label(scope)}،\n"
         "وأول ما حفلة جديدة تفتح أو كرسي يرجع هتوصلك رسالة.",
         "تأكد المراقبة؟",
     )
 
 
 def watch_created_window(
-    movie: str, date: str, window: str, branch_count: int, morning_end_hour: int = 17
+    movie: str,
+    date: str,
+    window: str,
+    branch_count: int,
+    morning_end_hour: int = 17,
+    scope: str | None = None,
 ) -> str:
     return _blocks(
         f"✅ <b>المراقبة شغالة</b>\n{DIVIDER}",
         f"{esc(movie)}\n"
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
-        f"كل فروع فوكس ({_branches(branch_count)})",
+        f"{branch_scope_label(scope)} ({_branches(branch_count)})",
         "أول ما يفتح حجز أو يظهر وقت جديد في الفترة دي،\nهتوصلك رسالة.",
     )
 
@@ -720,9 +751,10 @@ def confirm_follow_all(
     supports_seats: bool = True,
     supports_seat_counts: bool = True,
     seat_note: str = "",
+    scope: str | None = None,
 ) -> str:
     lines = [
-        f"🎬 <b>متابعة الفيلم في كل فروع فوكس</b>\n{DIVIDER}",
+        f"🎬 <b>متابعة الفيلم في {branch_scope_label(scope)}</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)}",
         "🔔 هنبعتلك عند أي تغيير في أي حفلة:\n"
         "• حفلة جديدة تتضاف\n"
@@ -743,24 +775,29 @@ def confirm_follow_all(
 
 
 def follow_scope_label(branches: int) -> str:
-    return f"{relative_date('*')} — {follow_branch_label(branches)} في كل فروع فوكس"
+    return f"{relative_date('*')} — {follow_branch_label(branches)} في فروع فوكس"
 
 
-def watch_created_follow(movie: str, branches: int, cinemas: int) -> str:
+def watch_created_follow(
+    movie: str,
+    branches: int,
+    cinemas: int,
+    scope: str | None = None,
+) -> str:
     return _blocks(
         f"✅ <b>المتابعة اشتغلت</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>",
         f"🌍 {_branches(branches)}",
-        "هنراقب كل حفلة في فروع فوكس.",
+        f"هنراقب كل حفلة في {branch_scope_label(scope)}.",
         "أول ما يحصل أي تغيير هتوصلك رسالة.",
         "تقدر تغيّر نوع التنبيه أو توقف المتابعة من <b>🎟️ مراقباتي</b>.",
     )
 
 
-def no_showtimes_window(movie: str, date: str) -> str:
+def no_showtimes_window(movie: str, date: str, scope: str | None = None) -> str:
     return _blocks(
         "🍿 <b>مفيش حفلات</b>",
-        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في أي فرع فوكس.",
+        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في {branch_scope_label(scope)}.",
         "جرّب يوم تاني أو فترة تانية.",
     )
 
@@ -769,7 +806,8 @@ def choose_branch() -> str:
     return _blocks(
         step_header(1, 4, "الفرع"),
         "🏢 <b>اختار الفرع</b>",
-        "منين تحب نبدأ؟",
+        "منين تحب نبدأ؟\n"
+        "أو من تحت: <b>فرعين القاهرة فقط</b> أو <b>كل فروع فوكس</b>.",
     )
 
 
@@ -943,17 +981,17 @@ def loading_showtimes() -> str:
     )
 
 
-def window_movie_prompt() -> str:
+def window_movie_prompt(scope: str | None = None) -> str:
     return _blocks(
         "🔎 <b>اكتب اسم الفيلم</b>",
-        "اكتب اسم الفيلم اللي عايز تراقبه في كل فروع فوكس (عربي أو إنجليزي).",
+        f"اكتب اسم الفيلم اللي عايز تراقبه في {branch_scope_label(scope)} (عربي أو إنجليزي).",
     )
 
 
-def choose_date_all_cinemas() -> str:
+def choose_date_all_cinemas(scope: str | None = None) -> str:
     return _blocks(
         "📅 <b>اختار اليوم</b>",
-        "اختار اليوم اللي عايز تراقب فيه في كل فروع فوكس.",
+        f"اختار اليوم اللي عايز تراقب فيه في {branch_scope_label(scope)}.",
     )
 
 
@@ -1824,8 +1862,15 @@ def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
     )
 
 
-def advanced_settings_text(branch_count: int, delivery: str | None = "instant") -> str:
-    branches = "كل فروع فوكس" if branch_count == 0 else _branches(branch_count)
+def advanced_settings_text(
+    branch_count: int, delivery: str | None = "instant", cairo_only: bool = False
+) -> str:
+    if branch_count == 0:
+        branches = "كل فروع فوكس"
+    elif cairo_only:
+        branches = "فرعين القاهرة فقط"
+    else:
+        branches = _branches(branch_count)
     return _blocks(
         f"⚙️ <b>خيارات متقدمة</b>\n{DIVIDER}",
         _stack("<b>📍 فروع فوكس المفضلة</b>", f"الحالي: {esc(branches)}"),
@@ -1838,7 +1883,10 @@ def advanced_settings_text(branch_count: int, delivery: str | None = "instant") 
 def choose_branches_text() -> str:
     return _blocks(
         "🏢 <b>اختار فروع فوكس</b>",
-        "منين تحب توصلك تنبيهات الأفلام والمواعيد؟\nتقدر تختار أكتر من فرع، أو تسيبها كلها.",
+        "منين تحب توصلك تنبيهات الأفلام والمواعيد؟\n"
+        "تقدر تختار فرع أو أكتر،\n"
+        "أو <b>فرعين القاهرة فقط</b>،\n"
+        "أو <b>كل فروع فوكس</b>.",
     )
 
 

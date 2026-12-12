@@ -9,6 +9,29 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.2.0] - 2026-12-12
+
+### Added
+
+- **"فرعين القاهرة فقط" one-tap shortcut.** The add-watch branch picker now
+  lists the three VOX branches first, then the two-branch Cairo shortcut, then
+  "كل فروع فوكس". The Cairo group is City Centre Almaza and Mall of Egypt only;
+  Alexandria is never included.
+- **The same shortcut in Settings → favourite branches.** "فرعين القاهرة فقط"
+  selects the two Cairo branches and the advanced screen shows that label.
+  Choosing "كل فروع فوكس" clears the saved filter (every branch), and manually
+  selecting every branch is normalised the same way.
+- **Scoped confirmations and empty states.** Window, follow and no-showtime
+  screens name the chosen scope (فرعين القاهرة / كل فروع فوكس) instead of
+  always saying "every VOX branch".
+- **Scoped all-cinema searches.** The Cairo shortcut filters both the date strip
+  and the collected showtimes to the two Cairo branches.
+
+### Notes
+
+- The branch preference still applies to discovery alerts only. Existing
+  watches keep their own branches, and the shortcut never edits them.
+
 ## [5.1.1] - 2026-12-12
 
 ### Fixed
