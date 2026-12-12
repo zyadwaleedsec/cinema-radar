@@ -279,7 +279,11 @@ def branch_keyboard(
 
 
 def date_keyboard(
-    dates: list[str], page: int = 0, back_cb: str = "ab:branch", show_new_day: bool = True
+    dates: list[str],
+    page: int = 0,
+    back_cb: str = "ab:branch",
+    show_new_day: bool = True,
+    new_day_cb: str = "nd:start",
 ) -> Any:
     rows, _ = paginate(dates, page, "dt", lambda d: strings.relative_date(d))
     # ``paginate`` appends a trailing Home row; drop it so the new-day option
@@ -287,7 +291,16 @@ def date_keyboard(
     if rows and rows[-1] and getattr(rows[-1][0], "callback_data", None) == "menu:home":
         rows = rows[:-1]
     if show_new_day:
-        rows.append([_btn(strings.BTN_WATCH_NEW_DAY, "nd:start")])
+        rows.append([_btn(strings.BTN_WATCH_NEW_DAY, new_day_cb)])
+    return _markup(_with_back(rows, back_cb))
+
+
+def cairo_movie_keyboard(
+    movies: list[Any], page: int = 0, back_cb: str = "ab:branch"
+) -> Any:
+    """Movie list for the Cairo pair; each row already carries its branches."""
+
+    rows, _ = paginate(movies, page, "wm", lambda m: str(_field(m, "button_label") or _field(m, "name")))
     return _markup(_with_back(rows, back_cb))
 
 
@@ -392,6 +405,15 @@ def confirm_new_day_keyboard() -> Any:
         [
             [_btn(strings.BTN_CONFIRM, "add:confirm", style="success")],
             [_btn(strings.BTN_BACK, "ab:movie"), _btn(strings.BTN_HOME, "menu:home")],
+        ]
+    )
+
+
+def confirm_cairo_new_day_keyboard() -> Any:
+    return _markup(
+        [
+            [_btn(strings.BTN_CONFIRM, "add:confirm_cairo", style="success")],
+            [_btn(strings.BTN_BACK, "ab:date"), _btn(strings.BTN_HOME, "menu:home")],
         ]
     )
 

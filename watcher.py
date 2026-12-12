@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import search
+from branch_scopes import branch_in_scope
 from cache import Cache, alert_key, snapshot_key
 from config import Settings
 from db import Database
@@ -630,6 +631,8 @@ class Watcher:
             movie_name = str(rows[0].get("movie_name") or "")
             if not movie_name:
                 continue
+            scope = str(rows[0].get("group_scope") or "all")
+            alert_mode = str(rows[0].get("alert_mode") or MODE_ALL)
             for provider_name in supported or [rows[0]["provider"]]:
                 provider = self.providers.get(provider_name)
                 try:
@@ -638,6 +641,8 @@ class Watcher:
                     continue
                 for branch in branches:
                     if (provider_name, branch.id) in known:
+                        continue
+                    if not branch_in_scope(provider_name, branch.id, scope):
                         continue
                     movie = await self._find_movie(
                         provider, branch.id, movie_name, today
@@ -660,6 +665,8 @@ class Watcher:
                         synopsis=movie.synopsis or rows[0].get("synopsis"),
                         trailer_url=movie.trailer_url,
                         imax_status=movie.imax_status,
+                        alert_mode=alert_mode,
+                        group_scope=scope,
                     )
                     known.add((provider_name, branch.id))
                     if added is not None:

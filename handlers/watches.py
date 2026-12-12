@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, Message
 import i18n
 import search
 import strings
-from branch_scopes import branch_in_scope
+from branch_scopes import CAIRO_BRANCH_IDS, branch_in_scope
 from cache import branches_key, dates_key, movies_key, showtimes_key
 from config import Settings
 from db import Database, DuplicateWatch, WatchLimitReached
@@ -26,7 +26,9 @@ from keyboards import (
     WATCH_PAGE_SIZE,
     back_home_keyboard,
     branch_keyboard,
+    cairo_movie_keyboard,
     cinema_keyboard,
+    confirm_cairo_new_day_keyboard,
     confirm_follow_keyboard,
     confirm_keyboard,
     confirm_new_day_keyboard,
@@ -268,6 +270,195 @@ async def _collect_window_showtimes(
                 }
             )
     return results
+
+
+def _movie_payload(movie: Any) -> dict[str, Any]:
+    """Normalise a provider movie to the dict shape stored in the FSM."""
+
+    return dict(movie) if isinstance(movie, dict) else dict(movie.__dict__)
+
+
+async def _scoped_branch_entries(
+    providers: Any, provider: Any, scope: str
+) -> list[tuple[str, Any, Any]]:
+    """In-scope branches in a stable Cairo-first order."""
+
+    entries: list[tuple[str, Any, Any]] = []
+    for name in _provider_names(providers, provider):
+        selected = _selected_provider(providers, provider, {"provider_name": name})
+        try:
+            branches = await selected.get_branches()
+        except Exception:
+            continue
+        for branch in branches:
+            provider_name = getattr(branch, "provider", None) or name
+            if branch_in_scope(provider_name, branch.id, scope):
+                entries.append((name, selected, branch))
+    if scope == "cairo":
+        order = {branch_id: index for index, branch_id in enumerate(CAIRO_BRANCH_IDS)}
+        entries.sort(key=lambda item: order.get(item[2].id, len(order)))
+    return entries
+
+
+async def _cairo_movie_catalog(
+    providers: Any, provider: Any
+) -> tuple[list[dict[str, Any]], list[str], bool]:
+    """Every movie listed in the Cairo pair, deduplicated across branches.
+
+    Returns ``(movies, unreachable_labels, complete)``.  ``complete`` is false
+    when at least one Cairo branch could not be read, so the UI never claims a
+    film is "only in one branch" just because the other branch was down.
+    """
+
+    entries = await _scoped_branch_entries(providers, provider, "cairo")
+    catalog: dict[str, dict[str, Any]] = {}
+    unreachable: list[str] = []
+    reachable = 0
+    for name, selected, branch in entries:
+        provider_name = getattr(branch, "provider", None) or name
+        label = strings.branch_short_name(
+            provider_name, branch.id, str(getattr(branch, "name", "") or branch.id)
+        )
+        try:
+            dates = await selected.get_dates(branch.id)
+        except Exception:
+            dates = []
+        if not dates:
+            unreachable.append(label)
+            continue
+        try:
+            movies = await selected.get_branch_movies(branch.id)
+        except Exception:
+            unreachable.append(label)
+            continue
+        reachable += 1
+        branch_key = f"{provider_name}:{branch.id}"
+        for movie in movies or []:
+            payload = _movie_payload(movie)
+            title = str(payload.get("name") or "")
+            key = search.normalize(title) or str(payload.get("id") or "")
+            if not key:
+                continue
+            item = catalog.setdefault(
+                key,
+                {
+                    "movie": payload,
+                    "branch_keys": [],
+                    "branch_names": [],
+                    "by_branch": {},
+                },
+            )
+            if branch_key in item["by_branch"]:
+                continue
+            item["branch_keys"].append(branch_key)
+            item["branch_names"].append(label)
+            item["by_branch"][branch_key] = payload
+    complete = bool(entries) and reachable == len(entries) and not unreachable
+    movies = sorted(
+        catalog.values(), key=lambda item: search.normalize(str(item["movie"].get("name") or ""))
+    )
+    for item in movies:
+        tag = strings.cairo_movie_tag(item["branch_names"], complete)
+        label = f"{item['movie'].get('name', '')} · {tag}"
+        # Telegram rejects button labels over 64 characters.
+        item["button_label"] = label if len(label) <= 60 else label[:59] + "…"
+    return movies, unreachable, complete
+
+
+async def _collect_movie_showtimes(
+    providers: Any,
+    provider: Any,
+    date: str,
+    movie: dict[str, Any],
+    scope: str | None = None,
+) -> list[dict[str, Any]]:
+    """Exact-movie showtimes across the scoped branches (no fuzzy search)."""
+
+    movie_id = str(movie.get("id") or "")
+    movie_name = search.normalize(str(movie.get("name") or ""))
+    results: list[dict[str, Any]] = []
+    for name, selected, branch in await _scoped_branch_entries(providers, provider, scope or "all"):
+        try:
+            movies = await selected.get_movies(branch.id, date)
+        except Exception:
+            continue
+        local = next(
+            (
+                candidate
+                for candidate in movies or []
+                if (movie_id and str(candidate.id) == movie_id)
+                or (
+                    movie_name
+                    and search.normalize(str(candidate.name or "")) == movie_name
+                )
+            ),
+            None,
+        )
+        if local is None:
+            continue
+        try:
+            shows = await selected.get_showtimes(branch.id, date, movie_id=local.id)
+        except Exception:
+            continue
+        movie_shows = [
+            show
+            for show in shows
+            if show.movie_id == local.id or show.movie_name == local.name
+        ]
+        if not movie_shows:
+            continue
+        results.append(
+            {
+                "branch_id": branch.id,
+                "branch_name": strings.branch_name(
+                    getattr(branch, "provider", None) or name,
+                    branch.id,
+                    str(getattr(branch, "name", "") or branch.id),
+                ),
+                "provider": name,
+                "movie_id": local.id,
+                "movie_name": local.name,
+                "showtimes": movie_shows,
+            }
+        )
+    return results
+
+
+def _cairo_note(
+    item: dict[str, Any], unreachable: list[str], complete: bool
+) -> str:
+    return strings.cairo_availability(item.get("branch_names") or [], complete, unreachable)
+
+
+async def _resolve_cairo_movie(
+    providers: Any, provider: Any, data: dict[str, Any]
+) -> tuple[dict[str, Any], str] | None:
+    """Resolve a typed query to the exact Cairo listing used by new-day watches."""
+
+    query = search.clean_query(data.get("pending_query") or data.get("movie_name") or "")
+    if len(search.normalize(query)) < 2:
+        return None
+    catalog = data.get("cairo_movies")
+    if catalog:
+        movies = [item["movie"] for item in catalog]
+        hits = search.rank(query, movies, key=lambda movie: movie.get("name", ""), limit=1, min_score=0.9)
+        if not hits:
+            return None
+        chosen = next(
+            item for item in catalog if item["movie"].get("id") == hits[0].item.get("id")
+        )
+        return chosen["movie"], _cairo_note(
+            chosen, data.get("cairo_unreachable") or [], bool(data.get("cairo_complete", True))
+        )
+    movies, unreachable, complete = await _cairo_movie_catalog(providers, provider)
+    flat = [item["movie"] for item in movies]
+    hits = search.rank(query, flat, key=lambda movie: movie.get("name", ""), limit=1, min_score=0.9)
+    if not hits:
+        return None
+    chosen = next(
+        item for item in movies if item["movie"].get("id") == hits[0].item.get("id")
+    )
+    return chosen["movie"], _cairo_note(chosen, unreachable, complete)
 
 
 def _parse_branch_suffix(
@@ -537,6 +728,48 @@ async def cinema_chosen(
     )
 
 
+async def _show_cairo_movie_list(
+    callback: CallbackQuery,
+    state: FSMContext,
+    provider: Any,
+    providers: Any,
+    data: dict[str, Any] | None = None,
+    page: int = 0,
+) -> None:
+    """The Cairo shortcut opens a real movie list instead of a search prompt."""
+
+    await edit(callback, strings.loading_branches(), back_home_keyboard())
+    data = data if data is not None else await state.get_data()
+    back_cb = data.get("all_cinemas_back") or (
+        "ab:cinema" if _multi_provider(providers, provider) else "ab:branch"
+    )
+    movies, unreachable, complete = await _cairo_movie_catalog(providers, provider)
+    await state.set_state(AddWatch.window_movie)
+    if not movies:
+        await state.update_data(cairo_movies=[], cairo_unreachable=unreachable)
+        await edit(
+            callback,
+            strings.cairo_movies_unavailable(unreachable),
+            retry_keyboard("wm_refresh", back_cb),
+        )
+        return
+    await state.update_data(
+        cairo_movies=movies,
+        cairo_unreachable=unreachable,
+        cairo_complete=complete,
+        cairo_movies_back=back_cb,
+        cairo_page=page,
+        window_movie=None,
+        window_movie_branches={},
+        cairo_note="",
+    )
+    await edit(
+        callback,
+        strings.cairo_movie_list(unreachable),
+        cairo_movie_keyboard(movies, page, back_cb),
+    )
+
+
 async def _all_cinemas_chosen(
     callback: CallbackQuery,
     state: FSMContext,
@@ -554,6 +787,9 @@ async def _all_cinemas_chosen(
     if len(search.normalize(query)) >= 2:
         await _all_cinemas_show_date(callback, state, provider, providers, metadata, scope)
         return
+    if scope == "cairo":
+        await _show_cairo_movie_list(callback, state, provider, providers, data)
+        return
     await state.set_state(AddWatch.window_movie)
     await edit(
         callback, strings.window_movie_prompt(scope), back_home_keyboard()
@@ -570,21 +806,32 @@ async def _all_cinemas_show_date(
 ) -> None:
     await edit(callback, strings.loading_branches(), back_home_keyboard())
     data = await state.get_data()
+    cairo = scope == "cairo"
     query = search.clean_query(data.get("pending_query") or "")
     dates = await _all_cinemas_dates(providers, provider, scope)
     dates = await _dates_from_release(dates, query, providers, provider, metadata)
     if not dates:
         await edit(callback, strings.no_dates(), retry_keyboard("menu:add"))
         return
-    await state.update_data(dates=dates)
+    movie = data.get("window_movie") or {}
+    back_cb = data.get("all_cinemas_back", "ab:cinema")
+    if cairo and data.get("cairo_movies"):
+        back_cb = "wm_back"
+    await state.update_data(dates=dates, cairo_dates_back=back_cb)
     await state.set_state(AddWatch.date)
+    text = (
+        strings.choose_date_cairo_movie(movie.get("name", ""), data.get("cairo_note", ""))
+        if movie
+        else strings.choose_date_all_cinemas(scope)
+    )
     await edit(
         callback,
-        strings.choose_date_all_cinemas(scope),
+        text,
         date_keyboard(
             dates,
-            back_cb=data.get("all_cinemas_back", "ab:cinema"),
-            show_new_day=False,
+            back_cb=back_cb,
+            show_new_day=cairo,
+            new_day_cb="nd:cairo",
         ),
     )
 
@@ -597,22 +844,122 @@ async def window_movie_query(
     if len(search.normalize(title)) < 2:
         await send(message, strings.search_too_short(), back_home_keyboard())
         return
-    await state.update_data(pending_query=title)
-    scope = (await state.get_data()).get("branch_scope") or "all"
+    await state.update_data(
+        pending_query=title,
+        window_movie=None,
+        window_movie_branches={},
+        cairo_note="",
+    )
+    data = await state.get_data()
+    scope = data.get("branch_scope") or "all"
+    cairo = scope == "cairo"
     dates = await _all_cinemas_dates(providers, provider, scope)
     dates = await _dates_from_release(dates, title, providers, provider, metadata)
     if not dates:
         await send(message, strings.no_dates(), retry_keyboard("menu:add"))
         return
-    await state.update_data(dates=dates)
+    back_cb = (
+        "wm_back"
+        if cairo and data.get("cairo_movies")
+        else data.get("all_cinemas_back", "ab:cinema")
+    )
+    await state.update_data(dates=dates, cairo_dates_back=back_cb)
     await state.set_state(AddWatch.date)
     await send(
         message,
         strings.choose_date_all_cinemas(scope),
         date_keyboard(
             dates,
-            back_cb=(await state.get_data()).get("all_cinemas_back", "ab:cinema"),
-            show_new_day=False,
+            back_cb=back_cb,
+            show_new_day=cairo,
+            new_day_cb="nd:cairo",
+        ),
+    )
+
+
+@router.callback_query(AddWatch.window_movie, F.data.startswith("wm_p:"))
+async def cairo_movies_page(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    movies = data.get("cairo_movies") or []
+    page = int_part(callback.data, 1, 2) or 0
+    await edit(
+        callback,
+        strings.cairo_movie_list(data.get("cairo_unreachable") or []),
+        cairo_movie_keyboard(
+            movies, page, data.get("cairo_movies_back", "ab:branch")
+        ),
+    )
+    await answer(callback)
+
+
+@router.callback_query(AddWatch.window_movie, F.data == "wm_refresh")
+async def cairo_movies_refresh(
+    callback: CallbackQuery,
+    state: FSMContext,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    await answer(callback)
+    await _show_cairo_movie_list(callback, state, provider, providers)
+
+
+@router.callback_query(AddWatch.window_movie, F.data.startswith("wm:"))
+async def cairo_movie_chosen(
+    callback: CallbackQuery,
+    state: FSMContext,
+    provider: Any,
+    providers: Any = None,
+    metadata: Any = None,
+) -> None:
+    await _ack(callback)
+    data = await state.get_data()
+    movies = data.get("cairo_movies") or []
+    index = int_part(callback.data, 1, 2) or 0
+    if not (0 <= index < len(movies)):
+        await answer(callback, strings.error_expired(), alert=True)
+        return
+    item = movies[index]
+    movie = dict(item.get("movie") or {})
+    if not movie:
+        await answer(callback, strings.error_expired(), alert=True)
+        return
+    await state.update_data(
+        window_movie=movie,
+        window_movie_branches=item.get("by_branch") or {},
+        movie_name=movie.get("name", ""),
+        pending_query=movie.get("name", ""),
+        cairo_note=_cairo_note(
+            item,
+            data.get("cairo_unreachable") or [],
+            bool(data.get("cairo_complete", True)),
+        ),
+    )
+    await _all_cinemas_show_date(
+        callback, state, provider, providers, metadata, "cairo"
+    )
+
+
+@router.callback_query(AddWatch.date, F.data == "wm_back")
+@router.callback_query(AddWatch.window_movie, F.data == "wm_back")
+async def cairo_movies_back(
+    callback: CallbackQuery,
+    state: FSMContext,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    await answer(callback)
+    data = await state.get_data()
+    movies = data.get("cairo_movies") or []
+    if not movies:
+        await _show_cairo_movie_list(callback, state, provider, providers, data)
+        return
+    page = int(data.get("cairo_page") or 0)
+    await state.set_state(AddWatch.window_movie)
+    await edit(
+        callback,
+        strings.cairo_movie_list(data.get("cairo_unreachable") or []),
+        cairo_movie_keyboard(
+            movies, page, data.get("cairo_movies_back", "ab:branch")
         ),
     )
 
@@ -673,6 +1020,7 @@ async def confirm_window_watch(
                 "hall_type": "*",
                 "scope": "movie",
                 "group_id": group_id,
+                "group_scope": data.get("branch_scope") or "all",
                 "time_window": window,
                 "required_seats": required_seats,
                 "expires_at": day_end_iso(date, settings.timezone),
@@ -702,16 +1050,19 @@ async def confirm_window_watch(
         await state.clear()
         return
     await state.clear()
+    text = strings.watch_created_window(
+        movie_name,
+        date,
+        window,
+        len(entries),
+        settings.morning_end_hour,
+        data.get("branch_scope"),
+    )
+    if data.get("cairo_note"):
+        text = f"{text}\n\n{data['cairo_note']}"
     await edit(
         callback,
-        strings.watch_created_window(
-            movie_name,
-            date,
-            window,
-            len(entries),
-            settings.morning_end_hour,
-            data.get("branch_scope"),
-        ),
+        text,
         watch_created_keyboard(
             ids[0], offer_discovery=await _offer_discovery(db, user)
         ),
@@ -771,6 +1122,7 @@ async def confirm_follow_watch(
             "scope": "movie_all_dates",
             "alert_mode": "all",
             "group_id": group_id,
+            "group_scope": data.get("branch_scope") or "all",
             "required_seats": required_seats,
             "follow_all": 1,
             "poster_url": details.get("poster_url"),
@@ -796,11 +1148,14 @@ async def confirm_follow_watch(
         return
     await state.clear()
     cinemas = len({br.get("provider") for br in branches})
+    text = strings.watch_created_follow(
+        movie_name, len(entries), cinemas, data.get("branch_scope")
+    )
+    if data.get("cairo_note"):
+        text = f"{text}\n\n{data['cairo_note']}"
     await edit(
         callback,
-        strings.watch_created_follow(
-            movie_name, len(entries), cinemas, data.get("branch_scope")
-        ),
+        text,
         watch_created_keyboard(
             ids[0], offer_discovery=await _offer_discovery(db, user)
         ),
@@ -892,14 +1247,26 @@ async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
     branch = data.get("branch", {})
     page = int_part(callback.data, 1, 2) or 0
     if data.get("all_cinemas"):
+        scope = data.get("branch_scope")
+        cairo = scope == "cairo"
+        movie = data.get("window_movie") or {}
+        text = (
+            strings.choose_date_cairo_movie(
+                movie.get("name", ""), data.get("cairo_note", "")
+            )
+            if movie
+            else strings.choose_date_all_cinemas(scope)
+        )
         await edit(
             callback,
-            strings.choose_date_all_cinemas(data.get("branch_scope")),
+            text,
             date_keyboard(
                 dates,
                 page,
-                back_cb=data.get("all_cinemas_back", "ab:cinema"),
-                show_new_day=False,
+                back_cb=data.get("cairo_dates_back")
+                or data.get("all_cinemas_back", "ab:cinema"),
+                show_new_day=cairo,
+                new_day_cb="nd:cairo",
             ),
         )
     else:
@@ -971,6 +1338,182 @@ async def new_day_start(
     )
 
 
+@router.callback_query(AddWatch.date, F.data == "nd:cairo")
+async def cairo_new_day_start(
+    callback: CallbackQuery,
+    state: FSMContext,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    """Confirm a grouped new-day watch for the two Cairo branches."""
+
+    await _ack(callback)
+    data = await state.get_data()
+    if data.get("branch_scope") != "cairo" or not data.get("all_cinemas"):
+        await answer(callback, strings.error_expired(), alert=True)
+        return
+    movie = data.get("window_movie") or {}
+    note = data.get("cairo_note") or ""
+    if not movie:
+        resolved = await _resolve_cairo_movie(providers, provider, data)
+        if resolved is None:
+            await edit(
+                callback,
+                strings.cairo_movie_not_found(
+                    data.get("pending_query") or data.get("movie_name") or ""
+                ),
+                retry_keyboard("nd:cairo", "ab:date"),
+            )
+            return
+        movie, note = resolved
+        await state.update_data(window_movie=movie, movie_name=movie.get("name", ""))
+    await state.update_data(cairo_note=note)
+    await edit(
+        callback,
+        strings.confirm_new_day_cairo(movie.get("name", ""), note),
+        confirm_cairo_new_day_keyboard(),
+    )
+
+
+async def _merge_cairo_group(
+    db: Database,
+    user_id: int,
+    watch_limit: int,
+    entries: list[dict[str, Any]],
+    group_id: str,
+) -> list[int]:
+    """Fold any existing all-dates rows into the Cairo new-day group."""
+
+    ids: list[int] = []
+    for entry in entries:
+        existing = await db.find_watch_by_key(
+            user_id=user_id,
+            provider=entry["provider"],
+            branch_id=entry["branch_id"],
+            date="*",
+            movie_id=entry["movie_id"],
+            showtime="*",
+            hall_type=None,
+        )
+        if existing is None:
+            new_id = await db.add_follow_watch(
+                user_id=user_id,
+                group_id=group_id,
+                provider=entry["provider"],
+                branch_id=entry["branch_id"],
+                branch_name=entry["branch_name"],
+                movie_id=entry["movie_id"],
+                movie_name=entry["movie_name"],
+                required_seats=entry.get("required_seats", 1),
+                alert_mode="new_date",
+                group_scope="cairo",
+            )
+            if new_id is not None:
+                ids.append(new_id)
+            continue
+        if not bool(existing.get("active")) and (
+            await db.count_active_watches(user_id) >= watch_limit
+        ):
+            raise WatchLimitReached
+        await db.attach_to_group(
+            int(existing["id"]),
+            user_id,
+            group_id,
+            alert_mode="new_date",
+            group_scope="cairo",
+            required_seats=int(entry.get("required_seats", 1)),
+            reset_baseline=not bool(existing.get("active")),
+        )
+        ids.append(int(existing["id"]))
+    if not ids:
+        raise DuplicateWatch
+    return ids
+
+
+@router.callback_query(AddWatch.date, F.data == "add:confirm_cairo")
+async def confirm_cairo_new_day(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+    provider: Any,
+    providers: Any = None,
+) -> None:
+    await _ack(callback)
+    data = await state.get_data()
+    movie = data.get("window_movie") or {}
+    if not movie or data.get("branch_scope") != "cairo":
+        await edit(callback, strings.error_expired(), back_home_keyboard())
+        await state.clear()
+        return
+    entries_branches = await _scoped_branch_entries(providers, provider, "cairo")
+    if not entries_branches:
+        await edit(callback, strings.cairo_movies_unavailable([]), back_home_keyboard())
+        await state.clear()
+        return
+    user = await db.get_or_create_user(
+        callback.from_user.id, watch_limit=settings.free_watch_limit
+    )
+    group_id = secrets.token_urlsafe(16)
+    by_branch = data.get("window_movie_branches") or {}
+    entries: list[dict[str, Any]] = []
+    for name, _selected, branch in entries_branches:
+        provider_name = getattr(branch, "provider", None) or name
+        branch_key = f"{provider_name}:{branch.id}"
+        local = by_branch.get(branch_key) or movie
+        entries.append(
+            {
+                "provider": provider_name,
+                "branch_id": branch.id,
+                "branch_name": strings.branch_name(
+                    provider_name,
+                    branch.id,
+                    str(getattr(branch, "name", "") or branch.id),
+                ),
+                "date": "*",
+                "movie_id": local.get("id") or movie.get("id", ""),
+                "movie_name": local.get("name") or movie.get("name", ""),
+                "showtime": "*",
+                "hall_type": "*",
+                "scope": "movie_all_dates",
+                "alert_mode": "new_date",
+                "group_id": group_id,
+                "group_scope": "cairo",
+                "required_seats": 1,
+                "follow_all": 1,
+            }
+        )
+    try:
+        ids = await db.add_watch_group(
+            int(user["id"]), int(user["watch_limit"]), entries
+        )
+    except WatchLimitReached:
+        await _show_watch_limit(callback, state, user, settings)
+        return
+    except DuplicateWatch:
+        try:
+            ids = await _merge_cairo_group(
+                db, int(user["id"]), int(user["watch_limit"]), entries, group_id
+            )
+        except WatchLimitReached:
+            await _show_watch_limit(callback, state, user, settings)
+            return
+        except DuplicateWatch:
+            await edit(callback, strings.duplicate_watch())
+            await state.clear()
+            return
+    await state.clear()
+    await edit(
+        callback,
+        strings.watch_created_new_day_cairo(
+            movie.get("name", ""), data.get("cairo_note", "")
+        ),
+        watch_created_keyboard(
+            ids[0], offer_discovery=await _offer_discovery(db, user)
+        ),
+    )
+
+
 async def _all_cinemas_date_chosen(
     callback: CallbackQuery,
     state: FSMContext,
@@ -987,16 +1530,31 @@ async def _all_cinemas_date_chosen(
     chosen = dates[index]
     query = search.clean_query(data.get("pending_query") or "")
     scope = data.get("branch_scope") or "all"
+    movie = data.get("window_movie") or {}
     await edit(callback, strings.loading_showtimes(), back_home_keyboard())
-    grouped = await _collect_window_showtimes(providers, provider, chosen, query, scope)
+    if movie:
+        grouped = await _collect_movie_showtimes(
+            providers, provider, chosen, movie, scope
+        )
+    else:
+        grouped = await _collect_window_showtimes(
+            providers, provider, chosen, query, scope
+        )
     if not grouped:
         await edit(
             callback,
-            strings.no_showtimes_window(query, chosen, scope),
+            strings.no_showtimes_window(
+                movie.get("name") or query, chosen, scope
+            ),
             retry_keyboard(f"dt:{index}"),
         )
         return
     movie_name = grouped[0]["movie_name"]
+    note = data.get("cairo_note") or ""
+    if scope == "cairo" and not note and len(grouped) == 1:
+        # A typed search never went through the Cairo list; be explicit that
+        # the chosen day only has the movie at one of the two branches.
+        note = strings.cairo_single_branch_notice(grouped[0]["branch_name"])
     morning = sum(
         1
         for br in grouped
@@ -1023,6 +1581,7 @@ async def _all_cinemas_date_chosen(
         follow_all=False,
         supports_seats=supports_seats,
         seat_counts=supports_seat_counts,
+        cairo_note=note,
     )
     await state.set_state(AddWatch.window)
     await edit(
@@ -1220,13 +1779,25 @@ async def add_back(
     if target == "date" and dates and (branch or data.get("all_cinemas")):
         await state.set_state(AddWatch.date)
         if data.get("all_cinemas"):
+            scope = data.get("branch_scope")
+            cairo = scope == "cairo"
+            movie = data.get("window_movie") or {}
+            text = (
+                strings.choose_date_cairo_movie(
+                    movie.get("name", ""), data.get("cairo_note", "")
+                )
+                if movie
+                else strings.choose_date_all_cinemas(scope)
+            )
             await edit(
                 callback,
-                strings.choose_date_all_cinemas(data.get("branch_scope")),
+                text,
                 date_keyboard(
                     dates,
-                    back_cb=data.get("all_cinemas_back", "ab:cinema"),
-                    show_new_day=False,
+                    back_cb=data.get("cairo_dates_back")
+                    or data.get("all_cinemas_back", "ab:cinema"),
+                    show_new_day=cairo,
+                    new_day_cb="nd:cairo",
                 ),
             )
         else:
@@ -1548,6 +2119,9 @@ def _confirm_payload(
             seat_note=seat_note,
             scope=branch_scope,
         )
+        note = data.get("cairo_note") or ""
+        if note:
+            text = f"{text}\n\n{note}"
         return text, confirm_follow_keyboard()
     if window:
         movie_name = data.get("movie_name", data.get("pending_query", ""))
@@ -1565,6 +2139,9 @@ def _confirm_payload(
             required_seats,
             branch_scope,
         )
+        note = data.get("cairo_note") or ""
+        if note:
+            text = f"{text}\n\n{note}"
         return text, confirm_window_keyboard()
     if data.get("new_day"):
         return (
@@ -2212,7 +2789,11 @@ def _collapse_follows(watches: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
             seen.add(key)
             watch = dict(watch)
-            watch["branch_name"] = strings.follow_branch_label(counts[key])
+            watch["branch_name"] = (
+                strings.branch_scope_label("cairo")
+                if (watch.get("group_scope") or "all") == "cairo"
+                else strings.follow_branch_label(counts[key])
+            )
             watch["provider"] = "all"
             watch["time_window"] = None
         collapsed.append(watch)

@@ -158,6 +158,123 @@ def branch_scope_label(scope: str | None = None) -> str:
     return "فرعين القاهرة" if scope == "cairo" else "كل فروع فوكس"
 
 
+_VOX_BRANCH_SHORT_NAMES = {
+    "city-centre-almaza": "الماظة",
+    "mall-of-egypt": "مول مصر",
+    "city-centre-alexandria": "اسكندرية",
+}
+
+
+def branch_short_name(provider: str | None, branch_id: str | None, fallback: str = "") -> str:
+    """Compact branch label for movie lists and availability lines."""
+
+    if (provider or "").lower() in {"", "vox"}:
+        localized = _VOX_BRANCH_SHORT_NAMES.get(branch_id or "")
+        if localized:
+            return localized
+    return branch_name(provider, branch_id, fallback)
+
+
+def cairo_movie_list(unreachable: list[str] | None = None) -> str:
+    lines = [
+        f"🎬 <b>أفلام فرعين القاهرة</b>\n{DIVIDER}",
+        "دي كل الأفلام اللي نازلة في <b>الماظة</b> و<b>مول مصر</b> دلوقتي.",
+        "اختار الفيلم اللي عايز تراقبه.",
+    ]
+    missing = [name for name in (unreachable or []) if name]
+    if missing:
+        lines.append(
+            "⚠️ مفيش بيانات من "
+            + " و ".join(esc(name) for name in missing)
+            + " دلوقتي — القائمة دي من الفرع التاني بس."
+        )
+    return _blocks(*lines)
+
+
+def cairo_movie_tag(names: list[str], complete: bool = True) -> str:
+    """Branch suffix shown on a movie button."""
+
+    names = [name for name in names if name]
+    if complete and len(names) == 1:
+        return f"{names[0]} بس ⚠️"
+    return " + ".join(names)
+
+
+def cairo_availability(
+    names: list[str], complete: bool = True, unreachable: list[str] | None = None
+) -> str:
+    """The availability line reused by the date, confirm and created screens."""
+
+    names = [name for name in names if name]
+    if complete and len(names) == 1:
+        return f"⚠️ الفيلم ده متاح في <b>{esc(names[0])}</b> بس دلوقتي."
+    text = "متاح في: <b>" + " + ".join(esc(name) for name in names) + "</b>"
+    missing = [name for name in (unreachable or []) if name]
+    if missing:
+        text += (
+            "\n⚠️ مفيش بيانات من "
+            + " و ".join(esc(name) for name in missing)
+            + " دلوقتي، فمش بنقدر نأكد وجوده هناك."
+        )
+    return text
+
+
+def cairo_single_branch_notice(branch: str) -> str:
+    return f"⚠️ الفيلم ده متاح في <b>{esc(branch)}</b> بس دلوقتي."
+
+
+def choose_date_cairo_movie(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"🎬 <b>{esc(movie)}</b> · 📅 اختار اليوم\n{DIVIDER}",
+        note,
+        "اختار اليوم اللي عايز تراقب فيه.",
+        "ولو اليوم اللي عايزه لسه مش نازل، اضغط <b>🆕 راقب فتح يوم جديد</b>.",
+    )
+
+
+def confirm_new_day_cairo(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"🆕 <b>راجع مراقبة فتح يوم جديد</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\nفرعين القاهرة: الماظة + مول مصر",
+        note,
+        "هنراقب فتح أي يوم جديد للفيلم ده في الفرعين مع بعض.",
+        "ولو الفيلم لسه في فرع واحد بس، أول ما ينزل في الفرع التاني هتوصلك تنبيهات منه.",
+        "كله تمام؟ أكد من تحت ✅",
+    )
+
+
+def watch_created_new_day_cairo(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"✅ <b>مراقبة فتح الأيام شغالة</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\nفرعين القاهرة: الماظة + مول مصر",
+        note,
+        "أول ما يوم جديد يفتح للحجز في أي فرع منهم، هتوصلك رسالة.",
+        "المراقبة مش هتتقفل تلقائيًا، وهتفضل شغالة لحد ما توقفها.",
+    )
+
+
+def cairo_movies_unavailable(unreachable: list[str] | None = None) -> str:
+    missing = [name for name in (unreachable or []) if name]
+    detail = (
+        "مفيش بيانات من " + " و ".join(esc(name) for name in missing) + " دلوقتي."
+        if missing
+        else "الفرعين مش راجعين بيانات دلوقتي."
+    )
+    return _blocks(
+        f"⏳ <b>مش قادرين نجيب أفلام فرعين القاهرة</b>\n{DIVIDER}",
+        detail,
+        "جرّب تاني بعد شوية 🙏",
+    )
+
+
+def cairo_movie_not_found(movie: str) -> str:
+    return _blocks(
+        f"🍿 <b>مش لاقيين الفيلم</b>\n{DIVIDER}",
+        f"«<b>{esc(movie)}</b>» مش ظاهر في فرعين القاهرة دلوقتي.",
+        "جرّب تاني بعد شوية أو اختار من القائمة.",
+    )
+
+
 def format_time(value: str) -> str:
     """``10:45`` / ``10:45am`` / ``22:00`` -> ``10:45 ص`` / ``10:45 ص`` / ``10:00 م``.
 

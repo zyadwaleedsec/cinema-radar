@@ -56,6 +56,123 @@ def branch_scope_label(scope: str | None = None) -> str:
     return "the two Cairo branches" if scope == "cairo" else "all VOX branches"
 
 
+_VOX_BRANCH_SHORT_NAMES = {
+    "city-centre-almaza": "Almaza",
+    "mall-of-egypt": "Mall of Egypt",
+    "city-centre-alexandria": "Alexandria",
+}
+
+
+def branch_short_name(provider: str | None, branch_id: str | None, fallback: str = "") -> str:
+    """Compact branch label for movie lists and availability lines."""
+
+    if (provider or "").lower() in {"", "vox"}:
+        localized = _VOX_BRANCH_SHORT_NAMES.get(branch_id or "")
+        if localized:
+            return localized
+    return branch_name(provider, branch_id, fallback)
+
+
+def cairo_movie_list(unreachable: list[str] | None = None) -> str:
+    lines = [
+        f"🎬 <b>Movies in the Cairo branches</b>\n{DIVIDER}",
+        "Every movie currently listed at <b>Almaza</b> and <b>Mall of Egypt</b>.",
+        "Pick the movie you want to watch.",
+    ]
+    missing = [name for name in (unreachable or []) if name]
+    if missing:
+        lines.append(
+            "⚠️ No data from "
+            + " and ".join(esc(name) for name in missing)
+            + " right now — this list is from the other branch only."
+        )
+    return _blocks(*lines)
+
+
+def cairo_movie_tag(names: list[str], complete: bool = True) -> str:
+    """Branch suffix shown on a movie button."""
+
+    names = [name for name in names if name]
+    if complete and len(names) == 1:
+        return f"{names[0]} only ⚠️"
+    return " + ".join(names)
+
+
+def cairo_availability(
+    names: list[str], complete: bool = True, unreachable: list[str] | None = None
+) -> str:
+    """The availability line reused by the date, confirm and created screens."""
+
+    names = [name for name in names if name]
+    if complete and len(names) == 1:
+        return f"⚠️ This movie is only at <b>{esc(names[0])}</b> right now."
+    text = "Available at: <b>" + " + ".join(esc(name) for name in names) + "</b>"
+    missing = [name for name in (unreachable or []) if name]
+    if missing:
+        text += (
+            "\n⚠️ No data from "
+            + " and ".join(esc(name) for name in missing)
+            + " right now, so we can't confirm it there."
+        )
+    return text
+
+
+def cairo_single_branch_notice(branch: str) -> str:
+    return f"⚠️ This movie is only at <b>{esc(branch)}</b> right now."
+
+
+def choose_date_cairo_movie(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"🎬 <b>{esc(movie)}</b> · 📅 Pick a day\n{DIVIDER}",
+        note,
+        "Pick the day you want to watch.",
+        "If the day you want isn't on sale yet, tap <b>🆕 Watch a new day open</b>.",
+    )
+
+
+def confirm_new_day_cairo(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"🆕 <b>Review your new-day watch</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\nthe two Cairo branches: Almaza + Mall of Egypt",
+        note,
+        "I'll watch for a new bookable day for this movie in both branches together.",
+        "If the movie is only in one branch now, you'll hear from us as soon as it lands in the other.",
+        "Looks good? Confirm below ✅",
+    )
+
+
+def watch_created_new_day_cairo(movie: str, note: str = "") -> str:
+    return _blocks(
+        f"✅ <b>New-day watch active</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b>\nthe two Cairo branches: Almaza + Mall of Egypt",
+        note,
+        "As soon as a new day opens for booking at either branch, you'll get a message.",
+        "This watch doesn't expire automatically.\nIt stays active until you stop it.",
+    )
+
+
+def cairo_movies_unavailable(unreachable: list[str] | None = None) -> str:
+    missing = [name for name in (unreachable or []) if name]
+    detail = (
+        "No data from " + " and ".join(esc(name) for name in missing) + " right now."
+        if missing
+        else "Both branches are not responding right now."
+    )
+    return _blocks(
+        f"⏳ <b>Couldn't load the Cairo movie list</b>\n{DIVIDER}",
+        detail,
+        "Try again in a moment 🙏",
+    )
+
+
+def cairo_movie_not_found(movie: str) -> str:
+    return _blocks(
+        f"🍿 <b>Movie not found</b>\n{DIVIDER}",
+        f"<b>{esc(movie)}</b> isn't listed at the two Cairo branches right now.",
+        "Try again in a moment or pick one from the list.",
+    )
+
+
 STATUS_LABELS_EN = {
     AVAILABLE: "Available",
     SOLD_OUT: "Sold out",

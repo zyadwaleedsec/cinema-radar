@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS watches (
     active INTEGER NOT NULL DEFAULT 1,
     last_alert_at TEXT,
     group_id TEXT,
+    group_scope TEXT NOT NULL DEFAULT 'all',
     time_window TEXT,
     follow_all INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
@@ -267,6 +268,7 @@ class Database:
             "watches", "expiry_notified", "INTEGER NOT NULL DEFAULT 0"
         )
         await self._ensure_column("watches", "group_id", "TEXT")
+        await self._ensure_column("watches", "group_scope", "TEXT NOT NULL DEFAULT 'all'")
         await self._ensure_column("watches", "time_window", "TEXT")
         await self._ensure_column("watches", "required_seats", "INTEGER NOT NULL DEFAULT 1")
         await self._ensure_column("watches", "follow_all", "INTEGER NOT NULL DEFAULT 0")
@@ -712,13 +714,15 @@ class Database:
                     UPDATE watches SET active = 1, deactivated_at = NULL,
                         expiry_notified = 0, baseline_done = 0, expires_at = NULL,
                         group_id = ?, follow_all = ?, alert_mode = ?,
-                        required_seats = ?
+                        group_scope = ?, scope = ?, required_seats = ?
                     WHERE id = ?
                     """,
                     (
                         entry.get("group_id"),
                         1 if entry.get("follow_all") else 0,
                         entry.get("alert_mode", "all"),
+                        entry.get("group_scope", "all"),
+                        entry.get("scope", "showtime"),
                         entry.get("required_seats", 1),
                         watch_id,
                     ),
@@ -749,6 +753,8 @@ class Database:
         synopsis: str | None = None,
         trailer_url: str | None = None,
         imax_status: str | None = None,
+        alert_mode: str = "all",
+        group_scope: str = "all",
     ) -> int | None:
         """Add one branch to an existing all-cinemas movie follow.
 
@@ -774,10 +780,10 @@ class Database:
                 UPDATE watches SET active = 1, deactivated_at = NULL,
                     expiry_notified = 0, baseline_done = 0, expires_at = NULL,
                     group_id = ?, follow_all = 1, scope = 'movie_all_dates',
-                    alert_mode = 'all', required_seats = ?
+                    alert_mode = ?, group_scope = ?, required_seats = ?
                 WHERE id = ?
                 """,
-                (group_id, required_seats, watch_id),
+                (group_id, alert_mode, group_scope, required_seats, watch_id),
             )
             await self.execute(
                 "DELETE FROM watch_baselines WHERE watch_id = ?", (watch_id,)
@@ -793,9 +799,10 @@ class Database:
             movie_name=movie_name,
             showtime="*",
             hall_type="*",
-            alert_mode="all",
+            alert_mode=alert_mode,
             scope="movie_all_dates",
             group_id=group_id,
+            group_scope=group_scope,
             required_seats=required_seats,
             follow_all=1,
             poster_url=poster_url,
@@ -843,6 +850,39 @@ class Database:
             (mode, group_id, user_id),
         )
         return cur.rowcount
+
+    async def attach_to_group(
+        self,
+        watch_id: int,
+        user_id: int,
+        group_id: str,
+        *,
+        alert_mode: str = "new_date",
+        group_scope: str = "cairo",
+        required_seats: int = 1,
+        reset_baseline: bool = False,
+    ) -> bool:
+        """Fold an existing all-dates row into a grouped watch.
+
+        Used when a Cairo new-day watch is created for a movie the user
+        already follows in one of the two branches.  The row joins the group
+        instead of producing a duplicate.
+        """
+
+        cur = await self.execute(
+            """
+            UPDATE watches SET group_id = ?, group_scope = ?, alert_mode = ?,
+                follow_all = 1, scope = 'movie_all_dates', hall_type = '*',
+                expires_at = NULL, expiry_notified = 0, required_seats = ?,
+                active = 1, deactivated_at = NULL
+            WHERE id = ? AND user_id = ?
+            """,
+            (group_id, group_scope, alert_mode, required_seats, watch_id, user_id),
+        )
+        if cur.rowcount and reset_baseline:
+            await self.execute("DELETE FROM watch_baselines WHERE watch_id = ?", (watch_id,))
+            await self.execute("UPDATE watches SET baseline_done = 0 WHERE id = ?", (watch_id,))
+        return bool(cur.rowcount)
 
     async def set_group_required_seats(
         self, group_id: str, user_id: int, seats: int
@@ -912,6 +952,7 @@ class Database:
         imax_status: str | None = None,
         expires_at: str | None = None,
         group_id: str | None = None,
+        group_scope: str = "all",
         time_window: str | None = None,
         required_seats: int = 1,
         follow_all: int = 0,
@@ -924,10 +965,10 @@ class Database:
                     movie_name, poster_url, duration_minutes, rating, language,
                     synopsis, trailer_url, imax_status, expires_at,
                     scope, showtime, hall_type, booking_url,
-                    alert_mode, group_id, time_window, required_seats, follow_all,
+                    alert_mode, group_id, group_scope, time_window, required_seats, follow_all,
                     active, created_at
                 ) VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
                 )
                 """,
                 (
@@ -952,6 +993,7 @@ class Database:
                     booking_url,
                     alert_mode,
                     group_id,
+                    group_scope,
                     time_window,
                     required_seats,
                     int(follow_all),

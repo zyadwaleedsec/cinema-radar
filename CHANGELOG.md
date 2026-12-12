@@ -9,6 +9,36 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.3.0] - 2026-12-12
+
+### Added
+
+- **"فرعين القاهرة فقط" opens a movie list.** Choosing the Cairo shortcut now
+  lists every movie currently at City Centre Almaza and Mall of Egypt instead
+  of asking for a typed title. Repeated titles appear once, and each row says
+  which of the two branches has it.
+- **"Only in one branch" is called out.** A film that is only listed at one of
+  the two Cairo branches is marked `... بس ⚠️` in the list and repeated on the
+  date, confirmation and created-watch screens.
+- **Grouped new-day watch for the Cairo pair.** The date screen offers
+  "🆕 راقب فتح يوم جديد" for the Cairo two-branch scope and for any single VOX
+  branch. The Cairo watch is one logical group covering both branches; if the
+  film is only at one today, the other branch joins the same watch as soon as
+  it lists the film. "All VOX branches" keeps its existing search flow and has
+  no new-day button.
+- **Group scope is stored.** Watches now remember whether their group is
+  Cairo-only or all branches, so follow expansion stops at the chosen scope and
+  a Cairo watch never grows into Alexandria.
+
+### Fixed
+
+- **Unreachable branches are named.** If one Cairo branch does not return
+  listings, the movie list says so explicitly instead of implying the film is
+  only showing at the other branch.
+- **Grouped follows keep their alert mode.** Adding a branch to a follow no
+  longer resets that branch to "all alerts" when the group was created as a
+  new-day watch.
+
 ## [5.2.1] - 2026-12-12
 
 ### Fixed
