@@ -40,8 +40,9 @@ page.
 - 🌍 **All-branch watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across every VOX branch at once.
 - 🏙️ **Cairo two-branch shortcut** — see every movie playing at Almaza and
-  Mall of Egypt in one list, which branch has each film, and a grouped new-day
-  watch that covers both Cairo branches together.
+  Mall of Egypt in one list, with a clear warning when a film is only in one
+  of the two branches, and a grouped new-day watch that covers both Cairo
+  branches together.
 - 🎬 **Follow a movie in every VOX branch** — one watch for every show of that
   film on every date, in every branch. A new showtime, a new day, booking
   opening or seats coming back all trigger an alert, and the follow uses a
@@ -69,7 +70,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.3.0** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.3.1** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

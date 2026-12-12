@@ -120,6 +120,7 @@ async def test_catalog_merges_the_two_cairo_branches_and_skips_alexandria():
     by_name = {item["movie"]["name"]: item for item in movies}
     assert set(by_name) == {"Dune", "Oppenheimer", "Wonka"}
     assert by_name["Dune"]["branch_names"] == ["الماظة", "مول مصر"]
+    assert by_name["Dune"]["button_label"] == "Dune"
     assert "مول مصر بس" in by_name["Wonka"]["button_label"]
     assert "الماظة بس" in by_name["Oppenheimer"]["button_label"]
     assert "Alexandria Only" not in by_name
@@ -176,7 +177,7 @@ def test_cairo_movie_keyboard_uses_its_own_callback_namespace():
     movies = [
         {
             "movie": {"name": "Dune"},
-            "button_label": "Dune · الماظة + مول مصر",
+            "button_label": "Dune",
         },
         {
             "movie": {"name": "Wonka"},
@@ -188,7 +189,7 @@ def test_cairo_movie_keyboard_uses_its_own_callback_namespace():
 
     assert "wm:0" in callbacks and "wm:1" in callbacks
     assert all("mv:" not in callback for callback in callbacks)
-    assert texts[0] == "Dune · الماظة + مول مصر"
+    assert texts[0] == "Dune"
     assert "مول مصر بس" in texts[1]
 
 

@@ -359,7 +359,8 @@ async def _cairo_movie_catalog(
     )
     for item in movies:
         tag = strings.cairo_movie_tag(item["branch_names"], complete)
-        label = f"{item['movie'].get('name', '')} · {tag}"
+        name = str(item["movie"].get("name") or "")
+        label = f"{name} · {tag}" if tag else name
         # Telegram rejects button labels over 64 characters.
         item["button_label"] = label if len(label) <= 60 else label[:59] + "…"
     return movies, unreachable, complete

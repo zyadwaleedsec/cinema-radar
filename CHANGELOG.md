@@ -9,6 +9,15 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.3.1] - 2026-12-12
+
+### Changed
+
+- **Cleaner Cairo movie list.** Films playing in both Cairo branches now show
+  just their title instead of a repeated "الماظة + مول مصر" tag. The
+  one-branch warning (`... بس ⚠️`) stays on the films that need it, so the
+  list is easier to scan.
+
 ## [5.3.0] - 2026-12-12
 
 ### Added

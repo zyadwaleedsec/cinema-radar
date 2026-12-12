@@ -90,12 +90,16 @@ def cairo_movie_list(unreachable: list[str] | None = None) -> str:
 
 
 def cairo_movie_tag(names: list[str], complete: bool = True) -> str:
-    """Branch suffix shown on a movie button."""
+    """Branch suffix shown on a movie button.
+
+    Only the one-branch case gets a label; films in both Cairo branches stay
+    plain so the list reads as a simple movie picker.
+    """
 
     names = [name for name in names if name]
     if complete and len(names) == 1:
         return f"{names[0]} only ⚠️"
-    return " + ".join(names)
+    return ""
 
 
 def cairo_availability(
