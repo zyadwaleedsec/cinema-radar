@@ -9,6 +9,24 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.1.0] - 2026-12-12
+
+### Changed
+
+- **Faster VOX alerts.** The full VOX scan now runs every minute instead of two,
+  the cheap overview probe every 20 seconds instead of 30, and the date strip
+  used by "all dates" watches every 20 seconds instead of 30. Far-date watches
+  poll every 35–50 seconds instead of 90–150, unbookable far dates every 30
+  seconds instead of 45, and open/waiting/sold-out dates every 20–25 seconds.
+  Confirmation reads are unchanged, so the extra speed does not cost accuracy.
+- **Faster new-movie cards.** The branch-grouping window is 30 seconds instead
+  of five minutes, and the deferred queue is checked every 15 seconds instead
+  of every minute. The upstream rate limit stays at four requests per second
+  and hourly subscriptions keep their chosen digest.
+- **Alert latency is now logged.** Every discovery card records how many
+  seconds passed between the scan that detected the event and the Telegram
+  send, so the next round of tuning is measured instead of guessed.
+
 ## [5.0.0] - 2026-12-12
 
 ### Changed

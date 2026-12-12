@@ -21,7 +21,7 @@ kill_timeout = "20s"
   # One shared vCPU spent 80-90% of its time stolen once the faster VOX scan
   # went live, so every bot tap waited behind the scheduler.  Two shared CPUs
   # keep the same 512 MB footprint at roughly +$0.70/month and leave headroom
-  # for the 2-minute discovery scan.
+  # for the 1-minute discovery scan.
   cpu_kind = "shared"
   cpus = 2
   # Measured production RSS is ~290 MB with peak headroom well under 512 MB.
@@ -49,10 +49,10 @@ kill_timeout = "20s"
   HTTP_IMPERSONATE = "chrome124"
   # Production load tuning.  Watch alerts stay fast (today/tomorrow at 15 s).
   # VOX overrides the discovery cadence in code: its overview probe runs every
-  # 30 s and its full scan every 2 min, while the other cinemas keep 5 min.
+  # 20 s and its full scan every 1 min, while the other cinemas keep 5 min.
   DISCOVERY_INTERVAL = "300"
   DISCOVERY_FUTURE_DATES = "3"
-  POLL_FAR_MIN = "90"
-  POLL_FAR_MAX = "150"
-  # VOX's own date-strip refresh is 30 s; the other cinemas use this interval.
+  POLL_FAR_MIN = "35"
+  POLL_FAR_MAX = "50"
+  # VOX's own date-strip refresh is 20 s; the other cinemas use this interval.
   ALL_DATES_REFRESH = "120"

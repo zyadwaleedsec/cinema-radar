@@ -167,14 +167,14 @@ class Settings:
     #: their status, so a seat that frees up minutes before the show is caught.
     poll_soon: int = 15
     poll_soon_days: int = 1
-    poll_open_with_seats: int = 25
-    poll_waiting_for_open: int = 25
-    poll_sold_out: int = 30
-    poll_far_min: int = 90
-    poll_far_max: int = 150
+    poll_open_with_seats: int = 20
+    poll_waiting_for_open: int = 20
+    poll_sold_out: int = 25
+    poll_far_min: int = 35
+    poll_far_max: int = 50
     #: Far dates whose sessions are listed but still have no booking link.  A
-    #: booking can open at any moment, so they skip the 90-150 second far band.
-    poll_far_waiting: int = 45
+    #: booking can open at any moment, so they skip the 35-50 second far band.
+    poll_far_waiting: int = 30
     poll_burst: int = 8
     poll_opening_window_minutes: int = 120
     poll_jitter: float = 0.20
@@ -187,7 +187,7 @@ class Settings:
     watcher_tick: float = 1.0
     #: Reconcile watches, expire finished ones and prune old rows this often.
     #: New watches are scheduled as soon as they are created, so this is only a
-    #: safety net; it also re-reads the VOX date strip, whose own cache is 30 s.
+    #: safety net; it also re-reads the VOX date strip, whose own cache is 20 s.
     watcher_sync_interval: float = 15.0
     far_date_days: int = 7
     all_dates_max: int = 30
@@ -237,11 +237,11 @@ class Settings:
     discovery_digest_hour: int = 21
     #: How long a "new movie" alert waits so branches that list the film in the
     #: same pass are summarised as one card ("started in 5 branches").
-    movie_open_group_seconds: int = 5 * 60
+    movie_open_group_seconds: int = 30
     #: Most discovery cards a single movie may receive per user per day.
     movie_alert_daily_limit: int = 3
     #: Seconds between checks of the deferred discovery queue.
-    delivery_flush_seconds: int = 60
+    delivery_flush_seconds: int = 15
 
     # ------------------------------------------------------------------- limits
     free_watch_limit: int = 2
@@ -343,12 +343,12 @@ class Settings:
             premiere_snapshot_ttl=_env_int("PREMIERE_SNAPSHOT_TTL", 300),
             poll_soon=_env_int("POLL_SOON", 15),
             poll_soon_days=_env_int("POLL_SOON_DAYS", 1),
-            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 25),
-            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 25),
-            poll_sold_out=_env_int("POLL_SOLD_OUT", 30),
-            poll_far_min=_env_int("POLL_FAR_MIN", 90),
-            poll_far_max=_env_int("POLL_FAR_MAX", 150),
-            poll_far_waiting=_env_int("POLL_FAR_WAITING", 45),
+            poll_open_with_seats=_env_int("POLL_OPEN_WITH_SEATS", 20),
+            poll_waiting_for_open=_env_int("POLL_WAITING_FOR_OPEN", 20),
+            poll_sold_out=_env_int("POLL_SOLD_OUT", 25),
+            poll_far_min=_env_int("POLL_FAR_MIN", 35),
+            poll_far_max=_env_int("POLL_FAR_MAX", 50),
+            poll_far_waiting=_env_int("POLL_FAR_WAITING", 30),
             poll_burst=_env_int("POLL_BURST", 8),
             poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 120),
             poll_jitter=_env_float("POLL_JITTER", 0.20),
@@ -374,9 +374,9 @@ class Settings:
             discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 4),
             coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 1800),
             discovery_digest_hour=_env_int("DISCOVERY_DIGEST_HOUR", 21),
-            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 5 * 60),
+            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 30),
             movie_alert_daily_limit=_env_int("MOVIE_ALERT_DAILY_LIMIT", 3),
-            delivery_flush_seconds=_env_int("DELIVERY_FLUSH_SECONDS", 60),
+            delivery_flush_seconds=_env_int("DELIVERY_FLUSH_SECONDS", 15),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
             supporter_watch_limit=_env_int("SUPPORTER_WATCH_LIMIT", 10),
             user_rate_limit_per_minute=_env_int("USER_RATE_LIMIT_PER_MINUTE", 30),

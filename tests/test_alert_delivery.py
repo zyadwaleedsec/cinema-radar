@@ -59,10 +59,13 @@ async def _subscriber(db, settings, telegram_id: int, delivery: str = "instant")
 
 
 def test_discovery_event_survives_a_json_round_trip():
-    event = _event(
-        "NEW_MOVIE",
-        Branch("madina", "Madinaty", "vox"),
-        Movie("m1", "Dune", "dune", "vox", duration_minutes=155),
+    event = replace(
+        _event(
+            "NEW_MOVIE",
+            Branch("madina", "Madinaty", "vox"),
+            Movie("m1", "Dune", "dune", "vox", duration_minutes=155),
+        ),
+        detected_at=1234.5,
     )
 
     restored = DiscoveryEvent.from_dict(event.to_dict())
@@ -72,6 +75,7 @@ def test_discovery_event_survives_a_json_round_trip():
     assert restored.movie == event.movie
     assert restored.showtime == event.showtime
     assert restored.date == event.date
+    assert restored.detected_at == 1234.5
 
 
 async def test_instant_new_movie_waits_then_names_every_branch(db, test_settings, clock):

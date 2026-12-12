@@ -616,9 +616,9 @@ Parser and provider tests live in `tests/test_scene.py`.
    jitter.
 2. **Adaptive intervals** — screenings today and tomorrow use a 15 s fast lane
    (`POLL_SOON`) regardless of status, so a last-minute cancellation is caught.
-   Beyond that: 25 s open-with-seats, 25 s waiting, 30 s sold out, and 90–150 s
+   Beyond that: 20 s open-with-seats, 20 s waiting, 25 s sold out, and 35–50 s
    for dates more than 7 days away. A far date whose sessions are listed but
-   not bookable yet uses `POLL_FAR_WAITING` (45 s) instead, and the 8 s burst
+   not bookable yet uses `POLL_FAR_WAITING` (30 s) instead, and the 8 s burst
    (`POLL_BURST`) takes precedence for any unbookable date inside the opening
    window. Both pieces of state survive reschedules, not just the first run.
 3. **Request coalescing** — one in-flight fetch per
@@ -647,7 +647,7 @@ at `ALL_DATES_MAX`), so they reuse the same scheduler, request coalescing,
 adaptive intervals and stale-cache fallback as day watches. The branch date
 list itself is refreshed at most once per `ALL_DATES_REFRESH` (two minutes by
 default, two minutes in production). VOX overrides this with its own
-`dates_refresh` of 30 seconds: the branch page carries the full date strip, so
+`dates_refresh` of 20 seconds: the branch page carries the full date strip, so
 a new booking day is seen by the watcher within about half a minute instead of
 waiting for the global refresh. The request is shared by every watch on that
 branch and is skipped while the cached strip is fresh. Other cinemas keep the
@@ -690,13 +690,13 @@ wider gap between cards.
 Discovery gives each branch a fresh overview plus a rotating set of four future
 days every minute (10% jitter), so a listing appears within seconds to a minute
 rather than waiting on a five-minute cycle. VOX overrides the full-scan cadence
-with `scan_interval` (two minutes). Confirmation re-reads the
+with `scan_interval` (one minute). Confirmation re-reads the
 provider cache by default, so it adds neither an upstream request nor a wait;
 `DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
 settling delay. Movie details for a batch are fetched concurrently, one page
 per distinct film, so a digest is not held back by one detail page at a time.
 VOX adds a probe between full scans. The branch page carries the complete date
-strip, so discovery reads that one page every 30 seconds and compares its dates
+strip, so discovery reads that one page every 20 seconds and compares its dates
 and first-day movies with the stored state. A difference escalates to the full
 scan immediately and reuses the page just downloaded; unchanged probes read no
 future day pages. Providers without a `probe_interval` keep the plain cycle.
@@ -740,7 +740,7 @@ explicit choice is never rewritten afterwards.
 
 A film's first showtime at several branches would otherwise produce one
 `NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait
-`MOVIE_OPEN_GROUP_SECONDS` (five minutes) for that event kind only: branches that
+`MOVIE_OPEN_GROUP_SECONDS` (30 seconds) for that event kind only: branches that
 list the film inside the window are merged into one card that names the cinema
 and every branch ("started in 5 branches"), with the movie page and a watch
 button for the first branch. A single-branch opening still ships the normal
@@ -899,11 +899,11 @@ from `.env`. Secrets are only read from the environment.
 | `MAX_RETRIES` | `2` | Extra attempts after a failed request |
 | `POLL_SOON` | `15` | Fast-lane interval for screenings today/tomorrow, any status |
 | `POLL_SOON_DAYS` | `1` | Days ahead that use the fast lane (`1` = today and tomorrow) |
-| `POLL_OPEN_WITH_SEATS` | `25` | Poll interval when seats are open |
-| `POLL_WAITING_FOR_OPEN` | `25` | Poll interval while waiting for booking |
-| `POLL_SOLD_OUT` | `30` | Poll interval when sold out |
-| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `90` / `150` | Far-date interval range |
-| `POLL_FAR_WAITING` | `45` | Far-date interval when sessions have no booking link yet |
+| `POLL_OPEN_WITH_SEATS` | `20` | Poll interval when seats are open |
+| `POLL_WAITING_FOR_OPEN` | `20` | Poll interval while waiting for booking |
+| `POLL_SOLD_OUT` | `25` | Poll interval when sold out |
+| `POLL_FAR_MIN` / `POLL_FAR_MAX` | `35` / `50` | Far-date interval range |
+| `POLL_FAR_WAITING` | `30` | Far-date interval when sessions have no booking link yet |
 | `POLL_BURST` | `8` | Burst interval near expected opening |
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
 | `WATCH_CONFIRM_DELAY` | `1.5` | Seconds before confirmation read |
@@ -918,8 +918,8 @@ from `.env`. Secrets are only read from the environment.
 | `TMDB_TIMEOUT` | `10` | TMDB request timeout (seconds) |
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `30` | Technical cap on days expanded per all-days watch |
-| `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (VOX uses 30) |
-| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (VOX overrides with 120) |
+| `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (VOX uses 20) |
+| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (VOX overrides with 60) |
 | `DISCOVERY_DAILY_CAP` | `300` | Max discovery messages per user/day |
 | `DISCOVERY_PROVIDER_CAP` | `150` | Max discovery messages per user per cinema/day |
 | `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
@@ -942,9 +942,9 @@ from `.env`. Secrets are only read from the environment.
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
 | `CACHE_SWEEP_HOURS` | `168` | Hours between cache prunes; entries untouched for a week are dropped |
 | `DISCOVERY_DIGEST_HOUR` | `21` | Local hour of the daily discovery digest |
-| `MOVIE_OPEN_GROUP_SECONDS` | `300` | How long a new-movie card waits for other branches |
+| `MOVIE_OPEN_GROUP_SECONDS` | `30` | How long a new-movie card waits for other branches |
 | `MOVIE_ALERT_DAILY_LIMIT` | `3` | Discovery cards one movie may send a user per day |
-| `DELIVERY_FLUSH_SECONDS` | `60` | Seconds between deferred discovery queue checks |
+| `DELIVERY_FLUSH_SECONDS` | `15` | Seconds between deferred discovery queue checks |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
 | `HTTP_INCIDENT_GRACE` | `90` | Quiet seconds before an outage recovery notice || `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |

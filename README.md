@@ -33,9 +33,10 @@ page.
   provider modules are still shipped and can be re-enabled from that setting.
 - 🔔 **Instant alerts** for a new day opening, a booking opening, a new
   showtime, or seats becoming available / coming back.
-- ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds. The card
-  you get when a watch is created shows the seats available right then, and
-  confirms that monitoring keeps running for new seats and bookings.
+- ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds, far
+  dates every 35–50 seconds. The card you get when a watch is created shows the
+  seats available right then, and confirms that monitoring keeps running for
+  new seats and bookings.
 - 🌍 **All-branch watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across every VOX branch at once.
 - 🎬 **Follow a movie in every VOX branch** — one watch for every show of that
@@ -65,7 +66,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.0.0** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.1.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

@@ -1258,6 +1258,9 @@ class DiscoveryJob:
             published.append(event)
 
         published = await self._enrich(provider, published)
+        # Stamp the detection time once, right before the events leave the
+        # scan; the broadcaster logs how long delivery actually took.
+        published = [replace(event, detected_at=now) for event in published]
         if published and self.broadcaster is not None:
             await self.broadcaster.enqueue_events(published)
         if published:

@@ -195,6 +195,9 @@ class DiscoveryEvent:
     formats: tuple[str, ...] = ()
     #: Formats that were already on that day before the new ones opened.
     previous_formats: tuple[str, ...] = ()
+    #: Unix time the discovery scan detected this event.  Used only to log the
+    #: end-to-end alert latency; 0 means the producer did not record it.
+    detected_at: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         """A JSON-safe snapshot used by the deferred discovery queue."""
@@ -212,6 +215,7 @@ class DiscoveryEvent:
             "sessions": [session.to_dict() for session in self.sessions],
             "formats": list(self.formats),
             "previous_formats": list(self.previous_formats),
+            "detected_at": self.detected_at,
         }
 
     @classmethod
@@ -250,6 +254,7 @@ class DiscoveryEvent:
             previous_formats=tuple(
                 str(item) for item in data.get("previous_formats") or ()
             ),
+            detected_at=float(data.get("detected_at") or 0.0),
         )
 
 

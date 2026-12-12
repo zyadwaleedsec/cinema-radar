@@ -92,10 +92,10 @@ discovery.
    `(provider, branch, date, movie)`. No fixed global cycles. ±20% random jitter
    on every interval.
 2. Adaptive intervals (defaults; see `config.py`):
-   - open with seats: 100 s
-   - waiting for booking to open: 60 s (burst to 12 s inside the opening window)
-   - sold out: 120 s
-   - dates more than 7 days away: 480–720 s
+   - open with seats: 20 s
+   - waiting for booking to open: 20 s (burst to 8 s inside the opening window)
+   - sold out: 25 s
+   - dates more than 7 days away: 35–50 s
    Targets with no active watchers or past showtimes are removed.
 3. Request coalescing: one in-flight fetch per target key; results fan out to
    all watchers of that target.
@@ -130,13 +130,13 @@ announced, and tell every subscribed user without requiring a watch.
 Detection:
 
 - A separate low-frequency job: one overview request per branch every
-  `DISCOVERY_INTERVAL` (180 s, ±10% jitter), plus a rotating pair of future
+  `DISCOVERY_INTERVAL` (60 s, ±10% jitter), plus a rotating pair of future
   day pages, always through the shared rate limiter, cache and circuit
   breaker. It reuses cached branch/day data when possible.
 - VOX has a fast lane: between full scans the branch page alone (which carries
-  the whole date strip and the first day's movies) is read every 30 seconds,
+  the whole date strip and the first day's movies) is read every 20 seconds,
   and a new date or movie immediately triggers the full scan. VOX itself runs
-  the full scan every two minutes; other cinemas keep the slower cadence. This
+  the full scan every minute; other cinemas keep the slower cadence. This
   adds light overview requests per VOX branch, not a second full scan.
 - Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs,
   `(movie_id, date, showtime, hall_type)` triples and the canonical hall types

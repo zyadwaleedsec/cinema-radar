@@ -110,7 +110,7 @@ async def test_vox_scan_interval_overrides_the_global_discovery_cadence(
     movie = Movie("HO1", "Dune", "dune")
     provider = FastProvider(_overview(movie, ("2026-12-16",)), {})
     provider.probe_interval = None
-    provider.scan_interval = 120.0
+    provider.scan_interval = 60.0
     job = DiscoveryJob(
         test_settings,
         db,
@@ -123,8 +123,8 @@ async def test_vox_scan_interval_overrides_the_global_discovery_cadence(
     assert await job.run_once(now=clock()) == 0
     assert provider.overview_calls == 1
 
-    # The global test cadence is 100 s, but VOX's own full scan waits 120 s.
-    clock.advance(119)
+    # The global test cadence is 100 s, but VOX's own full scan waits 60 s.
+    clock.advance(59)
     assert await job.run_once(now=clock()) == 0
     assert provider.overview_calls == 1
 
@@ -134,9 +134,9 @@ async def test_vox_scan_interval_overrides_the_global_discovery_cadence(
 
 
 def test_vox_provider_uses_the_fast_intervals():
-    assert VoxProvider.probe_interval == 30.0
-    assert VoxProvider.scan_interval == 120.0
-    assert VoxProvider.dates_refresh == 30.0
+    assert VoxProvider.probe_interval == 20.0
+    assert VoxProvider.scan_interval == 60.0
+    assert VoxProvider.dates_refresh == 20.0
 
 
 @pytest.mark.asyncio

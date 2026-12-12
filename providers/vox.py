@@ -150,16 +150,16 @@ class VoxProvider(CinemaProvider):
     name = "vox"
 
     #: VOX publishes the whole date strip on every branch page.  A cheap
-    #: overview request every 30 seconds catches a newly opened booking day
+    #: overview request every 20 seconds catches a newly opened booking day
     #: without touching the three future day pages the full scan reads.
-    probe_interval = 30.0
+    probe_interval = 20.0
     #: The full scan backs up the probe and rotates the future day pages.
-    #: Two minutes keeps every branch current while the probe handles the
+    #: One minute keeps every branch current while the probe handles the
     #: minute-to-minute new-day signal.
-    scan_interval = 120.0
-    #: A "new day" watch on VOX refreshes the date strip every 30 seconds
+    scan_interval = 60.0
+    #: A "new day" watch on VOX refreshes the date strip every 20 seconds
     #: instead of waiting for the slower all-dates refresh.
-    dates_refresh = 30.0
+    dates_refresh = 20.0
 
     def __init__(
         self,

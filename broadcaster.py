@@ -472,6 +472,7 @@ class Broadcaster:
             counts[(provider, first.movie.id)] = counts.get((provider, first.movie.id), 0) + 1
             sent += 1
             self.sent += 1
+            self._log_alert_latency(group, now)
             if self.stats is not None:
                 self.stats.note_broadcast()
         return sent
@@ -588,6 +589,7 @@ class Broadcaster:
                 provider_counts[provider] = provider_counts.get(provider, 0) + 1
                 sent += 1
                 self.sent += 1
+                self._log_alert_latency(page, now)
                 if self.stats is not None:
                     self.stats.note_broadcast()
             if blocked:
@@ -667,6 +669,17 @@ class Broadcaster:
 
     def _local_day(self, now: float) -> str:
         return local_date(now, self.settings.timezone).isoformat()
+
+    @staticmethod
+    def _log_alert_latency(events: Iterable[DiscoveryEvent], now: float) -> None:
+        """Log how long a discovery card waited from detection to delivery."""
+
+        items = [event for event in events if event.detected_at > 0]
+        if not items:
+            return
+        age = max(0.0, now - min(event.detected_at for event in items))
+        kinds = ", ".join(sorted({event.kind for event in items}))
+        logger.info("Alert latency %.0fs after detection (%s card)", age, kinds)
 
     async def _fair_branch_order(
         self,
