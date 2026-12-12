@@ -9,16 +9,6 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
-## [Unreleased]
-
-### Fixed
-
-- **Bot taps no longer wait behind CPU throttling.** The faster VOX scan kept
-  the single shared vCPU saturated, and Fly reported 80-90% CPU steal, so every
-  menu tap queued for seconds. The machine now has two shared CPUs with the same
-  512 MB memory footprint, leaving headroom for discovery and interactive
-  screens.
-
 ## [5.0.0] - 2026-12-12
 
 ### Changed
@@ -42,6 +32,14 @@ the project uses [Semantic Versioning](https://semver.org):
 - **Discovery never delivers a disabled cinema.** Events already queued for a
   provider that is no longer enabled are dropped instead of sent after a
   provider switch.
+
+### Fixed
+
+- **Bot taps no longer wait behind CPU throttling.** The faster VOX scan kept
+  the single shared vCPU saturated, and Fly reported 80-90% CPU steal, so every
+  menu tap queued for seconds. The machine now has two shared CPUs with the same
+  512 MB memory footprint, leaving headroom for discovery and interactive
+  screens.
 
 ## [4.9.1] - 2026-12-10
 
