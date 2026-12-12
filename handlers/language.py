@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -13,7 +15,7 @@ import strings
 from config import Settings
 from db import Database
 from handlers.utils import answer, edit, send
-from keyboards import consent_keyboard, language_keyboard, onboarding_keyboard
+from keyboards import consent_keyboard, language_keyboard, main_menu_keyboard
 
 router = Router(name="language")
 
@@ -40,6 +42,10 @@ async def language_chosen(
     state: FSMContext,
     db: Database,
     settings: Settings,
+    cache: Any = None,
+    provider: Any = None,
+    providers: Any = None,
+    metadata: Any = None,
 ) -> None:
     parts = (callback.data or "").split(":")
     code = i18n.normalize(parts[2] if len(parts) > 2 else "")
@@ -73,13 +79,27 @@ async def language_chosen(
         await edit(callback, text, keyboard)
         return
 
-    # Picker flow: the choice is followed by the single welcome screen in the
-    # new language.  Any deep link parked by the gate stays in ``deeplinks``
-    # and is resumed when onboarding finishes.
-    await state.clear()
+    # The consent gate normally covers new users; this path is for accounts
+    # that already agreed to the notice.  Finish setup and land on the home
+    # page instead of showing another intro screen or the branch picker.
+    from handlers.common import _finish_onboarding, dashboard_text
+
+    handled = False
+    if state is not None:
+        handled = await _finish_onboarding(
+            callback, state, db, settings, cache, provider, providers, metadata
+        )
+    else:
+        await db.mark_user_onboarded(callback.from_user.id)
+    if handled:
+        return
+
+    user = await db.get_or_create_user(
+        callback.from_user.id, watch_limit=settings.free_watch_limit
+    )
     name = (callback.from_user.first_name or "") if callback.from_user else ""
     await edit(
         callback,
-        strings.onboard_intro(name),
-        onboarding_keyboard(0),
+        await dashboard_text(db, user, settings, name),
+        main_menu_keyboard(),
     )

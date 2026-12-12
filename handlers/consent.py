@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
 import consent
@@ -15,7 +18,6 @@ from keyboards import (
     consent_declined_keyboard,
     consent_keyboard,
     main_menu_keyboard,
-    onboarding_keyboard,
 )
 
 router = Router(name="consent")
@@ -30,6 +32,11 @@ async def consent_accepted(
     callback: CallbackQuery,
     db: Database,
     settings: Settings,
+    state: FSMContext | None = None,
+    cache: Any = None,
+    provider: Any = None,
+    providers: Any = None,
+    metadata: Any = None,
 ) -> None:
     telegram_id = callback.from_user.id
     row = await db.get_user(telegram_id)
@@ -46,20 +53,28 @@ async def consent_accepted(
     i18n.set_language(lang)
 
     await answer(callback, strings.language_saved())
-    if int(user.get("onboarded") or 0):
-        from handlers.common import dashboard_text
 
-        await edit(
-            callback,
-            await dashboard_text(db, user, settings, _name(callback)),
-            main_menu_keyboard(),
+    # The first setup ends with consent: go straight home.  ``_finish_onboarding``
+    # marks the account ready, creates the default alerts and resumes any parked
+    # deep link; without state (unit tests) do the same two database steps.
+    from handlers.common import _finish_onboarding, dashboard_text, ensure_default_subscription
+
+    handled = False
+    if state is not None:
+        handled = await _finish_onboarding(
+            callback, state, db, settings, cache, provider, providers, metadata
         )
+    else:
+        await db.mark_user_onboarded(telegram_id)
+        await ensure_default_subscription(db, int(user["id"]))
+    if handled:
         return
 
+    user = await db.get_or_create_user(telegram_id, watch_limit=settings.free_watch_limit)
     await edit(
         callback,
-        strings.onboard_intro(_name(callback)),
-        onboarding_keyboard(0),
+        await dashboard_text(db, user, settings, _name(callback)),
+        main_menu_keyboard(),
     )
 
 

@@ -113,6 +113,12 @@ def _provider_names(providers: Any, provider: Any) -> list[str]:
     return [getattr(provider, "name", None) or "vox"]
 
 
+def _multi_provider(providers: Any, provider: Any) -> bool:
+    """True only when the user must pick a cinema before picking a branch."""
+
+    return len(_provider_names(providers, provider)) > 1
+
+
 def _show_branch_groups(provider: Any) -> bool:
     """The Cairo/all shortcuts only make sense for VOX branches."""
 
@@ -543,7 +549,8 @@ async def _all_cinemas_chosen(
     await _ack(callback)
     data = await state.get_data()
     query = search.clean_query(data.get("pending_query") or "")
-    await state.update_data(all_cinemas=True, branch_scope=scope)
+    back_cb = "ab:cinema" if _multi_provider(providers, provider) else "ab:branch"
+    await state.update_data(all_cinemas=True, branch_scope=scope, all_cinemas_back=back_cb)
     if len(search.normalize(query)) >= 2:
         await _all_cinemas_show_date(callback, state, provider, providers, metadata, scope)
         return
@@ -574,7 +581,11 @@ async def _all_cinemas_show_date(
     await edit(
         callback,
         strings.choose_date_all_cinemas(scope),
-        date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
+        date_keyboard(
+            dates,
+            back_cb=data.get("all_cinemas_back", "ab:cinema"),
+            show_new_day=False,
+        ),
     )
 
 
@@ -598,7 +609,11 @@ async def window_movie_query(
     await send(
         message,
         strings.choose_date_all_cinemas(scope),
-        date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
+        date_keyboard(
+            dates,
+            back_cb=(await state.get_data()).get("all_cinemas_back", "ab:cinema"),
+            show_new_day=False,
+        ),
     )
 
 
@@ -880,7 +895,12 @@ async def dates_page(callback: CallbackQuery, state: FSMContext) -> None:
         await edit(
             callback,
             strings.choose_date_all_cinemas(data.get("branch_scope")),
-            date_keyboard(dates, page, back_cb="ab:cinema", show_new_day=False),
+            date_keyboard(
+                dates,
+                page,
+                back_cb=data.get("all_cinemas_back", "ab:cinema"),
+                show_new_day=False,
+            ),
         )
     else:
         await edit(
@@ -1153,6 +1173,23 @@ async def add_back(
     movies = data.get("movies", [])
     movie = data.get("movie", {})
     if target == "cinema":
+        if not _multi_provider(providers, provider) and branches:
+            # VOX-only mode has no cinema step: Back goes straight to the
+            # branch picker with the three names and the two shortcuts.
+            await state.set_state(AddWatch.branch)
+            text = (
+                strings.search_choose_branch(data.get("pending_query", ""))
+                if data.get("search_first")
+                else strings.choose_branch()
+            )
+            await edit(
+                callback,
+                text,
+                branch_keyboard(
+                    branches, show_groups=data.get("branch_groups", False)
+                ),
+            )
+            return
         await state.set_state(AddWatch.cinema)
         await edit(
             callback,
@@ -1167,7 +1204,11 @@ async def add_back(
             if data.get("search_first")
             else strings.choose_branch()
         )
-        back_cb = "ab:cinema" if data.get("provider_name") else None
+        back_cb = (
+            "ab:cinema"
+            if _multi_provider(providers, provider) and data.get("provider_name")
+            else None
+        )
         await edit(
             callback,
             text,
@@ -1182,7 +1223,11 @@ async def add_back(
             await edit(
                 callback,
                 strings.choose_date_all_cinemas(data.get("branch_scope")),
-                date_keyboard(dates, back_cb="ab:cinema", show_new_day=False),
+                date_keyboard(
+                    dates,
+                    back_cb=data.get("all_cinemas_back", "ab:cinema"),
+                    show_new_day=False,
+                ),
             )
         else:
             await edit(

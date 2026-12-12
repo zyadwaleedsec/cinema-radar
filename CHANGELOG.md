@@ -9,6 +9,21 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.2.1] - 2026-12-12
+
+### Fixed
+
+- **Language + privacy now land on the home page.** Accepting the consent
+  notice marks the account ready, creates the default movie/showtime alerts and
+  opens the dashboard directly. The welcome/onboarding screen with "start" and
+  "skip" is no longer shown first.
+- **VOX-only mode never shows the empty cinema picker.** Back from the
+  all-cinema date screen (and old Back buttons) now returns to the branch list
+  with the three VOX names followed by the Cairo and all-branch shortcuts,
+  instead of a screen that only contains a single "VOX" button.
+- Existing users who already accepted the notice also go straight home when the
+  language picker runs; a parked deep link is still resumed.
+
 ## [5.2.0] - 2026-12-12
 
 ### Added

@@ -302,7 +302,7 @@ async def test_language_picker_is_throttled_for_language_less_accounts(db, test_
 
 
 @pytest.mark.asyncio
-async def test_picker_always_leads_to_onboarding_even_for_existing_users(db, test_settings):
+async def test_picker_goes_straight_home_even_for_existing_users(db, test_settings):
     from handlers import language
 
     await db.get_or_create_user(7)
@@ -336,6 +336,8 @@ async def test_picker_always_leads_to_onboarding_even_for_existing_users(db, tes
     assert edits and "Welcome, Tester" in edits[0]
     assert not ARABIC.search(edits[0])
     assert answers == [i18n.for_language("en").language_saved()]
+    user = await db.get_user(7)
+    assert user is not None and user["onboarded"] == 1
 
 
 @pytest.mark.asyncio

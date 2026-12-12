@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from handlers.watches import _parse_branch_suffix
+from handlers.watches import _multi_provider, _parse_branch_suffix
 from keyboards import branches_filter_keyboard
 
 
@@ -62,6 +62,13 @@ def test_parse_branch_suffix_legacy_defaults_to_vox():
     assert _parse_branch_suffix("mall-of-egypt", providers, _FakeProvider("vox"), _settings()) == (
         "vox",
         "mall-of-egypt",
+    )
+
+
+def test_single_enabled_cinema_skips_the_cinema_picker() -> None:
+    assert not _multi_provider(_FakeProviders(["vox"]), _FakeProvider("vox"))
+    assert _multi_provider(
+        _FakeProviders(["vox", "renaissance"]), _FakeProvider("vox")
     )
 
 

@@ -112,9 +112,12 @@ async def test_consent_accept_creates_the_user_with_a_version(db, test_settings)
     assert user["lang"] == "en"
     assert user["consent_version"] == consent.CONSENT_VERSION
     assert user["consent_at"]
-    assert user["onboarded"] == 0
+    # Consent now completes setup: the next screen is the home dashboard.
+    assert user["onboarded"] == 1
     assert consent.pending_language(22) is None
     assert edits and "Welcome, Tester" in edits[0]
+    sub = await db.get_subscription(int(user["id"]))
+    assert sub is not None and sub["active"] == 1
     i18n.set_language("ar")
 
 

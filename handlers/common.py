@@ -9,6 +9,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
+import consent
 import deeplinks
 import strings
 from config import Settings
@@ -129,7 +130,9 @@ async def start(
         )
         if handled:
             return
-    if int(user.get("onboarded") or 0):
+    if int(user.get("onboarded") or 0) or consent.has_consent(user):
+        if not int(user.get("onboarded") or 0):
+            await db.mark_user_onboarded(message.from_user.id)
         await send(
             message,
             await dashboard_text(db, user, settings, _telegram_name(message)),
