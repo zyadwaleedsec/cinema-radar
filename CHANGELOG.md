@@ -9,6 +9,25 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.4.0] - 2026-12-12
+
+### Added
+
+- **The whole new day in one card.** When a new day opens for booking, the
+  alert now lists every hall and every showtime — no cap, no "and 8 more" tail.
+  Halls follow the order people ask for (MAX, Standard, Gold, 4DX, then the
+  rest) and the times inside each hall stay in chronological order.
+- **One tap per showtime.** Every session with a booking link gets its own
+  button (`MAX · 6:00 م`) so the reader lands straight in the show they want.
+  The branch's day page stays as a safety net, and the card is sent as text
+  instead of a clipped caption when the full list would not fit.
+
+### Changed
+
+- **More natural Arabic direction.** The new-day card starts every line RTL and
+  isolates Latin hall names and times, so `MAX · 6:00 م` never flips on a
+  right-to-left client.
+
 ## [5.3.3] - 2026-12-12
 
 ### Changed

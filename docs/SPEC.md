@@ -241,6 +241,8 @@ Inline keyboards only, minimal typing, three short onboarding screens on first
 - Alert messages include a button that opens the booking page and a button to
   stop alerts for that watch; discovery alerts can create a watch in one tap
   (respecting the limit).
+- A new-day alert lists every hall and every showtime on one card and gives
+  each bookable session its own button, with the branch's day page as fallback.
 - Deep links: `?start=w<watch_id>` and `?start=b<branch_id>`, usable only by
   their owner.
 - Commands:

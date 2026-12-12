@@ -169,6 +169,31 @@ def test_alert_has_booking_snooze_and_remove_buttons():
     assert "wa:del:5" in callbacks
 
 
+def test_alert_can_carry_one_link_per_showtime_plus_the_day_page():
+    markup = watch_alert_keyboard(
+        5,
+        "https://example/day",
+        sessions=[
+            ("MAX · 6:00 م", "https://example/booking/1"),
+            ("MAX · 9:30 م", "https://example/booking/2"),
+            ("GOLD · 11:15 م", "https://example/booking/3"),
+            ("Standard · 2:00 م", "https://example/booking/4"),
+        ],
+    )
+    rows = markup.inline_keyboard
+    urls = [button.url for row in rows for button in row if button.url]
+
+    assert urls == [
+        "https://example/booking/1",
+        "https://example/booking/2",
+        "https://example/booking/3",
+        "https://example/booking/4",
+        "https://example/day",
+    ]
+    # Two per row keeps the list thumb-friendly instead of one tall column.
+    assert len([button for button in rows[0] if button.url]) == 2
+
+
 def test_trailer_button_opens_a_plain_youtube_watch_url():
     markup = watch_alert_keyboard(
         5, "https://example/booking/5", trailer_url="https://www.youtube.com/embed/dQw4w9WgXcQ"

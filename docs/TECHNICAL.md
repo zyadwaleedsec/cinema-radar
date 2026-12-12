@@ -823,6 +823,16 @@ titled **"كراسي رجعت في حفلة"** after a sold-out show or **"كر�
 English and in the watch-mode labels, so a user never has to guess which event
 arrived.
 
+A new-day card is the one alert that carries the whole day: every hall and every
+showtime, grouped by hall in a fixed order (MAX, Standard, Gold, 4DX, then the
+rest) with the times ascending inside each hall. Nothing is capped and there is
+no "and N more" tail. Every bookable session gets its own URL button
+(`MAX · 6:00 م`) built from the `/booking/<session-id>` link the showtimes page
+already publishes — the bot still never fetches that page. A session without a
+link is printed but gets no button, and the branch's day page stays as the
+safety net. When the full list would not fit a 1 000-character photo caption the
+card is sent as text rather than truncated.
+
 Seat controls also match what each cinema actually publishes:
 
 | Cinema | Seat data | Seat mode | Threshold |

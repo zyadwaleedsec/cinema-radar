@@ -198,3 +198,49 @@ async def test_watch_alert_caption_stays_under_the_photo_limit(db, test_settings
 
     assert sender.calls[0]["photo_url"] == "https://image.tmdb.org/p/dune.jpg"
     assert len(sender.calls[0]["text"]) <= 1000
+
+
+@pytest.mark.asyncio
+async def test_long_new_day_card_goes_out_as_text_and_is_never_clipped(db, test_settings):
+    _watch_id, watch = await _watch_row(db)
+    halls = ("MAX", "Standard", "GOLD", "4DX", "IMAX", "Dolby", "ONYX", "Premium")
+    sessions = [
+        Showtime(
+            provider="vox",
+            branch_id="almaza",
+            date="2026-12-16",
+            movie_id="HO1",
+            movie_name="Dune",
+            time=f"{hour:02d}:00",
+            hall_type=hall,
+            status=AVAILABLE,
+            booking_url=f"https://example/booking/{hall}-{hour}",
+        )
+        for hall in halls
+        for hour in range(10, 22)
+    ]
+    event = WatchEvent(
+        kind="NEW_DATE_OPENED",
+        showtime=sessions[0],
+        times=tuple(session.time for session in sessions),
+        sessions=tuple(sessions),
+    )
+    sender = RecordingSender()
+    notifier = Notifier(
+        sender, db, test_settings, posters=FakePosters("https://image.tmdb.org/p/dune.jpg")
+    )
+
+    await notifier.send_watch_alert(watch, event)
+
+    call = sender.calls[0]
+    # The poster is dropped rather than clipping the list to a caption.
+    assert call["photo_url"] is None
+    assert "Premium" in call["text"]
+    # Telegram's keyboard ceiling: 48 showtime links plus the day page.
+    booking_buttons = [
+        button
+        for row in call["keyboard"].inline_keyboard
+        for button in row
+        if button.url and "/booking/" in button.url
+    ]
+    assert len(booking_buttons) == 48

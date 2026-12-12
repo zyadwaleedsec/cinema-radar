@@ -20,7 +20,7 @@ from http_client import TokenBucket
 from keyboards import watch_alert_keyboard, watch_expired_keyboard
 from links import branch_showtimes_url, watch_cinema_url, watch_movie_url
 from metadata import display_language
-from models import SOLD_OUT, Branch
+from models import SOLD_OUT, Branch, alert_hall_rank
 from timeutil import clock_from_iso, clock_text, today_iso
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,34 @@ logger = logging.getLogger(__name__)
 #: Telegram rejects photo captions longer than 1024 characters.  Leave a small
 #: margin so a truncated HTML entity cannot tip a card over the limit.
 MAX_PHOTO_CAPTION = 1000
+
+#: An inline keyboard is capped at 100 buttons.  Leave room for the day page,
+#: manage, trailer, snooze and remove controls; a day never gets near this.
+MAX_SESSION_BUTTONS = 48
+
+
+def _session_groups(sessions: Any) -> list[tuple[str | None, list[Any]]]:
+    """Group a day's sessions by hall, in card order, times ascending.
+
+    The card and the keyboard both read from this one grouping so the headings
+    and the button order can never disagree.
+    """
+
+    buckets: dict[str, list[Any]] = {}
+    for session in sessions:
+        buckets.setdefault(str(session.hall_type or ""), []).append(session)
+    ordered = sorted(
+        buckets.items(),
+        key=lambda item: (
+            alert_hall_rank(item[0]),
+            min(session.time for session in item[1]),
+            item[0],
+        ),
+    )
+    return [
+        (hall or None, sorted(shows, key=lambda session: session.time))
+        for hall, shows in ordered
+    ]
 
 
 class UserBlocked(Exception):
@@ -296,7 +324,13 @@ class Notifier:
             if brand:
                 text = f"🎬 ({brand})\n\n{text}"
         if poster:
-            text = strings.truncate(text, MAX_PHOTO_CAPTION)
+            if event.kind == "NEW_DATE_OPENED" and len(text) > MAX_PHOTO_CAPTION:
+                # A new-day card lists every hall and showtime; clipping it to
+                # fit a photo caption would silently drop the rest of the day,
+                # so the card goes out as text instead.
+                poster = None
+            else:
+                text = strings.truncate(text, MAX_PHOTO_CAPTION)
         try:
             await self.sender.send(telegram_id, text, keyboard, photo_url=poster)
         except UserBlocked:
@@ -360,15 +394,27 @@ class Notifier:
         ).strip()
         movie_scope = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
         times = list(event.times or ())
+        sessions = tuple(getattr(event, "sessions", ()) or ())
         opened_date = today_iso(self.settings.timezone)
         if event.kind == "NEW_DATE_OPENED":
-            text = strings.alert_new_date(
-                movie_title,
-                watch["branch_name"],
-                showtime.date,
-                times,
-                showtime.hall_type,
-            )
+            if sessions:
+                groups = _session_groups(sessions)
+                text = strings.alert_new_date(
+                    movie_title,
+                    watch["branch_name"],
+                    showtime.date,
+                    [
+                        (hall, [session.time for session in shows])
+                        for hall, shows in groups
+                    ],
+                )
+            else:
+                text = strings.alert_new_date(
+                    movie_title,
+                    watch["branch_name"],
+                    showtime.date,
+                    [(showtime.hall_type, times)],
+                )
         elif event.kind == "BOOKING_OPENED":
             if getattr(event, "reopened", False):
                 # The session was bookable before, sold out, and now has seats
@@ -482,17 +528,44 @@ class Notifier:
         # screenings, a single showtime's link would hide the rest, so open the
         # movie page and let the reader pick the session themselves.
         covers_movie = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
-        booking_url, booking_label = _alert_link(
-            watch,
-            showtime.booking_url,
-            covers_movie or len(set(times)) > 1,
-        )
+        lang = i18n.current_language()
+        session_buttons: list[tuple[str, str]] = []
+        if event.kind == "NEW_DATE_OPENED":
+            # A whole new day is the one card where every session is relevant,
+            # so it gets one button per showtime and a day-page safety net.
+            session_buttons = [
+                (
+                    strings.session_button_label(session.time, hall),
+                    str(session.booking_url),
+                )
+                for hall, shows in _session_groups(
+                    [session for session in sessions if session.booking_url]
+                )
+                for session in shows
+            ][:MAX_SESSION_BUTTONS]
+            booking_url = branch_showtimes_url(
+                Branch(
+                    id=str(watch.get("branch_id") or ""),
+                    name=str(watch.get("branch_name") or ""),
+                    provider=str(watch.get("provider") or ""),
+                ),
+                showtime.date,
+                lang,
+            ) or watch_movie_url(watch, lang) or watch_cinema_url(watch, lang)
+            booking_label = strings.BTN_ALL_SHOWTIMES_LINK
+        else:
+            booking_url, booking_label = _alert_link(
+                watch,
+                showtime.booking_url,
+                covers_movie or len(set(times)) > 1,
+            )
         keyboard = watch_alert_keyboard(
             int(watch["id"]),
             booking_url,
             watch.get("trailer_url"),
             self.manage_url(int(watch["id"])),
             booking_label=booking_label,
+            sessions=session_buttons or None,
         )
         return text, keyboard
 

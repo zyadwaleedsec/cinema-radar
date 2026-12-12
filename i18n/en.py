@@ -1899,24 +1899,61 @@ def alert_movie_seats_available(
     )
 
 
+def _hall_heading(hall: str | None) -> str:
+    label = (hall or "").strip()
+    if not label or label == "*":
+        return "Show"
+    return format_label(label)
+
+
+def _after_midnight(value: str) -> bool:
+    head = (value or "").strip().split(":", 1)[0]
+    return head.isdigit() and int(head) < 6
+
+
+def _all_times(times: list[str] | tuple[str, ...]) -> str:
+    """Every showtime of one hall, with no cap and no "and N more" tail."""
+
+    return " · ".join(format_time(value) for value in times)
+
+
+def session_button_label(time: str, hall: str | None = None) -> str:
+    """One compact label for a per-showtime booking button."""
+
+    clock = format_clock(time)
+    if _after_midnight(time):
+        clock = f"{clock} 🌙"
+    label = (hall or "").strip()
+    return f"{format_label(label)} · {clock}" if label and label != "*" else clock
+
+
 def alert_new_date(
     movie: str,
     branch: str,
     date: str,
-    times: list[str],
-    hall: str | None = None,
+    groups: list[tuple[str | None, list[str]]],
 ) -> str:
-    times_text = _times_list(times)
+    total = sum(len(times) for _, times in groups)
+    summary = ""
+    if len(groups) > 1:
+        summary = f"🎭 {_count(len(groups), 'hall')} · 🎟️ {_showtimes(total)}"
+    halls = [
+        _stack(
+            f"🎭 <b>{esc(_hall_heading(hall))}</b>",
+            f"🕘 {_all_times(times)}" if times else "",
+        )
+        for hall, times in groups
+    ]
     return _blocks(
         f"📅 <b>A new day opened for booking</b>\n{DIVIDER}",
         f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
-            f"🎭 {esc(hall)}" if hall else "",
-            f"🕘 {times_text}" if times_text else "",
         ),
-        "Booking is now open for every show that day — pick your showtime below.",
+        summary,
+        *halls,
+        "🎟️ Every showtime has its own button below — tap the one that suits you.",
     )
 
 

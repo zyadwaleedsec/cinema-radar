@@ -1871,24 +1871,65 @@ def alert_movie_seats_available(
     )
 
 
+def _hall_heading(hall: str | None) -> str:
+    label = (hall or "").strip()
+    if not label or label == "*":
+        return "العرض"
+    return format_label(label)
+
+
+def _after_midnight(value: str) -> bool:
+    head = (value or "").strip().split(":", 1)[0]
+    return head.isdigit() and int(head) < 6
+
+
+def _all_times(times: list[str] | tuple[str, ...]) -> str:
+    """Every showtime of one hall, with no cap and no "and N more" tail."""
+
+    return f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in times)
+
+
+def session_button_label(time: str, hall: str | None = None) -> str:
+    """One compact, direction-safe label for a per-showtime booking button."""
+
+    clock = format_clock(time)
+    if _after_midnight(time):
+        clock = f"{clock} 🌙"
+    label = (hall or "").strip()
+    text = f"{format_label(label)} · {clock}" if label and label != "*" else clock
+    return f"{_LRI}{text}{_PDI}"
+
+
 def alert_new_date(
     movie: str,
     branch: str,
     date: str,
-    times: list[str],
-    hall: str | None = None,
+    groups: list[tuple[str | None, list[str]]],
 ) -> str:
-    times_text = _times_list(times)
+    total = sum(len(times) for _, times in groups)
+    summary = ""
+    if len(groups) > 1:
+        summary = _rtl(
+            f"🎭 {_count(len(groups), 'قاعة', 'قاعتين', 'قاعات', 'قاعة')}"
+            f" {_RLM}·{_RLM} 🎟️ {_showtimes(total)}"
+        )
+    halls = [
+        _stack(
+            f"🎭 <b>{_ltr(_hall_heading(hall))}</b>",
+            f"🕘 {_all_times(times)}" if times else "",
+        )
+        for hall, times in groups
+    ]
     return _blocks(
-        f"📅 <b>يوم جديد فتح للحجز</b>\n{DIVIDER}",
+        f"{_RLM}📅 <b>يوم جديد فتح للحجز</b>\n{DIVIDER}",
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
+            f"🏢 {_ltr(branch)}",
             f"📅 {relative_date(date)}",
-            f"🎭 {esc(hall)}" if hall else "",
-            f"🕘 {times_text}" if times_text else "",
         ),
-        _rtl("الحجز بقى متاح لكل حفلات اليوم ده — اختار الحفلة اللي تناسبك من الزرار تحت."),
+        summary,
+        *halls,
+        _rtl("🎟️ كل حفلة ليها زرارها تحت — دوس على الميعاد اللي يعجبك."),
     )
 
 

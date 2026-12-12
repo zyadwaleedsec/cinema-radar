@@ -23,6 +23,20 @@ def _showtime(time: str, booking_url: str | None = "https://example/booking/1") 
     )
 
 
+def _session(time: str, hall: str, booking_url: str | None) -> Showtime:
+    return Showtime(
+        provider="vox",
+        branch_id="madina",
+        date="2026-12-16",
+        movie_id="dune",
+        movie_name="Dune",
+        time=time,
+        hall_type=hall,
+        status=AVAILABLE,
+        booking_url=booking_url,
+    )
+
+
 def _watch() -> dict:
     return {
         "id": 7,
@@ -143,7 +157,7 @@ def test_reopened_watch_alert_uses_the_seats_came_back_card(test_settings):
 def test_new_date_alert_is_about_booking_not_seats():
     i18n.set_language("en")
     date_text = strings.alert_new_date(
-        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX"
+        "Dune", "Madinaty", "2026-12-16", [("MAX", ["18:00"])]
     )
     assert "new day opened for booking" in date_text
     assert "🪑" not in date_text
@@ -159,11 +173,100 @@ def test_new_date_alert_is_about_booking_not_seats():
 
     i18n.set_language("ar")
     arabic = strings.alert_new_date(
-        "Dune", "Madinaty", "2026-12-16", ["18:00"], "MAX"
+        "Dune", "Madinaty", "2026-12-16", [("MAX", ["18:00"])]
     )
     assert "يوم جديد فتح للحجز" in arabic
     assert "🪑" not in arabic
     assert "كرسي" not in arabic
+    i18n.set_language("ar")
+
+
+def test_new_day_alert_lists_every_hall_and_every_showtime():
+    i18n.set_language("ar")
+    groups = [
+        ("MAX", ["18:00", "21:30"]),
+        ("Standard", [f"{hour:02d}:00" for hour in range(10, 22)]),
+        ("GOLD", ["23:15"]),
+    ]
+
+    text = strings.alert_new_date("Dune", "الماظة", "2026-12-16", groups)
+
+    assert "🎭 3 قاعات" in text
+    headings = [line for line in text.splitlines() if "🎭 <b>" in line]
+    assert any("MAX" in line for line in headings)
+    assert any("Standard" in line for line in headings)
+    assert any("Gold" in line for line in headings)
+    for hour in range(10, 22):
+        assert f"{hour % 12 or 12}:00" in text
+    # No cap and no "and N more" tail: the whole day is on the card.
+    assert "وحفلة كمان" not in text
+    assert "حفلات كمان" not in text
+    # Mixed Latin halls and Arabic times stay readable: every line is RTL and
+    # the times live in an LTR isolate.
+    assert all(
+        line.startswith("\u200f")
+        for line in text.splitlines()
+        if line.strip() and not line.startswith("━")
+    )
+    assert "\u2066" in text
+    i18n.set_language("ar")
+
+
+def test_new_day_alert_orders_halls_max_then_standard_then_gold(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    sessions = (
+        _session("18:00", "Standard", "https://example/booking/1"),
+        _session("21:30", "4DX", "https://example/booking/2"),
+        _session("23:15", "GOLD", "https://example/booking/3"),
+        _session("22:00", "MAX", "https://example/booking/4"),
+    )
+    event = WatchEvent(
+        kind="NEW_DATE_OPENED",
+        showtime=sessions[0],
+        times=("18:00", "21:30", "22:00", "23:15"),
+        sessions=sessions,
+    )
+
+    text, _ = notifier._watch_alert_payload(_watch(), event)
+
+    assert (
+        text.index("MAX")
+        < text.index("Standard")
+        < text.index("Gold")
+        < text.index("4DX")
+    )
+    i18n.set_language("ar")
+
+
+def test_new_day_alert_has_a_button_for_every_showtime(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    sessions = (
+        _session("18:00", "Standard", "https://example/booking/1"),
+        _session("21:30", "MAX", "https://example/booking/2"),
+        _session("23:45", "MAX", None),
+    )
+    event = WatchEvent(
+        kind="NEW_DATE_OPENED",
+        showtime=sessions[0],
+        times=("18:00", "21:30", "23:45"),
+        sessions=sessions,
+    )
+
+    # An all-days watch stores date="*", yet the day link must be the opened
+    # day, not the movie page.
+    _, keyboard = notifier._watch_alert_payload({**_watch(), "date": "*"}, event)
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    urls = {button.url for button in buttons if getattr(button, "url", None)}
+
+    assert {"https://example/booking/1", "https://example/booking/2"} <= urls
+    # A session without a booking link gets no dead button.
+    assert len([url for url in urls if "/booking/" in url]) == 2
+    # The day page stays as the safety net and uses the event date.
+    assert "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216" in urls
+    labels = [button.text for button in buttons if getattr(button, "url", None)]
+    assert any("MAX" in label and "9:30 م" in label for label in labels)
     i18n.set_language("ar")
 
 

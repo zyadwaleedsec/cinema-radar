@@ -226,6 +226,7 @@ def compute_watch_events(
                 previous_status=previous_status,
                 seats_available=total,
                 times=tuple(sorted({s.time for s in ordered})),
+                sessions=tuple(ordered),
                 reopened=reopened,
             ),
         )
@@ -961,6 +962,7 @@ class Watcher:
             showtime=ordered[0],
             seats_available=ordered[0].seats_available,
             times=tuple(sorted({s.time for s in ordered})),
+            sessions=tuple(ordered),
         )
 
     async def _commit_baselines(

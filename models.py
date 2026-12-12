@@ -73,6 +73,38 @@ def format_label(value: object) -> str:
     return FORMAT_LABELS_AR.get(key, str(value or key))
 
 
+#: Hall order on a new-day alert.  The rooms people ask about first, then the
+#: rest; anything unknown sorts last instead of jumping around between polls.
+ALERT_HALL_ORDER = (
+    "MAX",
+    "STANDARD",
+    "GOLD",
+    "4DX",
+    "IMAX",
+    "SCREENX",
+    "DOLBY",
+    "ONYX",
+    "PREMIUM",
+    "VIP",
+    "THEATRE",
+    "LUXE",
+    "CINECOMFORT",
+    "DBOX",
+    "BALCONE",
+    "SPECIAL",
+    "PLUS",
+    "3D",
+    "2D",
+)
+_ALERT_HALL_RANK = {name: index for index, name in enumerate(ALERT_HALL_ORDER)}
+
+
+def alert_hall_rank(hall: object) -> int:
+    """Sort key for the hall headings and buttons of a new-day alert."""
+
+    return _ALERT_HALL_RANK.get(format_key(hall), len(ALERT_HALL_ORDER))
+
+
 @dataclass(frozen=True)
 class Branch:
     id: str
@@ -174,6 +206,10 @@ class WatchEvent:
     seats_available: int | None = None
     is_new: bool = False
     times: tuple[str, ...] = ()
+    #: Every session this alert is about.  A new-day card groups these by hall
+    #: and gives each one its own booking button; ``showtime`` stays the
+    #: earliest session for display and de-duplication.
+    sessions: tuple[Showtime, ...] = ()
     #: The session was already bookable in an earlier poll.  A booking link
     #: that reappears is then refunded seats, not a first-time opening.
     reopened: bool = False

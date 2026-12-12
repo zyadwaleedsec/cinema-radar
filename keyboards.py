@@ -595,11 +595,26 @@ def watch_alert_keyboard(
     trailer_url: str | None = None,
     manage_url: str | None = None,
     booking_label: str | None = None,
+    *,
+    sessions: list[tuple[str, str]] | None = None,
 ) -> Any:
-    rows = []
+    pairs = [(label, url) for label, url in (sessions or []) if url]
+    rows = [
+        [
+            _btn(label[:64], url=url, style="success")
+            for label, url in pairs[index : index + 2]
+        ]
+        for index in range(0, len(pairs), 2)
+    ]
     if booking_url:
         rows.append(
-            [_btn(booking_label or strings.BTN_OPEN_BOOKING, url=booking_url, style="success")]
+            [
+                _btn(
+                    booking_label or strings.BTN_OPEN_BOOKING,
+                    url=booking_url,
+                    style=None if pairs else "success",
+                )
+            ]
         )
     if manage_url:
         rows.append([_btn(strings.BTN_MANAGE_WATCH, url=manage_url)])
