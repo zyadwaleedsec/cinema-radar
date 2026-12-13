@@ -525,17 +525,17 @@ def dashboard(
 ) -> str:
     who = f" يا {esc(name)}" if name else ""
     if active_watches:
-        status = f"عندك <b>{_active_watches(active_watches)}</b> شغالين زي الساعة ⏰"
+        status = f"<b>{_active_watches(active_watches)}</b> شغالين في هدوء ⏰"
     else:
-        status = "لسه مفيش مراقبات — نبدأ بأول فيلم؟ 🍿"
+        status = "لسه مفيش مراقبات.\nنبدأ بأول واحدة؟ 🍿"
     if limit and active_watches >= limit:
-        status += f"\n<i>وصلت للحد الحالي: {_watches(limit)}.</i>"
+        status += f"\n<i>الحد الحالي: {_watches(limit)}.</i>"
     return _blocks(
         f"🎬 <b>سينما رادار</b>\n{DIVIDER}",
-        "<i>بنراقب فوكس عنك — وبنصحى بدري عشان مواعيدك ⏰</i>",
+        "<i>عينك الهادية على فوكس.</i>",
         _stack(f"أهلاً بيك{who} 👋", status),
         next_watch or "",
-        "اختار من تحت وخلّينا نلحق الحفلة قبل ما تفوت 🍿",
+        "👇 اختار خطوة. وإحنا نستنى بدالك.",
     )
 
 
@@ -606,30 +606,44 @@ def onboard_intro(name: str = "") -> str:
     who = f" يا {esc(name)}" if name else ""
     return _blocks(
         f"🍿 <b>أهلاً بيك{who}</b>\n{DIVIDER}",
-        _stack(
-            "أنا سينما رادار — عينك على <b>فوكس</b> 👀",
-            "بتابع المواعيد وأقولك أول ما يحصل جديد، قبل ما الكراسي تخلص.",
+        "<i>عينك الهادية على فوكس.</i>",
+        _blocks(
+            "👀 أنا بتابع المواعيد.",
+            "وإنت تعرف الأول. والكراسي الحلوة تفضل لك.",
         ),
-        _stack(
-            "<b>3 خطوات وتبقى جاهز:</b>",
-            "1️⃣ اختار فرع فوكس.",
-            "2️⃣ اختار الفيلم والحفلة اللي على مزاجك.",
-            "3️⃣ ظبط نوع التنبيه من صفحة المراقبة.",
+        _blocks(
+            "<b>تلات خطوات صغيرة</b>",
+            "1 · اختار فرع.",
+            "2 · اختار فيلم وحفلة.",
+            "3 · اختار نوع التنبيه.",
         ),
-        "🎟️ مش باحجز ومش باخد فلوس — بابلغك بالتغيير، والحجز على موقع فوكس.",
-        "😎 لو مستعجل، تقدر تتخطى وتستكشف البوت بنفسك.",
+        "🎟️ مفيش حجز. مفيش دفع. بس خبر حلو في وقته.",
+        "😎 مستعجل؟ اتخطى وابدأ.",
     )
 
 
 def onboard_alerts() -> str:
     return _blocks(
         f"🔔 <b>إيه اللي هيوصلك؟</b>\n{DIVIDER}",
-        _stack(
-            "🎟️ <b>الحجز فتح</b> — أول ما الحفلة تنزل.",
-            "🪑 <b>كراسي رجعت</b> — لما كرسي يتفضى فجأة.",
-            "📅 <b>يوم جديد</b> — لما الفيلم يفتح يوم جديد.",
-            "🍿 <b>فيلم أو حفلة جديدة</b> — <b>تنبيهات الأفلام والمواعيد</b> شغالة من البداية، وتقدر توقفها من الإعدادات.",
-            "⚙️ نوع التنبيه لكل متابعة بتظبطه من صفحتها.",
+        _blocks(
+            "🎟️ <b>الحجز فتح</b>",
+            "حفلة نزلت للبيع.",
+        ),
+        _blocks(
+            "🪑 <b>كراسي رجعت</b>",
+            "حفلة كانت كاملة واتفضّت.",
+        ),
+        _blocks(
+            "📅 <b>يوم جديد</b>",
+            "يوم كمان فتح للحجز.",
+        ),
+        _blocks(
+            "🍿 <b>تنبيهات الأفلام والمواعيد</b>",
+            "شغالة من البداية. وتقفلها وقت ما تحب.",
+        ),
+        _blocks(
+            "⚙️ <b>كل مراقبة</b>",
+            "بتظبط نوع تنبيهها من صفحتها.",
         ),
     )
 
@@ -638,10 +652,10 @@ def onboard_safety() -> str:
     return _blocks(
         f"🙏 <b>قبل ما نبدأ</b>\n{DIVIDER}",
         _stack(
-            "✅ البوت مجاني — بيبعتلك لينك الحجز وبس.",
-            "🙅 مش بيحجز ولا بيدفع مكانك.",
-            "🔒 مش بيطلب اسمك ولا رقمك ولا بيانات دفع.",
-            "⚠️ غير رسمي وغير تابع لأي سينما.",
+            "✅ مجاني. وببعتلك لينك الحجز بس.",
+            "🙅 مش بحجز ومش بدفع مكانك.",
+            "🔒 مش بطلب اسمك ولا رقمك ولا كارتك.",
+            "⚠️ غير رسمي. ومش تابع لأي سينما.",
         ),
         "📄 التفاصيل: /privacy\n🗑️ امسح بياناتك: /delete_me",
     )
@@ -653,48 +667,49 @@ def onboard_progress(step: int) -> str:
 
 def help_text() -> str:
     return _blocks(
-        f"🎬 <b>إزاي تستخدم سينما رادار؟</b>\n{DIVIDER}",
-        _stack(
+        f"🎬 <b>سينما رادار بتشتغل إزاي؟</b>\n{DIVIDER}",
+        _blocks(
             "<b>1 · ضيف مراقبة</b>",
-            "اختار فرع فوكس واليوم والفيلم والحفلة،\n"
-            "أو راقب كل حفلات اليوم، أو كل الأيام المتاحة.",
+            "اختار فرع، ويوم، وفيلم، وحفلة.",
+            "أو راقب كل حفلات اليوم، أو كل الأيام.",
         ),
-        _stack(
+        _blocks(
             "<b>2 · استنى التنبيه</b>",
-            "أول ما الحجز يفتح أو كرسي يرجع،\nهتوصلك رسالة فيها لينك الحجز.",
+            "الحجز يفتح أو كرسي يرجع —",
+            "وأنا أبعتلك اللينك.",
         ),
-        _stack(
-            "<b>3 · تحكم في أي وقت</b>",
-            "من <b>🎟️ مراقباتي</b> تقدر تغيّر نوع التنبيه،\n"
+        _blocks(
+            "<b>3 · التحكم في إيدك</b>",
+            "من <b>🎟️ مراقباتي</b> تغيّر التنبيه،",
             "تأجله ساعة، أو تشيل المراقبة.",
         ),
-        _stack(
+        _blocks(
             "<b>بيانات الكراسي</b>",
             seat_data_summary(),
-            "لو السينما مش بتوفر عدد كراسي، مش بنوعدك بحاجة مش موجودة.",
+            "ولو سينما مش بتنشر العدد،",
+            "مش هوعدك بحاجة مش شايفها.",
         ),
-        _stack(
+        _blocks(
             "<b>مش لاقي فيلم؟</b>",
-            "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم\n"
+            "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم،",
             "بالعربي أو الإنجليزي.",
-            "أو فعّل <b>تنبيهات الأفلام والمواعيد</b> من الإعدادات\n"
-            "عشان يوصلك أي فيلم أو يوم أو حفلة جديدة.",
+            "أو فعّل <b>🍿 تنبيهات الأفلام والمواعيد</b> من الإعدادات.",
         ),
-        _stack(
+        _blocks(
             "<b>الأوامر</b>",
-            "/start — الرئيسية",
-            "/add — ضيف مراقبة",
-            "/search — دوّر على فيلم",
-            "/watches — مراقباتي",
-            "/settings — الإعدادات",
-            "/help — المساعدة",
-            "/privacy — الخصوصية",
-            "/delete_me — امسح بياناتي",
-            "/cancel — إلغاء الخطوة",
+            "/start · الرئيسية",
+            "/add · ضيف مراقبة",
+            "/search · دوّر على فيلم",
+            "/watches · مراقباتي",
+            "/settings · الإعدادات",
+            "/help · المساعدة",
+            "/privacy · الخصوصية",
+            "/delete_me · امسح بياناتي",
+            "/cancel · إلغاء الخطوة",
         ),
-        "⚠️ <i>البوت غير رسمي وغير تابع لـ VOX.\n"
-        "البيانات ممكن تتأخر أو تكون غلط،\n"
-        "والحجز بيتم على موقع فوكس نفسه.</i>",
+        "⚠️ <i>غير رسمي وغير تابع لـ VOX.\n"
+        "البيانات ممكن تتأخر أو تغلط.\n"
+        "والحجز بيتم على موقع فوكس.</i>",
         version_line(),
     )
 
@@ -702,26 +717,24 @@ def help_text() -> str:
 def privacy_text() -> str:
     text = (
         f"🔐 <b>الخصوصية باختصار</b>\n{DIVIDER}\n\n"
-        "البوت بيعرفك برقم تليجرام بس،\n"
-        "ومش بيطلب منك اسمك ولا إيميلك.\n\n"
-        "<b>اللي بيتحفظ</b>\n"
+        "أنا بعرفك برقم تليجرام بس.\n"
+        "خلاص. مفيش اسم، مفيش إيميل.\n\n"
+        "<b>اللي بحفظه</b>\n"
         "• لغتك وإعداداتك.\n"
         "• مراقباتك: الفرع، اليوم، الفيلم، الحفلة.\n"
-        "• لو دعمت المشروع:\n"
-        "  طريقة التحويل، المبلغ، وأي ملاحظة أو صورة إثبات.\n"
-        "• لو بعت فيدباك: النص واسم المستخدم لو موجود.\n\n"
-        "<b>اللي مش بنطلبه منك</b>\n"
+        "• لو دعمت: الطريقة، المبلغ، الملاحظة، الإثبات.\n"
+        "• لو بعت رأيك: النص واسم المستخدم لو موجود.\n\n"
+        "<b>اللي عمري ما بطلبه</b>\n"
         "• بيانات كروت أو بنوك.\n"
         "• رقم تليفون أو إيميل.\n\n"
-        "لو كتبت حاجة منهم بنفسك في ملاحظة تبرع أو فيدباك،\n"
-        "هتتحفظ زي ما كتبتها.\n\n"
+        "ولو كتبت حاجة منهم في ملاحظة،\n"
+        "بتتحفظ زي ما كتبتها بالظبط.\n\n"
         "<b>مين بيشوفها؟</b>\n"
-        "الأدمن بس، عشان يرد على الفيدباك ويراجع إثبات التحويل.\n"
-        "مش بنبيع بياناتك ولا بنشاركها مع أي طرف تالت.\n\n"
-        "<b>حذف البيانات</b>\n"
-        "/delete_me بيمسح كل حاجة محفوظة في قاعدة بيانات البوت.\n"
-        "الرسائل والصور اللي اتبعتت على تليجرام\n"
-        "بتفضل في المحادثات.\n\n"
+        "الأدمن بس — عشان يرد ويراجع الدعم.\n"
+        "مش بنبيع. ومش بنشارك.\n\n"
+        "<b>حذف بياناتك</b>\n"
+        "/delete_me بيمسح كل حاجة في قاعدة بيانات البوت.\n"
+        "الرسائل اللي في تليجرام بتفضل في الشات.\n\n"
         "<b>الصور</b>\n"
         f"{tmdb_attribution()}\n\n"
         "<b>التواصل</b>\n"
@@ -738,25 +751,25 @@ def tmdb_attribution() -> str:
 def consent_text() -> str:
     text = (
         f"🔐 <b>الموافقة على حفظ البيانات</b>\n{DIVIDER}\n\n"
-        "قبل ما نبدأ، محتاجين موافقتك الصريحة.\n"
-        "لو مش موافق، مش هنحفظ أي حاجة عنك.\n\n"
-        "<b>إيه اللي بيتحفظ؟</b>\n"
-        "• رقم تليجرام بتاعك — من غير اسم أو إيميل.\n"
+        "قبل ما نبدأ، محتاج موافقتك الواضحة.\n"
+        "تقول لأ — مفيش حاجة بتتحفظ.\n\n"
+        "<b>اللي بحفظه</b>\n"
+        "• رقم تليجرام — من غير اسم أو إيميل.\n"
         "• لغتك وإعدادات التنبيهات.\n"
         "• المراقبات اللي بتضيفها:\n"
         "  السينما، الفرع، اليوم، الفيلم، الحفلة.\n"
-        "• لو بعت فيدباك: النص واسم المستخدم لو موجود.\n"
-        "• لو دعمت المشروع: طريقة التحويل والمبلغ\n"
-        "  وأي ملاحظة أو صورة إثبات تبعتها.\n\n"
+        "• رأيك: النص واسم المستخدم لو موجود.\n"
+        "• الدعم: الطريقة، المبلغ، الملاحظة، صورة الإثبات.\n\n"
         "<b>ليه؟</b>\n"
-        "عشان نبعتلك تنبيهات الحجز والكراسي\n"
-        "ونرد على الفيدباك ونتحقق من الدعم.\n\n"
-        "<b>مش بنطلبه منك</b>\n"
-        "بيانات كروت أو بنوك، ولا رقم تليفون أو إيميل.\n\n"
-        "<b>المدة والتحكم</b>\n"
-        "بنحتفظ بالبيانات طول ما حسابك شغال.\n"
-        "تقدر تمسح كل حاجة في أي وقت بـ /delete_me.\n"
-        "وتقدر تقرأ التفاصيل الكاملة بـ /privacy.\n\n"
+        "عشان أبعت تنبيهات الحجز والكراسي،\n"
+        "وأرد على رأيك، وأتأكد من الدعم.\n\n"
+        "<b>اللي عمري ما بطلبه</b>\n"
+        "بيانات كروت أو بنوك.\n"
+        "رقم تليفون أو إيميل.\n\n"
+        "<b>الحفظ والحذف</b>\n"
+        "البيانات بتفضل طول ما حسابك شغال.\n"
+        "امسحها وقت ما تحب بـ /delete_me.\n"
+        "التفاصيل الكاملة: /privacy.\n\n"
         f"<b>التواصل:</b> zyad.waleed.sec@gmail.com\n\n"
         f"{tmdb_attribution()}"
     )
@@ -765,8 +778,9 @@ def consent_text() -> str:
 
 def consent_declined() -> str:
     return _blocks(
-        "✅ تمام، مفيش أي حاجة اتحفظت.",
-        "مش هنقدر نبعتلك تنبيهات من غير الموافقة.\nلو غيرت رأيك، اضغط الزرار تحت.",
+        "تمام. مفيش حاجة اتحفظت ✅",
+        "من غير موافقة مش هقدر أبعت تنبيهات.",
+        "غيرت رأيك؟ الزرار تحت.",
     )
 
 
@@ -774,11 +788,18 @@ def consent_declined() -> str:
 def choose_cinema() -> str:
     return _blocks(
         f"🎬 <b>اختار السينما</b>\n{DIVIDER}",
-        "منين تحب نبدأ؟ 👀",
-        _stack(
-            "🏢 <b>فرع فوكس</b> — تختار الفرع اللي يناسبك.",
-            "🏙️ <b>فرعين القاهرة</b> — الماظة + مول مصر.",
-            "🌍 <b>كل فروع فوكس</b> — عين على كل حاجة.",
+        "منين نبدأ؟ 👀",
+        _blocks(
+            "🏢 <b>فرع فوكس</b>",
+            "اختار اللي يناسبك.",
+        ),
+        _blocks(
+            "🏙️ <b>فرعين القاهرة</b>",
+            "الماظة + مول مصر.",
+        ),
+        _blocks(
+            "🌍 <b>كل فروع فوكس</b>",
+            "عين على كل حاجة.",
         ),
         "اختار من تحت.",
     )
@@ -864,9 +885,9 @@ def confirm_window(
         f"{window_label(window, morning_end_hour)}\n"
         f"{_branches(branch_count)}\n"
         f"{required_seats_line(required_seats)}",
-        f"هنراقب كل الحفلات المتاحة في الفترة دي في {branch_scope_label(scope)}،\n"
-        "وأول ما حفلة جديدة تفتح أو كرسي يرجع هتوصلك رسالة.",
-        "كل حاجة تمام؟ أكد لما تكون جاهز.",
+        f"كل حفلة في الفترة دي في {branch_scope_label(scope)}.",
+        "حفلة جديدة أو كرسي فاضي — وهتسمع مني.",
+        "كل حاجة تمام؟ أكد من تحت.",
     )
 
 
@@ -883,7 +904,7 @@ def watch_created_window(
         f"{esc(movie)}\n"
         f"{relative_date(date)} · 🕐 {window_label(window, morning_end_hour)}\n"
         f"{branch_scope_label(scope)} ({_branches(branch_count)})",
-        "أول ما يفتح حجز أو يظهر وقت جديد في الفترة دي،\nهتوصلك رسالة.",
+        "حفلة جديدة في الفترة دي — وهبعتلك.",
     )
 
 
@@ -900,21 +921,24 @@ def confirm_follow_all(
     lines = [
         f"🎬 <b>متابعة الفيلم في {branch_scope_label(scope)}</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n🌍 {_branches(branches)}",
-        "🔔 هنبعتلك عند أي تغيير في أي حفلة:\n"
-        "• حفلة جديدة تتضاف\n"
-        "• يوم جديد يفتح للحجز\n"
+        "🔔 هبعتلك عند أي تغيير:\n"
+        "• حفلة جديدة تنزل\n"
+        "• يوم جديد يفتح\n"
         "• الحجز يفتح\n"
         "• كراسي تتاح أو ترجع",
     ]
     if supports_seats and supports_seat_counts:
         lines.append(required_seats_line(required_seats))
     if not supports_seats:
-        lines.append("ℹ️ فوكس مش بتوفر بيانات كراسي في الحفلات دي، فهنبلغك بالحفلات وفتح الحجز بس.")
+        lines.append(
+            "ℹ️ مفيش بيانات كراسي للحفلات دي.\n"
+            "التنبيهات للحفلات وفتح الحجز بس."
+        )
     elif not supports_seat_counts:
-        lines.append("ℹ️ الكراسي هتوصلك كإشعار إنها رجعت، من غير عدد.")
+        lines.append("ℹ️ الكراسي هتوصلك كإشعار «رجعت»، من غير عدد.")
     elif seat_note:
         lines.append(f"ℹ️ {esc(seat_note)}")
-    lines.append("كل حاجة تمام؟ أكد لما تكون جاهز.")
+    lines.append("كل حاجة تمام؟ أكد من تحت.")
     return _blocks(*lines)
 
 
@@ -929,20 +953,20 @@ def watch_created_follow(
     scope: str | None = None,
 ) -> str:
     return _blocks(
-        f"✅ <b>المتابعة اشتغلت</b>\n{DIVIDER}",
+        f"✅ <b>المتابعة شغالة</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>",
         f"🌍 {_branches(branches)}",
-        f"هنراقب كل حفلة في {branch_scope_label(scope)}.",
-        "أول ما يحصل أي تغيير هتوصلك رسالة.",
-        "تقدر تغيّر نوع التنبيه أو توقف المتابعة من <b>🎟️ مراقباتي</b>.",
+        f"كل حفلة في {branch_scope_label(scope)}.",
+        "أي تغيير — هتسمع مني.",
+        "غيّر التنبيه أو وقفها من <b>🎟️ مراقباتي</b>.",
     )
 
 
 def no_showtimes_window(movie: str, date: str, scope: str | None = None) -> str:
     return _blocks(
         f"🍿 <b>مفيش حفلات</b>\n{DIVIDER}",
-        f"مفيش حفلات لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في {branch_scope_label(scope)}.",
-        "جرّب يوم تاني أو فترة تانية.",
+        f"مفيش حاجة لـ «<b>{esc(movie)}</b>» في {relative_date(date)} في {branch_scope_label(scope)}.",
+        "جرّب يوم أو فترة تانية.",
     )
 
 
@@ -950,8 +974,8 @@ def choose_branch() -> str:
     return _blocks(
         step_header(1, 4, "الفرع"),
         "🏢 <b>اختار الفرع</b>",
-        "الفرع اللي قريب منك ولا اللي بتحبه أكتر؟ 😄",
-        "أو من تحت: <b>🏙️ فرعين القاهرة فقط</b> أو <b>🌍 كل فروع فوكس</b>.",
+        "اللي قريب منك، أو اللي بتحبه أكتر. 😄",
+        "أو من تحت: <b>🏙️ فرعين القاهرة فقط</b> / <b>🌍 كل فروع فوكس</b>.",
     )
 
 
@@ -959,8 +983,8 @@ def choose_date(branch: str) -> str:
     return _blocks(
         step_header(2, 4, branch),
         "📅 <b>اختار اليوم</b>",
-        "اليوم اللي يناسبك، وإحنا نلحق الحفلة 🗓️",
-        "ولو اليوم اللي عايزه لسه مش نازل، عندنا زرار سحري 🆕 <b>راقب فتح يوم جديد</b>.",
+        "اليوم اللي يناسبك.",
+        "لسه مش نازل؟ اضغط 🆕 <b>راقب فتح يوم جديد</b>.",
     )
 
 
@@ -968,7 +992,7 @@ def choose_movie_new_day(branch: str) -> str:
     return _blocks(
         step_header(3, 4, "فتح يوم جديد"),
         "🆕 <b>اختار الفيلم</b>",
-        f"هنراقب أول ما يوم جديد يفتح للحجز في <b>{esc(branch)}</b> 🗓️",
+        f"هراقب أول يوم جديد يفتح للحجز في <b>{esc(branch)}</b>.",
         "مش لاقيه؟ اضغط <b>🔎 دوّر بالاسم</b>.",
     )
 
@@ -978,7 +1002,7 @@ def choose_movie(branch: str, date: str) -> str:
     return _blocks(
         step_header(3, 4, path),
         "🎞️ <b>اختار الفيلم</b>",
-        "الفيلم اللي على مزاجك 🍿",
+        "اللي على مزاجك. 🍿",
         "مش لاقيه؟ اضغط <b>🔎 دوّر بالاسم</b>.",
     )
 
@@ -989,9 +1013,13 @@ def search_choose_branch(query: str = "") -> str:
         return _blocks(
             head,
             f"🔎 <b>بندور على «{esc(query)}»</b>",
-            "اختار الفرع الأول، وإحنا نكمل البحث 🕵️",
+            "اختار الفرع الأول. وأنا أكمل البحث. 🕵️",
         )
-    return _blocks(head, "🔎 <b>بحث عن فيلم</b>", "اختار الفرع الأول، وإحنا نكمل البحث 🕵️")
+    return _blocks(
+        head,
+        "🔎 <b>بحث عن فيلم</b>",
+        "اختار الفرع الأول. وأنا أكمل البحث. 🕵️",
+    )
 
 
 def search_prompt(branch: str, date: str) -> str:
@@ -999,32 +1027,32 @@ def search_prompt(branch: str, date: str) -> str:
     return _blocks(
         step_header(3, 4, path),
         "🔎 <b>اكتب اسم الفيلم</b>",
-        "بالعربي أو الإنجليزي — زي ما تحب ✍️",
-        "مش مشكلة لو فيه غلطة إملائية، جزء من الاسم يكفي.",
+        "بالعربي أو الإنجليزي. زي ما تحب. ✍️",
+        "كام حرف يكفي.",
     )
 
 
 def search_too_short() -> str:
-    return "اكتب حرفين على الأقل عشان أقدر أدور 🔎"
+    return "حرفين على الأقل، لو سمحت 🔎"
 
 
 def search_results(query: str, count: int, total: int) -> str:
     return _blocks(
         f"🔎 <b>نتائج البحث</b>\n{DIVIDER}",
-        f"«<b>{esc(query)}</b>» — لقينا <b>{count}</b> من {_movies(total)}.",
-        "اختار الفيلم اللي عايزه 🍿",
+        f"«<b>{esc(query)}</b>» — {count} من {_movies(total)}.",
+        "اختار اللي عايزه. 🍿",
     )
 
 
 def search_no_results(query: str, suggestions: list[str] | None = None) -> str:
     lines = [
         f"🍿 <b>مفيش نتيجة</b>\n{DIVIDER}",
-        f"مفيش فيلم قريب من «<b>{esc(query)}</b>» في اليوم ده — يمكن مستخبي 🕵️",
+        f"مفيش حاجة قريبة من «<b>{esc(query)}</b>» في اليوم ده.",
     ]
     if suggestions:
-        lines.append("قصدك واحدة من دول؟ اضغط عليها 👇")
+        lines.append("قصدك واحدة من دول؟ 👇")
     else:
-        lines.append("جرّب جزء من الاسم،\nأو اكتبه بالإنجليزي،\nأو شوف كل الأفلام.")
+        lines.append("جرّب جزء من الاسم، أو الإنجليزي، أو شوف كل الأفلام.")
     return _blocks(*lines)
 
 
@@ -1036,8 +1064,7 @@ def choose_showtime(movie: str, date: str, extra: str = "") -> str:
     lines += [
         "🎟️ <b>اختار الحفلة</b>",
         "🟢 متاح · 🔴 محجوز · ⚪ لسه مفتحش",
-        "الحفلة اللي تعجبك، وإحنا نمسك الباقي 🍿",
-        "أو راقب مجموعة من تحت.",
+        "حفلة واحدة، أو مجموعة من تحت.",
     ]
     return _blocks(*lines)
 
@@ -1053,7 +1080,7 @@ def format_filtered(value: str | None) -> str:
 
 
 def format_not_found() -> str:
-    return "الفورمات ده مش متاح للحفلات المعروضة. جرّب فورمات تاني."
+    return "الفورمات ده مش في اليوم ده. جرّب تاني."
 
 
 def showtime_button(time: str, hall: str, status: str, seats: int | None) -> str:
@@ -1082,17 +1109,17 @@ def confirm_watch(
     seat_note: str = "",
 ) -> str:
     if not supports_seats:
-        note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
+        note = "هراقب الحفلة وأبعتلك أول ما يحصل جديد."
         seat_line = ""
     else:
         if status == SOLD_OUT:
-            note = "الحفلة دي حجوزاتها مكتملة دلوقتي. هنراقبها ونبعتلك أول ما ترجع كراسي."
+            note = "مكتملة دلوقتي.\nهبعتلك أول ما ترجع كراسي."
         elif status == NOT_AVAILABLE:
-            note = "هنبعتلك أول ما الحجز يفتح."
+            note = "هبعتلك أول ما الحجز يفتح."
         elif status == AVAILABLE:
-            note = "الحفلة متاحة دلوقتي — تقدر تحجز فورًا، وهنراقبها كمان لو الكراسي فضيت."
+            note = "متاحة دلوقتي.\nاحجز وقت ما تحب — وأنا هفضل مراقب."
         else:
-            note = "هنراقب الحفلة ونبعتلك أول ما يحصل جديد."
+            note = "هراقب الحفلة وأبعتلك أول ما يحصل جديد."
         seat_line = (
             required_seats_line(required_seats) if supports_seat_counts else ""
         )
@@ -1104,64 +1131,65 @@ def confirm_watch(
             f"{relative_date(date)} · {format_time(time)} · {esc(hall)}",
         ),
         _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
-        "كل حاجة تمام؟ أكد لما تكون جاهز.",
+        "كل حاجة تمام؟ أكد من تحت.",
     )
 
 
 def no_data() -> str:
     return _blocks(
         f"⏳ <b>لسه بنجيب البيانات</b>\n{DIVIDER}",
-        "السينما مش بترد دلوقتي.\nجرّب تاني بعد دقيقة 🙏",
+        "السينما مش بترد.\nاستنى دقيقة 🙏",
     )
 
 
 def loading_branches() -> str:
     return _blocks(
-        f"⏳ <b>بجيب الفروع…</b>\n{DIVIDER}", "ثانية واحدة، بنجهّز الشاشة ☕"
+        f"⏳ <b>بجيب الفروع</b>\n{DIVIDER}",
+        "ثانية واحدة. بنجهّز الشاشة ☕",
     )
 
 
 def loading_showtimes() -> str:
     return _blocks(
-        f"⏳ <b>بجيب الحفلات من فروع فوكس…</b>\n{DIVIDER}",
-        "بنشوف إيه الجديد — ممكن تاخد شوية ثواني ☕",
+        f"⏳ <b>بجيب الحفلات</b>\n{DIVIDER}",
+        "بنشوف الجديد. كام ثانية ☕",
     )
 
 
 def window_movie_prompt(scope: str | None = None) -> str:
     return _blocks(
         f"🔎 <b>اكتب اسم الفيلم</b>\n{DIVIDER}",
-        f"اكتب اسم الفيلم اللي عايز تراقبه في {branch_scope_label(scope)} (عربي أو إنجليزي) ✍️",
+        f"في {branch_scope_label(scope)}. عربي أو إنجليزي. ✍️",
     )
 
 
 def choose_date_all_cinemas(scope: str | None = None) -> str:
     return _blocks(
         f"📅 <b>اختار اليوم</b>\n{DIVIDER}",
-        f"اختار اليوم اللي عايز تراقب فيه في {branch_scope_label(scope)} 🗓️",
+        f"في {branch_scope_label(scope)}. 🗓️",
     )
 
 
 def no_dates() -> str:
     return _blocks(
-        f"📅 <b>مفيش أيام متاحة</b>\n{DIVIDER}",
-        "الفرع ده لسه ما نزّلش أيام للحجز — واخد وقته ☕",
-        "جرّب فرع تاني، أو استنى شوية وهنبلغك أول ما ينزل.",
+        f"📅 <b>مفيش أيام لسه</b>\n{DIVIDER}",
+        "الفرع ده لسه ما نزّلش أيام.",
+        "جرّب فرع تاني، أو استنى — وأنا هبلغك.",
     )
 
 
 def no_movies() -> str:
     return _blocks(
         f"🎬 <b>الحجز لسه مفتحش</b>\n{DIVIDER}",
-        "مفيش أفلام في اليوم ده دلوقتي — لسه بيجهّزوا 🍿",
-        "جرّب يوم تاني، ولو الحفلات ظهرت هتلاقيها هنا.",
+        "مفيش أفلام في اليوم ده لسه.",
+        "جرّب يوم تاني. الجديد بيظهر هنا الأول.",
     )
 
 
 def no_showtimes() -> str:
     return _blocks(
         f"🎟️ <b>مفيش حفلات</b>\n{DIVIDER}",
-        "الحجز لسه مفتحش للفيلم ده في اليوم ده — يمكن بياخد نفس عميق 😮‍💨",
+        "الحجز لسه مفتحش للفيلم ده.",
         "جرّب فيلم أو يوم تاني.",
     )
 
@@ -1192,7 +1220,7 @@ def movie_info(name: str, synopsis: str | None, facts: str = "", extra: str = ""
     if synopsis:
         lines.append(f"<i>{esc(synopsis)}</i>")
     else:
-        lines.append("<i>مفيش قصة متاحة للفيلم ده دلوقتي.</i>")
+        lines.append("<i>مفيش قصة لسه.</i>")
     return _blocks(*lines)
 
 
@@ -1210,26 +1238,26 @@ def confirm_movie_watch(
 ) -> str:
     states = statuses or []
     if not supports_seats:
-        note = "هنراقب كل حفلات الفيلم ده في اليوم، ونبعتلك أول ما حفلة جديدة تنزل."
+        note = "هراقب كل حفلات اليوم وأقولك أول ما حفلة جديدة تنزل."
         seat_line = ""
     else:
         if states and all(state == "AVAILABLE" for state in states):
-            note = "الحفلات متاحة دلوقتي، وهنراقب كل حفلة عشان لو كراسي ترجع."
+            note = "كل الحفلات متاحة دلوقتي.\nوهفضل مراقب لو كراسي رجعت."
         elif states and all(state == "SOLD_OUT" for state in states):
-            note = "كل الحفلات محجوزة دلوقتي. هنراقبهم ونبعتلك أول ما ترجع كراسي."
+            note = "كله محجوز دلوقتي.\nهبعتلك أول ما ترجع كراسي."
         else:
-            note = "هنراقب كل حفلات الفيلم ده في اليوم، ونبعتلك أول ما حجز يفتح أو ترجع كراسي."
+            note = "هراقب كل حفلات اليوم.\nحجز يفتح أو كراسي ترجع — هتسمع مني."
         seat_line = (
             required_seats_line(required_seats) if supports_seat_counts else ""
         )
-    ticket = f"🎟️ كل الحفلات ({count} حفلة)"
+    ticket = f"🎟️ كل الحفلات ({_showtimes(count)})"
     if hall:
-        ticket = f"🎭 {esc(hall)} — كل الحفلات ({count} حفلة)"
+        ticket = f"🎭 {esc(hall)} — كل الحفلات ({_showtimes(count)})"
     return _blocks(
         f"🎬 <b>راجع مراقبة اليوم</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}\n{relative_date(date)}\n{ticket}",
         _stack(seat_line, note, f"ℹ️ {esc(seat_note)}" if seat_note else ""),
-        "كل حاجة تمام؟ أكد لما تكون جاهز.",
+        "كل حاجة تمام؟ أكد من تحت.",
     )
 
 
@@ -1243,18 +1271,18 @@ def watch_created_movie(
 ) -> str:
     format_text = f"\n🎭 {esc(hall)}" if hall else ""
     note = (
-        "أول ما أي حجز يفتح أو كراسي ترجع،\nهتوصلك رسالة."
+        "حجز يفتح أو كرسي يرجع —\nوهتسمع مني."
         if supports_seats
-        else "أول ما حفلة جديدة تنزل،\nهتوصلك رسالة."
+        else "حفلة جديدة تنزل —\nوهتسمع مني."
     )
     return _blocks(
         f"✅ <b>المراقبة شغالة</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n"
         f"{esc(branch)}\n"
         f"{relative_date(date)}{format_text}\n"
-        f"🎟️ كل الحفلات ({count} حفلة)",
+        f"🎟️ كل الحفلات ({_showtimes(count)})",
         note,
-        "تظبط نوع التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
+        "ظبط التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
     )
 
 
@@ -1265,8 +1293,8 @@ def watch_created(branch: str, date: str, movie: str, time: str, hall: str) -> s
         f"{esc(branch)}\n"
         f"{relative_date(date)} · {format_time(time)}\n"
         f"{esc(hall)}",
-        "أول ما يحصل جديد، هتوصلك رسالة.",
-        "تظبط نوع التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
+        "أي تغيير — هتسمع مني.",
+        "ظبط التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
     )
 
 
@@ -1293,10 +1321,10 @@ def confirm_all_dates(
         f"كل الأيام المتاحة دلوقتي ({_days(count)})",
         _stack(
             seat_line,
-            "هنراقب كل يوم يفتح فيه الفيلم، وأي يوم جديد ينزل.",
+            "كل يوم الفيلم بيتعرض فيه.\nوكل يوم جديد يفتح.",
             f"ℹ️ {esc(seat_note)}" if seat_note else "",
         ),
-        "كل حاجة تمام؟ أكد لما تكون جاهز.",
+        "كل حاجة تمام؟ أكد من تحت.",
     )
 
 
@@ -1309,43 +1337,45 @@ def watch_created_all_dates(
 ) -> str:
     format_text = f"\n🎭 {esc(hall)}" if hall else ""
     note = (
-        "أي يوم جديد ينزل أو كراسي ترجع،\nهتوصلك رسالة."
+        "يوم جديد أو كراسي ترجع —\nوهتسمع مني."
         if supports_seats
-        else "أي يوم جديد ينزل،\nهتوصلك رسالة."
+        else "يوم جديد يفتح —\nوهتسمع مني."
     )
     return _blocks(
         f"✅ <b>المراقبة شغالة</b>\n{DIVIDER}",
-        f"<b>{esc(movie)}</b>\n{esc(branch)}{format_text}\nكل الأيام المتاحة ({_days(count)})",
+        f"<b>{esc(movie)}</b>\n"
+        f"{esc(branch)}{format_text}\n"
+        f"كل الأيام المتاحة ({_days(count)})",
         note,
-        "تظبط نوع التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
+        "ظبط التنبيه من <b>⚙️ إعدادات التنبيه</b>.",
     )
 
 
 def confirm_new_day(branch: str, movie: str) -> str:
     return _blocks(
-        f"🆕 <b>راجع مراقبة فتح يوم جديد</b>\n{DIVIDER}",
+        f"🆕 <b>راجع مراقبة اليوم الجديد</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}",
-        "هنراقب أول ما يوم جديد يفتح للحجز للفيلم ده في الفرع ده.\n"
-        "مش هتوصلك تنبيهات كراسي أو تغييرات تانية.",
-        "كل حاجة تمام؟ أكد لما تكون جاهز.",
+        "أول يوم جديد يفتح للحجز للفيلم ده في الفرع ده.",
+        "مفيش تنبيهات كراسي. اليوم الجديد بس.",
+        "كل حاجة تمام؟ أكد من تحت.",
     )
 
 
 def watch_created_new_day(branch: str, movie: str) -> str:
     return _blocks(
-        f"✅ <b>مراقبة فتح الأيام شغالة</b>\n{DIVIDER}",
+        f"✅ <b>مراقبة اليوم الجديد شغالة</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}",
-        "أول ما يوم جديد يفتح للحجز،\nهتوصلك رسالة.",
-        "المراقبة مش هتتقفل تلقائيًا.\nهتفضل شغالة لحد ما توقفها.",
+        "يوم جديد يفتح للحجز —\nوهتسمع مني.",
+        "مفيش انتهاء. شغالة لحد ما توقفها.",
     )
 
 
 def watch_converted_new_day(branch: str, movie: str) -> str:
     return _blocks(
-        f"✅ <b>حوّلنا المراقبة لفتح يوم جديد</b>\n{DIVIDER}",
+        f"✅ <b>حوّلناها لمراقبة يوم جديد</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(branch)}",
-        "أول ما يوم جديد يفتح للحجز،\nهتوصلك رسالة.",
-        "المراقبة مش هتتقفل تلقائيًا.\nهتفضل شغالة لحد ما توقفها.",
+        "يوم جديد يفتح للحجز —\nوهتسمع مني.",
+        "مفيش انتهاء. شغالة لحد ما توقفها.",
     )
 
 
@@ -1379,57 +1409,41 @@ def availability_now(
     else:
         session_lines.append("مش قادرين نقرأ المتاح دلوقتي.")
     if scope == "movie_all_dates":
-        promise = (
-            "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
-            "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
-        )
-        if not supports_seat_counts:
-            promise = (
-                "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
-                "أول ما حفلة جديدة تنزل أو كراسي ترجع، هتوصلك رسالة فورًا."
-            )
+        promise = "هفضل مراقب كل الأيام المتاحة."
         if not supports_seats:
-            promise = (
-                "هنفضل مراقبين الفيلم ده في كل الأيام المتاحة.\n"
-                "أول ما حفلة جديدة تنزل أو يوم جديد يفتح، هتوصلك رسالة فورًا."
-            )
+            promise += "\nحفلات وأيام جديدة هتوصلك."
+        elif not supports_seat_counts:
+            promise += "\nحفلة جديدة أو كراسي ترجع هتوصلك."
+        else:
+            promise += "\nكراسي جديدة أو حجز يفتح هتوصلك."
     elif scope == "movie":
-        promise = (
-            "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
-            "أول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
-        )
-        if not supports_seat_counts:
-            promise = (
-                "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
-                "أول ما حفلة جديدة تنزل أو كراسي ترجع، هتوصلك رسالة فورًا."
-            )
+        promise = "هفضل مراقب الفيلم ده في اليوم ده."
         if not supports_seats:
-            promise = (
-                "هنفضل مراقبين الفيلم ده في اليوم ده.\n"
-                "أول ما حفلة جديدة تنزل، هتوصلك رسالة فورًا."
-            )
+            promise += "\nحفلة جديدة هتوصلك."
+        elif not supports_seat_counts:
+            promise += "\nحفلة جديدة أو كراسي ترجع هتوصلك."
+        else:
+            promise += "\nكراسي جديدة أو حجز يفتح هتوصلك."
     else:
-        promise = (
-            "هنفضل مراقبين الحفلة دي.\nأول ما كراسي جديدة تتوفر أو حجز يفتح، هتوصلك رسالة فورًا."
-        )
-        if not supports_seat_counts:
-            promise = (
-                "هنفضل مراقبين الحفلة دي.\nأول ما كراسي ترجع، هتوصلك رسالة فورًا."
-            )
+        promise = "هفضل مراقب الحفلة دي."
         if not supports_seats:
-            promise = "هنفضل مراقبين الحفلة دي.\nأول ما يحصل جديد، هتوصلك رسالة فورًا."
+            promise += "\nأي تغيير — هتسمع مني."
+        elif not supports_seat_counts:
+            promise += "\nكراسي ترجع هتوصلك."
+        else:
+            promise += "\nكراسي جديدة أو حجز يفتح هتوصلك."
     return _blocks(
         "📊 <b>المتاح دلوقتي</b>",
         _stack(*session_lines),
-        _stack(promise),
+        promise,
     )
 
 
 def all_dates_unavailable() -> str:
     return _blocks(
-        f"📅 <b>مفيش أيام متاحة</b>\n{DIVIDER}",
-        "الفرع ده لسه ما نزّلش أيام للحجز — واخد وقته ☕",
-        "جرّب يوم معيّن، أو استنى لما الحجز يفتح.",
+        f"📅 <b>مفيش أيام لسه</b>\n{DIVIDER}",
+        "الفرع ده لسه ما نزّلش أيام.",
+        "جرّب يوم معيّن، أو استنى الحجز يفتح.",
     )
 
 
@@ -1443,31 +1457,30 @@ def watch_limit_reached(
         return _blocks(
             f"⚠️ <b>وصلت للحد الأقصى</b>\n{DIVIDER}",
             f"عندك <b>{_watches(limit)}</b>.",
-            "امسح مراقبة قديمة من <b>مراقباتي</b>\nعشان تضيف واحدة جديدة.",
+            "شيل واحدة من <b>مراقباتي</b> عشان تضيف غيرها.",
         )
     return _blocks(
         f"⚠️ <b>وصلت للحد المجاني</b>\n{DIVIDER}",
-        f"عندك <b>{_watches(limit)}</b>، وهو الحد المجاني.",
-        f"لو عايز توصل لـ <b>{_watches(supporter_limit)}</b>،\n"
-        "تقدر تدعم المشروع <b>مرة واحدة</b>\n"
-        f"بحد أدنى <b>{min_amount} جنيه</b> من <b>ادعم المشروع</b> 💛",
-        "أو امسح مراقبة قديمة من <b>مراقباتي</b>.",
+        f"<b>{_watches(limit)}</b> هو الحد المجاني.",
+        f"ادعم المشروع مرة واحدة، من <b>{min_amount} جنيه</b>،\n"
+        f"والحد يبقى <b>{_watches(supporter_limit)}</b>.",
+        "أو شيل مراقبة قديمة من <b>مراقباتي</b>.",
     )
 
 
 def watches_trimmed(removed: int, limit: int) -> str:
     return _blocks(
-        f"✂️ <b>ظبطنا مراقباتك</b>\n{DIVIDER}",
-        f"شيلنا {_watches(removed)} عشان الحد الجديد بقى <b>{_watches(limit)}</b>.",
-        "المراقبات الأقرب في المواعيد فضلت معاك،\n"
-        "وتقدر تضيف غيرها من <b>ادعم المشروع</b> أو تمسح وتضيف من جديد.",
+        f"✂️ <b>ظبطنا المراقبات</b>\n{DIVIDER}",
+        f"شيلنا {_watches(removed)} عشان الحد الجديد: <b>{_watches(limit)}</b>.",
+        "الأقرب في المواعيد فضلت معاك.",
+        "زوّد غيرها من <b>ادعم المشروع</b>.",
     )
 
 
 def duplicate_watch() -> str:
     return _blocks(
-        f"👌 <b>المراقبة دي عندك بالفعل</b>\n{DIVIDER}",
-        "مفيش داعي تكررها — هنبعتلك أول ما يحصل جديد 🔔",
+        f"👌 <b>المراقبة دي عندك</b>\n{DIVIDER}",
+        "مفيش داعي تكررها.\nهبعتلك أول ما يحصل جديد 🔔",
     )
 
 
@@ -1475,8 +1488,9 @@ def duplicate_watch() -> str:
 def no_watches() -> str:
     return _blocks(
         f"🍿 <b>مفيش مراقبات لسه</b>\n{DIVIDER}",
-        "لسه البداية — ضيف أول مراقبة، وإحنا نمسك المتابعة عنك 👀",
-        "هنبعتلك أول ما الحجز يفتح أو كرسي يرجع.",
+        "بداية جديدة.",
+        "ضيف أول مراقبة، وأنا همسك المتابعة.",
+        "الحجز يفتح أو كرسي يرجع — هتسمع مني.",
         "اضغط <b>🎯 ضيف مراقبة</b> من تحت.",
     )
 
@@ -1494,8 +1508,8 @@ def watches_group(date: str) -> str:
 def confirm_delete_all(count: int) -> str:
     return _blocks(
         f"🗑️ <b>متأكد؟</b>\n{DIVIDER}",
-        f"هنمسح <b>{_active_watches(count)}</b> — ومش هينفع نرجّعهم.",
-        "لو حبيت تراقبهم تاني، هتبدأ من الأول.",
+        f"هنمسح <b>{_active_watches(count)}</b>.",
+        "ومفيش رجوع.",
     )
 
 
@@ -1503,7 +1517,7 @@ def confirm_remove_watch(movie: str, when: str) -> str:
     return _blocks(
         f"❌ <b>نشيل المراقبة دي؟</b>\n{DIVIDER}",
         f"<b>{esc(movie)}</b>\n{esc(when)}",
-        "مش هتوصلك تنبيهات عنها تاني.",
+        "مفيش تنبيهات عنها تاني.",
     )
 
 
@@ -1516,16 +1530,16 @@ def watch_mode_label(mode: str | None) -> str:
         "seats": "لما كراسي تتاح أو ترجع",
         "showtimes": "لما حفلة جديدة تنزل",
         "opening": "لما الحجز يفتح",
-        "new_date": "لما يوم جديد يفتح للحجز",
+        "new_date": "لما يوم جديد يفتح",
     }.get(mode or "all", "كل التنبيهات")
 
 
 def watch_mode_hint(mode: str | None) -> str:
     return {
-        "seats": "أول ما كراسي تتاح في حفلة، أو ترجع بعد ما كانت خلصت.",
-        "showtimes": "أول ما يتضاف وقت جديد ليوم معروض بالفعل.",
-        "opening": "أول ما حفلة متقفلة تبقى قابلة للحجز.",
-        "new_date": "أول ما يوم كامل جديد يفتح للحجز.",
+        "seats": "أول ما كرسي يتفضى أو يرجع.",
+        "showtimes": "أول ما وقت جديد يتضاف.",
+        "opening": "أول ما حفلة معروضة تبقى قابلة للحجز.",
+        "new_date": "أول ما يوم كامل جديد يفتح.",
     }.get(mode or "all", "كل اللي فوق.")
 
 
@@ -1537,16 +1551,19 @@ def seat_data_note(provider: str | None = None) -> str:
         return ""
     if code == "all":
         return (
-            "الكراسي بتختلف حسب السينما: VOX بعدد، رينيسانس بحالة الحفلة، "
-            "وبريمير بدون بيانات كراسي."
+            "بيانات الكراسي بتختلف حسب السينما.\n"
+            "فوكس بعدد مباشر. رينيسانس بالحالة. وبريمير من غير بيانات."
         )
     if code == "renaissance":
-        return "رينيسانس بتقولنا لما حفلة ترجع متاحة، بس مش بتوفر عدد الكراسي."
-    return "السينما دي مش بتوفر بيانات كراسي، فهنبلغك بالحفلات وفتح الحجز بس."
+        return (
+            "رينيسانس بتقولنا لما حفلة ترجع متاحة،\n"
+            "بس مش عدد الكراسي."
+        )
+    return "السينما دي مش بتنشر بيانات كراسي، فالتنبيهات للحفلات والحجز بس."
 
 
 def seat_data_summary() -> str:
-    return "• <b>فوكس</b>: عدد الكراسي متاح، وتقدر تحدد أقل عدد تحتاجه."
+    return "• <b>فوكس</b>: عدد الكراسي مباشر، وتقدر تحدد أقل عدد."
 
 
 def watch_row(
@@ -1569,15 +1586,14 @@ def watch_row(
     scope = scope or "showtime"
     format_text = f" · {esc(hall)}" if hall and hall != "*" else ""
     if scope == "movie_all_dates" and (mode or "all") == "new_date":
-        ticket = "🆕 فتح يوم جديد"
+        ticket = "🆕 مراقبة يوم جديد"
     elif scope == "movie_all_dates":
-        ticket = f"📅 كل الأيام المتاحة · كل الحفلات{format_text}"
+        ticket = f"📅 كل الأيام · كل الحفلات{format_text}"
     elif scope == "movie":
         ticket = f"🎟️ كل الحفلات{format_text} · {esc(state)}"
     else:
         ticket = f"🕐 {format_time(time)}{format_text} · {esc(state)}"
     mode_text = watch_mode_label(mode)
-    # Only seat alerts use the threshold; other modes would show noise.
     if (mode or "all") in {"all", "seats"} and int(required_seats) > 1:
         mode_text += f" · 🪑 {_needed_seats(required_seats)}"
     lines = [
@@ -1612,7 +1628,7 @@ def watch_detail(
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
     if scope == "movie_all_dates" and (mode or "all") == "new_date":
-        ticket = "🆕 فتح يوم جديد"
+        ticket = "🆕 مراقبة يوم جديد"
     elif scope == "movie_all_dates":
         ticket = f"📅 كل الأيام المتاحة — كل الحفلات{format_text}"
     elif scope == "movie":
@@ -1628,7 +1644,7 @@ def watch_detail(
         ),
         _stack(
             f"🔔 التنبيهات: <b>{watch_mode_label(mode)}</b>",
-            f"🪑 بننبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
+            f"🪑 بنبّهك عند: <b>{_needed_seats(required_seats)} أو أكتر</b>"
             if supports_seats
             and supports_seat_counts
             and (mode or "all") in {"all", "seats"}
@@ -1666,7 +1682,7 @@ def watch_modes(
         ]
     )
     if (scope or "showtime") == "movie_all_dates":
-        types.append(f"📅 <b>لما يوم جديد يفتح للحجز</b> — {watch_mode_hint('new_date')}")
+        types.append(f"📅 <b>لما يوم جديد يفتح</b> — {watch_mode_hint('new_date')}")
     types.append(f"🔔 <b>كل التنبيهات</b> — {watch_mode_hint('all')}")
     lines.append(_stack(*types))
     return _blocks(*lines)
@@ -1689,7 +1705,7 @@ def watch_reminder(
     scope = scope or "showtime"
     format_text = f" — {esc(hall)}" if hall and hall != "*" else ""
     if scope == "movie_all_dates" and (mode or "all") == "new_date":
-        ticket = "🆕 فتح يوم جديد"
+        ticket = "🆕 مراقبة يوم جديد"
     elif scope == "movie_all_dates":
         ticket = f"🎟️ كل الأيام المتاحة — كل الحفلات{format_text}"
     elif scope == "movie":
@@ -1697,8 +1713,8 @@ def watch_reminder(
     else:
         ticket = f"🕐 {format_time(time)}{format_text}"
     lines = [
-        f"⏰ <b>تذكير بالمراقبة اللي طلبتها</b>\n{DIVIDER}",
-        _rtl(f"🎬 <b>{esc(movie)}</b>"),
+        f"⏰ <b>تذكير بالمراقبة</b>\n{DIVIDER}",
+        f"🎬 <b>{esc(movie)}</b>",
         _stack(
             f"🏢 {esc(branch)}",
             f"📅 {relative_date(date)}",
@@ -1706,21 +1722,21 @@ def watch_reminder(
         ),
     ]
     if scope != "movie_all_dates":
-        lines.append(_rtl(f"📊 الحالة دلوقتي: {esc(state)}"))
-    lines.append(_rtl("دي آخر حالة وصلتنا — تقدر تفتح الصفحة وتشوف بنفسك."))
+        lines.append(f"📊 الحالة دلوقتي: {esc(state)}")
+    lines.append("دي آخر حاجة عندي. افتح الصفحة لو عايز تتأكد.")
     return _blocks(*lines)
 
 
 def watch_snoozed(until_text: str) -> str:
-    return f"⏰ هسكت التنبيهات لحد <b>{esc(until_text)}</b>، وبعدها هفكّرك."
+    return f"⏰ هسكت لحد <b>{esc(until_text)}</b>. وبعدها هفكّرك."
 
 
 def watch_unsnoozed() -> str:
-    return "✅ التنبيهات رجعت شغالة."
+    return "✅ التنبيهات رجعت."
 
 
 def watch_removed_from_alert() -> str:
-    return "✅ شيلنا المراقبة. مش هتوصلك تنبيهات عنها تاني."
+    return "✅ شيلنا المراقبة. مفيش تنبيهات عنها تاني."
 
 
 def watch_mode_set(mode: str | None) -> str:
@@ -1737,13 +1753,13 @@ def all_watches_removed() -> str:
 
 def watch_expired_summary(items: list[str], more: int = 0) -> str:
     total = len(items) + more
-    lines = [f"🧹 <b>شيلنا {_watches(total)} حفلاتهم بدأت</b>\n{DIVIDER}"]
+    lines = [f"🧹 <b>شيلنا {_watches(total)} خلصت</b>\n{DIVIDER}"]
     lines.extend(f"• {item}" for item in items)
     if more:
-        lines.append(f"• وكمان {_watches(more)}")
+        lines.append(f"• و{_watches(more)} كمان")
     lines += [
-        "المراقبات دي حفلاتها بدأت، فمش هينفع نبعت تنبيهات عنها تاني.",
-        "لو حابب تراقب حفلة جديدة، اضغط <b>➕ ضيف مراقبة</b>.",
+        "حفلاتهم بدأت، فالتنبيهات بتقف هنا.",
+        "راقب حفلة جديدة: اضغط <b>➕ ضيف مراقبة</b>.",
     ]
     return _blocks(*lines)
 
@@ -1766,15 +1782,15 @@ def alert_booking_opened(
     opened_date: str | None = None,
 ) -> str:
     return _blocks(
-        f"🎟️ <b>الحجز فتح للحفلة دي</b>\n{DIVIDER}",
+        _rtl(f"🎟️ <b>الحجز فتح</b>\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
-            f"📅 العرض: {relative_date(date)}",
-            f"🕐 {format_time(time)} · {esc(hall)}",
-            f"🪑 {_seats_state(seats)}" if seats else "",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
+            _rtl(f"🕐 {format_time(time)} · {_ltr(hall)}"),
+            _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
         ),
-        _rtl("الحفلة بقت متاحة للحجز. دوس على الزرار تحت واختار كرسيك قبل ما تتكمل."),
+        _rtl("احجز دلوقتي — قبل ما الكراسي الحلوة تخلص."),
     )
 
 
@@ -1787,31 +1803,27 @@ def alert_seats_available(
     date: str,
     previous_status: str | None = None,
 ) -> str:
-    seat_text = _seats_state(seats) if seats else "كراسي"
     came_back = previous_status == SOLD_OUT
     title = (
-        "🪑 <b>كراسي رجعت في حفلة</b>"
+        "🪑 <b>كراسي رجعت</b>"
         if came_back
-        else "🪑 <b>كراسي متاحة دلوقتي</b>"
+        else "🪑 <b>كراسي متاحة</b>"
     )
     if came_back and seats:
-        body = (
-            f"الحفلة كانت كاملة، ودلوقتي بقى فيها <b>{seat_text}</b>. "
-            "احجز قبل ما تتقفل تاني."
-        )
+        body = f"الحفلة كانت كاملة. و<b>{_seats_state(seats)}</b> رجعت.\nاحجز قبل ما تتقفل تاني."
     elif came_back:
-        body = "الحفلة كانت كاملة، ودلوقتي رجعت لها كراسي. احجز قبل ما تتقفل تاني."
+        body = "الحفلة كانت كاملة. والكراسي رجعت.\nاحجز قبل ما تتقفل تاني."
     elif seats:
-        body = f"بقى فيه <b>{seat_text}</b> للحفلة دي. اختار كرسيك من الزرار تحت."
+        body = f"<b>{_seats_state(seats)}</b> للحفلة دي.\nاختار كرسيك من تحت."
     else:
-        body = "فيه كراسي متاحة للحفلة دي دلوقتي. افتح الصفحة واختار كرسيك."
+        body = "الكراسي متاحة للحفلة دي.\nاختار كرسيك من تحت."
     return _blocks(
-        f"{title}\n{DIVIDER}",
+        _rtl(f"{title}\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
-            f"🕐 {format_time(time)} · {esc(hall)}",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
+            _rtl(f"🕐 {format_time(time)} · {_ltr(hall)}"),
         ),
         _rtl(body),
     )
@@ -1827,15 +1839,15 @@ def alert_movie_booking_opened(
 ) -> str:
     times_text = _times_list(times)
     return _blocks(
-        f"🎟️ <b>الحجز فتح لحفلات الفيلم</b>\n{DIVIDER}",
+        _rtl(f"🎟️ <b>الحجز فتح للفيلم</b>\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
-            f"📅 العرض: {relative_date(date)}",
-            f"🕘 {times_text}" if times_text else "",
-            f"🪑 {_seats_state(seats)}" if seats else "",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
+            _rtl(f"🕘 {times_text}") if times_text else "",
+            _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
         ),
-        _rtl("الحفلات دي بقت متاحة للحجز. دوس تحت واختار الحفلة اللي تناسبك."),
+        _rtl("اختار الحفلة اللي تناسبك من تحت."),
     )
 
 
@@ -1850,22 +1862,22 @@ def alert_movie_seats_available(
     times_text = _times_list(times)
     came_back = previous_status == SOLD_OUT
     title = (
-        "🪑 <b>كراسي رجعت في حفلات الفيلم</b>"
+        "🪑 <b>كراسي رجعت</b>"
         if came_back
-        else "🪑 <b>كراسي متاحة في حفلات الفيلم</b>"
+        else "🪑 <b>كراسي متاحة</b>"
     )
     if came_back:
-        body = "الحفلات دي كانت كاملة، ودلوقتي رجعت لها كراسي. اختار حفلتك من الزرار تحت."
+        body = "الحفلات كانت كاملة. والكراسي رجعت.\nاختار حفلتك من تحت."
     else:
-        body = "بقى فيه كراسي متاحة في حفلات الفيلم ده. اختار حفلتك من الزرار تحت."
+        body = "الكراسي متاحة للفيلم ده.\nاختار حفلتك من تحت."
     return _blocks(
-        f"{title}\n{DIVIDER}",
+        _rtl(f"{title}\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
-            f"🕘 {times_text}" if times_text else "",
-            f"🪑 {_seats_state(seats)}" if seats else "",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
+            _rtl(f"🕘 {times_text}") if times_text else "",
+            _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
         ),
         _rtl(body),
     )
@@ -1911,25 +1923,25 @@ def alert_new_date(
     if len(groups) > 1:
         summary = _rtl(
             f"🎭 {_count(len(groups), 'قاعة', 'قاعتين', 'قاعات', 'قاعة')}"
-            f" {_RLM}·{_RLM} 🎟️ {_showtimes(total)}"
+            f" · 🎟️ {_showtimes(total)}"
         )
     halls = [
         _stack(
-            f"🎭 <b>{_ltr(_hall_heading(hall))}</b>",
-            f"🕘 {_all_times(times)}" if times else "",
+            _rtl(f"🎭 <b>{_ltr(_hall_heading(hall))}</b>"),
+            _rtl(f"🕘 {_all_times(times)}") if times else "",
         )
         for hall, times in groups
     ]
     return _blocks(
-        f"{_RLM}📅 <b>يوم جديد فتح للحجز</b>\n{DIVIDER}",
+        _rtl(f"📅 <b>يوم جديد فتح للحجز</b>\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {_ltr(branch)}",
-            f"📅 {relative_date(date)}",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
         ),
         summary,
         *halls,
-        _rtl("🎟️ كل حفلة ليها زرارها تحت — دوس على الميعاد اللي يعجبك."),
+        _rtl("🎟️ كل حفلة ليها زرارها تحت. دوس على الميعاد اللي يعجبك."),
     )
 
 
@@ -1942,15 +1954,15 @@ def alert_new_showtimes(
 ) -> str:
     times_text = _times_list(times)
     return _blocks(
-        f"🕐 <b>حفلات جديدة ظهرت</b>\n{DIVIDER}",
+        _rtl(f"🕐 <b>حفلات جديدة نزلت</b>\n{DIVIDER}"),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 {esc(branch)}",
-            f"📅 {relative_date(date)}",
-            f"🕘 {times_text}" if times_text else "",
-            f"🪑 {_seats_state(seats)}" if seats else "",
+            _rtl(f"🏢 {_ltr(branch)}"),
+            _rtl(f"📅 {relative_date(date)}"),
+            _rtl(f"🕘 {times_text}") if times_text else "",
+            _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
         ),
-        _rtl("المواعيد دي بقت متاحة للحجز. دوس تحت وشوف كل الحفلات واختار اللي يناسبك."),
+        _rtl("متاحة للحجز. اختار حفلتك من تحت."),
     )
 
 
@@ -2004,22 +2016,22 @@ def synopsis_line(text: str | None, limit: int = 220) -> str:
 
 
 def alert_footer() -> str:
-    return "🔔 تنبيه من مراقبة طلبتها · إحنا بنبلغك بالتغيير بس، والحجز على موقع السينما."
+    return _rtl("🔔 من مراقبة طلبتها · الحجز بيتم على موقع السينما.")
 
 
 def alert_followup(previous_clock: str) -> str:
     """Say plainly that this is a newer alert about the same film."""
 
     return _rtl(
-        "🔁 <b>إشعار جديد عن نفس الفيلم</b>\n"
-        f"آخر إشعار كان الساعة {previous_clock} — التفاصيل اللي تحت أحدث."
+        "🔁 <b>إشعار أحدث، نفس الفيلم</b>\n"
+        f"اللي قبله كان الساعة {previous_clock}. وده أحدث."
     )
 
 
 def alert_sent_at(clock: str) -> str:
     """One small timestamp that tells two similar cards apart."""
 
-    return _rtl(f"🕒 إشعار الساعة {clock}")
+    return _rtl(f"🕒 اتبعت الساعة {clock}")
 
 
 # ------------------------------------------------------------------- settings
@@ -2029,12 +2041,12 @@ def delivery_label(mode: str | None) -> str:
 
 def delivery_text(current: str | None = None) -> str:
     return _blocks(
-        f"⏱️ <b>طريقة إرسال تنبيهات الأفلام</b>\n{DIVIDER}",
+        f"⏱️ <b>تنبيهات الأفلام بتوصل إزاي؟</b>\n{DIVIDER}",
         _stack(
-            "<b>⚡ فوري</b> — كل فيلم أو يوم أو حفلة جديدة توصلك على طول.",
+            "<b>⚡ فوري</b> — كل فيلم أو يوم أو حفلة جديدة على طول.",
             "<b>🕐 ملخص كل ساعة</b> — رسالة واحدة كل ساعة بكل الجديد.",
         ),
-        "تنبيهات المراقبات اللي بتعملها بنفسك بتوصل فورًا في كل الحالات.",
+        "مراقباتك اللي بتعملها بنفسك بتوصل فورًا.",
         f"الحالي: <b>{delivery_label(current)}</b>",
     )
 
@@ -2050,7 +2062,7 @@ def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
         _stack(
             f"🍿 تنبيهات الأفلام والمواعيد: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
             hint,
-            "🔔 نوع تنبيه كل متابعة بتظبطه من صفحة المراقبة نفسها.",
+            "🔔 كل مراقبة بتظبط نوع تنبيهها.",
             f"🗣️ اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         ),
         version_line(),
@@ -2070,7 +2082,7 @@ def advanced_settings_text(
         f"⚙️ <b>خيارات متقدمة</b>\n{DIVIDER}",
         _stack("<b>📍 فروع فوكس المفضلة</b>", f"الحالي: {esc(branches)}"),
         _stack("<b>⏱️ طريقة الإرسال</b>", f"الحالي: {delivery_label(delivery)}"),
-        "ℹ️ تنبيهات الكراسي شغالة دايمًا، وكل متابعة تقدر تظبط نوع التنبيه بتاعها.",
+        "ℹ️ تنبيهات الكراسي شغالة دايمًا. وكل مراقبة بتختار نوعها.",
         version_line(),
     )
 
@@ -2078,11 +2090,18 @@ def advanced_settings_text(
 def choose_branches_text() -> str:
     return _blocks(
         f"🏢 <b>اختار فروع فوكس</b>\n{DIVIDER}",
-        "منين تحب توصلك تنبيهات الأفلام والمواعيد؟ 🔔",
-        _stack(
-            "🏢 <b>فرع أو أكتر</b> — على مزاجك.",
-            "🏙️ <b>فرعين القاهرة فقط</b> — الماظة + مول مصر.",
-            "🌍 <b>كل فروع فوكس</b> — كل حاجة، أول بأول.",
+        "تنبيهات الأفلام تجيلك منين؟ 🔔",
+        _blocks(
+            "🏢 <b>فرع أو أكتر</b>",
+            "على مزاجك.",
+        ),
+        _blocks(
+            "🏙️ <b>فرعين القاهرة فقط</b>",
+            "الماظة + مول مصر.",
+        ),
+        _blocks(
+            "🌍 <b>كل فروع فوكس</b>",
+            "كل حاجة، أول بأول.",
         ),
         "اختار من تحت.",
     )
@@ -2096,30 +2115,30 @@ def support_text(
     current_limit: int = 2,
 ) -> str:
     if is_supporter:
-        status = _stack(
-            "إنت داعم للمشروع بالفعل 💛",
-            f"حد مراقباتك الحالي <b>{_watches(current_limit)}</b>.",
+        status = _blocks(
+            "إنت داعم المشروع بالفعل 💛",
+            f"حدك الحالي <b>{_watches(current_limit)}</b>.",
             "تقدر تدعم تاني وقت ما تحب.",
         )
     else:
-        status = _stack(
-            "سينما رادار مجاني للكل 🍿",
-            "وكل مستخدم عنده <b>مراقبتين</b> مجانًا.",
+        status = _blocks(
+            "سينما رادار مجاني 🍿",
+            "وكل مستخدم بيبدأ بـ <b>مراقبتين</b>.",
         )
     return _blocks(
         f"💛 <b>ادعم المشروع</b>\n{DIVIDER}",
         status,
-        _stack(
-            f"دعم اختياري بحد أدنى <b>{min_amount} جنيه</b> لكل مرة،",
-            f"ويبقى حد مراقباتك <b>{_watches(limit)}</b> دايمًا.",
-            "مش اشتراك شهري، ومفيش أي ضغط 🙌",
+        _blocks(
+            f"اختياري. من <b>{min_amount} جنيه</b> كل مرة.",
+            f"وحدك يبقى <b>{_watches(limit)}</b> على طول.",
+            "مش اشتراك. ومفيش أي ضغط 🙌",
         ),
-        _stack(
-            "حوّل فودافون كاش أو إنستاباي،",
-            "وابعت صورة الإثبات أو رقم العملية.",
+        _blocks(
+            "حوّل فودافون كاش أو إنستاباي.",
+            "وبعدها ابعت صورة التحويل أو رقم العملية.",
             "الأدمن بيراجع ويوافق.",
         ),
-        "اختار طريقة الدعم من تحت.",
+        "تحب تدعم إزاي؟",
     )
 
 
@@ -2128,15 +2147,16 @@ def support_manual_text(method: str, account: str, min_amount: int = 50, limit: 
     target = "رقم فودافون كاش" if method == "vodafone_cash" else "حساب إنستاباي"
     return _blocks(
         f"💛 <b>دعم عن طريق {name}</b>\n{DIVIDER}",
-        _stack(
-            f"حوّل على {target} ده:",
+        _blocks(
+            f"حوّل على {target}:",
             f"<code>{esc(account)}</code>",
         ),
-        f"الحد الأدنى <b>{min_amount} جنيه</b> — مش اشتراك.",
-        _stack(
-            "بعد التحويل اضغط <b>✅ حوّلت</b>،",
+        f"الحد الأدنى <b>{min_amount} جنيه</b>. مش اشتراك.",
+        _blocks(
+            "بعد التحويل اضغط <b>✅ حوّلت</b>.",
             "وابعت صورة التحويل أو رقم العملية.",
-            f"الأدمن هيراجع، ولو اتقبل حدك هيبقى <b>{_watches(limit)}</b>.",
+            "الأدمن هيراجع. ولو اتقبل، حدك يبقى "
+            f"<b>{_watches(limit)}</b>.",
         ),
         "⚠️ <i>التحويل مش بيتفعّل تلقائيًا.</i>",
     )
@@ -2144,43 +2164,43 @@ def support_manual_text(method: str, account: str, min_amount: int = 50, limit: 
 
 def support_ask_amount(min_amount: int = 50) -> str:
     return _blocks(
-        f"💰 <b>المبلغ اللي حوّلته كام؟</b>\n{DIVIDER}",
+        f"💰 <b>حوّلت كام؟</b>\n{DIVIDER}",
         f"الحد الأدنى <b>{min_amount} جنيه</b>.",
-        "اختار المبلغ من تحت،\nأو اكتبه بالأرقام (مثال: 75).",
+        "اختار مبلغ من تحت، أو اكتبه (مثال: 75).",
     )
 
 
 def support_amount_invalid() -> str:
-    return "اكتب مبلغ صحيح بالأرقام، مثال: 50 🙏"
+    return "رقم، لو سمحت. مثال: 50 🙏"
 
 
 def support_custom_amount_prompt() -> str:
     return _blocks(
         "✍️ <b>اكتب المبلغ</b>",
-        "حوّلت كام؟ ابعت الرقم بس (مثال: 75) 💰",
+        "الرقم بس (مثال: 75) 💰",
     )
 
 
 def support_below_minimum_warning() -> str:
-    return "⚠️ المبلغ أقل من الحد الأدنى — هيتحول للأدمن وهو يقرر."
+    return "⚠️ أقل من الحد الأدنى. هيتحول للأدمن وهو يقرر."
 
 
 def support_ask_proof(method: str) -> str:
     name = "فودافون كاش" if method == "vodafone_cash" else "إنستاباي"
     return _blocks(
         f"📸 <b>إثبات تحويل {name}</b>\n{DIVIDER}",
-        _stack(
+        _blocks(
             "ابعت صورة التحويل أو رقم العملية.",
-            "لو الصورة عندك كمستند، ابعتها زي ما هي.",
+            "ولو ملف، ابعته زي ما هو.",
         ),
-        "لو مش عايز تكمل، اضغط <b>إلغاء</b>.",
+        "مش عايز تكمل؟ اضغط <b>إلغاء</b>.",
     )
 
 
 def support_proof_received() -> str:
     return _blocks(
         f"✅ <b>الإثبات وصل</b>\n{DIVIDER}",
-        "بعتناه للأدمن للمراجعة، وهتوصلك رسالة أول ما يتراجع 🙌",
+        "بعتناه للأدمن.\nوهتسمع مني أول ما يتراجع 🙌",
     )
 
 
@@ -2188,15 +2208,15 @@ def support_approved(amount: float | None = None, limit: int = 10) -> str:
     amount_text = f" ({amount:g} جنيه)" if amount else ""
     return _blocks(
         f"✅ <b>تم تأكيد دعمك{amount_text}</b>\n{DIVIDER}",
-        f"شكرًا لدعمك 💛\nحد المراقبات بقى <b>{_watches(limit)}</b> — استمتع 🍿",
+        f"شكرًا 💛\nحدك بقى <b>{_watches(limit)}</b> — استمتع 🍿",
     )
 
 
 def support_rejected() -> str:
     return _blocks(
         f"❌ <b>الإثبات مش واضح</b>\n{DIVIDER}",
-        "التحويل مش مكتمل أو الصورة مش واضحة.",
-        "تقدر تبعته تاني من شاشة <b>ادعم المشروع</b>.",
+        "التحويل مش مكتمل، أو الصورة مش مقروءة.",
+        "ابعته تاني من <b>ادعم المشروع</b>.",
     )
 
 
@@ -2246,13 +2266,13 @@ def support_not_configured() -> str:
 def feedback_categories_text() -> str:
     return _blocks(
         f"✍️ <b>ابعتلنا رأيك</b>\n{DIVIDER}",
-        _stack(
-            "اختار نوع الرسالة الأول،",
-            "وبعدها اكتب تفاصيلك في رسالة واحدة.",
+        _blocks(
+            "اختار النوع الأول.",
+            "وبعدها اكتب التفاصيل في رسالة واحدة.",
         ),
-        _stack(
-            "كل رسالة بتوصل للأدمن،",
-            "وبتساعدنا نطوّر البوت 💛",
+        _blocks(
+            "كل رسالة بتوصل للأدمن.",
+            "وبتساعد البوت يكبر 💛",
         ),
     )
 
@@ -2271,19 +2291,19 @@ def feedback_text(category: str | None = None) -> str:
     return _blocks(
         f"✍️ <b>ابعتلنا رأيك</b>\n{DIVIDER}",
         f"النوع: <b>{esc(label)}</b>",
-        "اكتب رأيك أو اقتراحك في رسالة واحدة.",
+        "اكتبه في رسالة واحدة.",
     )
 
 
 def feedback_thanks() -> str:
     return _blocks(
-        f"✅ <b>وصلنا رأيك</b>\n{DIVIDER}",
-        "شكراً إنك ساعدتنا نطوّر البوت 💛\nرأيك بجد بيفرق معانا.",
+        f"✅ <b>وصلنا</b>\n{DIVIDER}",
+        "شكرًا إنك بتساعد البوت يكبر 💛\nرأيك بيفرق.",
     )
 
 
 def feedback_too_soon() -> str:
-    return "وصلنا رأيك قريب 🙏 جرّب تاني بعد ساعة."
+    return "لسه سامعين منك 🙏 جرّب تاني بعد ساعة."
 
 
 def feedback_admin(
@@ -2366,7 +2386,7 @@ def discovery_new_movie(
         _rtl(f"📅 من {relative_date(date)}") if date else "",
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
-        _rtl("✨ <i>أول حفلاته نزلت على الموقع — تقدر تحجز من دلوقتي.</i>"),
+        _rtl("✨ <i>أول حفلاته نزلت. تقدر تحجز دلوقتي.</i>"),
     )
 
 
@@ -2384,7 +2404,7 @@ def discovery_new_date(
         _place(movie, branch, provider),
         _rtl(f"📅 من {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl("🎟️ <i>الحجز بقى متاح ليوم جديد بالكامل — اختار حفلتك من الزرار تحت.</i>"),
+        _rtl("🎟️ <i>يوم كامل جديد على البيع. اختار حفلتك من تحت.</i>"),
     )
 
 
@@ -2406,7 +2426,7 @@ def discovery_new_showtimes(
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}"),
         _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
-        _rtl("🍿 <i>المواعيد دي بقت متاحة للحجز — اختار الحفلة اللي تناسبك.</i>"),
+        _rtl("🍿 <i>متاحة للحجز. اختار اللي يناسبك.</i>"),
     )
 
 
@@ -2431,9 +2451,9 @@ def discovery_new_format(
         _cinema_line(branch, provider),
         _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"✨ النوع الجديد: {new}"),
-        _rtl(f"🎟️ كان متاح قبل كده: {old}") if old else "",
+        _rtl(f"🎟️ قبل كده: {old}") if old else "",
         _stack("🎬 الحفلات الجديدة", *lines) if lines else "",
-        _rtl("🏁 <i>ده يوم كان معروض بالفعل، والنوع ده اتضاف عليه دلوقتي.</i>"),
+        _rtl("🏁 <i>اليوم ده كان على البيع. النوع الجديد اتضاف النهاردة.</i>"),
     )
 
 
@@ -2479,10 +2499,10 @@ def discovery_booking_opened(
         _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
-        _rtl(f"📅 العرض: {relative_date(date)}"),
+        _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}"),
-        _rtl("🏁 <i>الحفلات دي بقت على البيع — احجز من الزرار تحت قبل ما تتكمل.</i>"),
+        _rtl("🏁 <i>على البيع دلوقتي. احجز قبل ما يتكمل.</i>"),
     )
 
 
@@ -2500,10 +2520,10 @@ def discovery_booking_reopened(
         _rtl("🪑 <b>كراسي رجعت متاحة</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
-        _rtl(f"📅 العرض: {relative_date(date)}"),
+        _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}"),
-        _rtl("🏁 <i>الحفلة كانت كاملة، ودلوقتي رجعت لها كراسي — احجز قبل ما تتقفل تاني.</i>"),
+        _rtl("🏁 <i>الحفلة كانت كاملة. والكراسي رجعت — احجز قبل ما تتقفل تاني.</i>"),
     )
 
 
@@ -2522,7 +2542,7 @@ def discovery_upcoming_released(
         _rtl(f"📅 من {relative_date(date)}") if date else "",
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
-        _rtl("🎬 <i>أول حفلاته ظهرت في السينما — تقدر تحجز دلوقتي.</i>"),
+        _rtl("🎬 <i>أول حفلاته ظهرت. تقدر تحجز دلوقتي.</i>"),
     )
 
 
@@ -2542,14 +2562,15 @@ def discovery_movie_opening(
         lines.append(f"• {esc(branch)}{suffix}")
     more = _rtl(f"➕ و{_branches(hidden)} كمان") if hidden > 0 else ""
     return _blocks(
-        f"🍿 <b>فيلم جديد بدأ حجزه</b>\n{DIVIDER}",
+        _rtl("🍿 <b>فيلم جديد بدأ حجزه</b>"),
+        _rtl(DIVIDER),
         _rtl(f"🎬 <b>{esc(movie)}</b>"),
         _stack(
-            f"🏢 <b>{cinema_name(provider)}</b> · بدأ في <b>{_branches(len(branches) + hidden)}</b>",
+            _rtl(f"🏢 <b>{cinema_name(provider)}</b> · بدأ في {_branches(len(branches) + hidden)}"),
             *lines,
             more,
         ),
-        _rtl("🍿 <i>دوس «راقب فيلم» وهنبعتلك تنبيهاته أول ما يحصل جديد.</i>"),
+        _rtl("🍿 <i>دوس «راقب فيلم» وأنا أبلغك أول ما يحصل جديد.</i>"),
     )
 
 
@@ -2572,9 +2593,9 @@ def discovery_digest(
     page_line = (
         _rtl(f"📄 صفحة {page} من {pages} · {_updates(len(lines))}") if pages > 1 else ""
     )
-    footer = "👀 <i>لو فيلم عجبك، اضغط «راقب فيلم» وهنبعتلك تنبيهاته أول ما يحصل جديد.</i>"
+    footer = "👀 <i>لو فيلم عجبك، اضغط «راقب فيلم» وأنا أبلغك أول ما يحصل جديد.</i>"
     if page and pages and page < pages:
-        footer = "👀 <i>لو فيلم عجبك اضغط «راقب فيلم» — وباقي التحديثات في الرسالة اللي بعدها.</i>"
+        footer = "👀 <i>لو فيلم عجبك اضغط «راقب فيلم» — والباقي في الرسالة اللي بعدها.</i>"
     sections = [
         _rtl(header),
         stamp,
@@ -2592,23 +2613,23 @@ def discovery_watch_prompt() -> str:
     return _blocks(
         _rtl("🔔 <b>تحب تراقب أنهي فيلم؟</b>"),
         _rtl(DIVIDER),
-        _rtl("اختار الفيلم اللي عايز يوصلك كل جديد عنه:"),
+        _rtl("اختار اللي عايز تسمع عنه:"),
     )
 
 
 def discovery_stopped() -> str:
     return _blocks(
         _rtl("🔕 <b>وقّفنا تنبيهات الأفلام والمواعيد</b>"),
-        _rtl("مش هيوصلك أي تنبيه عن فيلم جديد أو يوم أو حفلة جديدة."),
+        _rtl("مفيش تنبيهات عن فيلم أو يوم أو حفلة جديدة."),
         _rtl("مراقباتك العادية شغالة زي ما هي."),
-        _rtl("تقدر ترجّعها في أي وقت من الزرار تحت أو من <b>الإعدادات</b>."),
+        _rtl("ترجّعها من تحت، أو من <b>الإعدادات</b>."),
     )
 
 
 def discovery_resumed() -> str:
     return _blocks(
         _rtl("🔔 <b>رجّعنا التنبيهات</b>"),
-        _rtl("هيوصلك تاني كل جديد من الفروع اللي اخترتها."),
+        _rtl("هتسمع كل جديد من فروعك."),
     )
 
 
@@ -2622,21 +2643,21 @@ def discovery_offer() -> str:
 def discovery_started() -> str:
     return _blocks(
         _rtl("🔔 <b>اتفعّلت تنبيهات الأفلام الجديدة</b>"),
-        _rtl("هيوصلك كل فيلم جديد، وكل يوم يفتح للحجز في السينمات اللي تختارها."),
-        _rtl("بنبعتلك ملخص بالجديد بدل رسالة لكل حاجة."),
-        _rtl("تقدر تغيّر التوقيت أو توقفها من <b>الإعدادات</b>."),
+        _rtl("كل فيلم جديد، وكل يوم يفتح للحجز في سينماتك."),
+        _rtl("بتوصل كملخص، مش رسالة لكل تغيير."),
+        _rtl("غيّر التوقيت أو وقّفها من <b>الإعدادات</b>."),
     )
 
 
 def discovery_declined() -> str:
-    return _rtl("تمام 👌 مش هنسألك تاني. تقدر تفعّلها من الإعدادات وقت ما تحب.")
+    return _rtl("تمام 👌 مش هسأل تاني. تقدر تفعّلها من الإعدادات.")
 
 
 def discovery_alert_expired() -> str:
     return _blocks(
         _rtl("⌛ <b>التنبيه ده قديم</b>"),
-        _rtl("التنبيهات بتتقفل بعد 7 أيام."),
-        _rtl("افتح آخر تنبيه أو اضغط /settings."),
+        _rtl("التنبيهات بتفضل شغالة 7 أيام."),
+        _rtl("افتح آخر تنبيه، أو /settings."),
     )
 
 
@@ -3067,7 +3088,8 @@ def discovery_line_booking_reopened(
 def error_expired() -> str:
     return _blocks(
         "⌛ <b>الشاشة دي قديمة</b>",
-        "الحفلة اتغيرت أو الصفحة انتهت.\nاضغط /start وابدأ من الأول.",
+        "الحفلة اتغيرت أو الصفحة انتهت.",
+        "اضغط /start وابدأ من الأول.",
     )
 
 
@@ -3079,28 +3101,28 @@ def error_generic() -> str:
 
 
 def rate_limited() -> str:
-    return "استنى شوية بين كل خطوة والتانية 🙏"
+    return "على مهلك. خطوة خطوة 🙏"
 
 
 def cancelled() -> str:
     return _blocks(
         "تم الإلغاء ✅",
-        "لو حابب ترجع للقائمة، اضغط /start.",
+        "للرجوع للقائمة: /start.",
     )
 
 
 def delete_me_confirm() -> str:
     return _blocks(
         f"🗑️ <b>متأكد؟</b>\n{DIVIDER}",
-        "هنمسح كل بياناتك:\nالمراقبات، التنبيهات، الفيدباك، وإثباتات الدعم.",
-        "ومش هنقدر نرجّعها.",
+        "هنمسح كل حاجة:\nالمراقبات، التنبيهات، الرأي، وإثباتات الدعم.",
+        "ومفيش رجوع.",
     )
 
 
 def delete_me_done() -> str:
     return _blocks(
         "✅ <b>مسحنا كل بياناتك</b>",
-        "لو حابب ترجع، استخدم /start في أي وقت.",
+        "ارجع وقت ما تحب بـ /start.",
     )
 
 

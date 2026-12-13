@@ -131,7 +131,7 @@ def test_event_text_shows_known_seat_counts():
     )
 
     text = _event_text(event)
-    assert "🪑 42 seats available at the earliest show" in text
+    assert "🪑 42 seats open at the earliest show" in text
     assert "🪑" not in _event_text(replace(event, showtime=replace(show, seats_available=None)))
     i18n.set_language("ar")
 
@@ -190,7 +190,7 @@ def test_reopened_card_is_about_refunded_seats():
     english = _event_text(event)
     assert "Seats came back" in english
     assert "Booking just opened" not in english
-    assert "Screening" in english
+    assert "Wednesday 16/12" in english
 
     i18n.set_language("ar")
     arabic = _event_text(event)

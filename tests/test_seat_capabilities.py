@@ -77,7 +77,7 @@ def test_premiere_has_no_seat_mode_and_explains_why():
     i18n.set_language("ar")
     try:
         note = strings.seat_data_note("premiere")
-        assert "مش بتوفر بيانات كراسي" in note
+        assert "مش بتنشر بيانات كراسي" in note
 
         watch = {
             "id": 6,
@@ -96,6 +96,6 @@ def test_premiere_has_no_seat_mode_and_explains_why():
             "Dune", "Premiere Plaza", "2026-11-10", "showtime", False, note
         )
         assert "لما كراسي" not in text
-        assert "مش بتوفر بيانات كراسي" in text
+        assert "مش بتنشر بيانات كراسي" in text
     finally:
         i18n.set_language("ar")

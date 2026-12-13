@@ -9,6 +9,20 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.0] - 2026-12-13
+
+### Changed
+
+- **Every screen breathes.** All user-facing copy in both languages now uses
+  shorter sentences, a blank line between thoughts, and a calmer, scannable
+  rhythm — dashboard, onboarding, help, privacy, the add-watch flow,
+  confirmations, watches, alerts, settings, support, feedback, discovery cards
+  and errors.
+- **Arabic reads naturally right to left.** Alert and discovery cards start
+  each line RTL and keep Latin hall names and times inside LTR isolates, so
+  mixed lines never flip.
+- Copy-only release: no behaviour, data, or button changes.
+
 ## [5.4.0] - 2026-12-12
 
 ### Added

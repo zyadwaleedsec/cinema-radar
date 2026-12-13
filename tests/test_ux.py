@@ -59,10 +59,10 @@ def test_empty_state_keyboard_offers_retry_and_back():
 def test_no_results_text_uses_buttons_instead_of_repeating_names():
     with_buttons = strings.search_no_results("dun", ["Dune"])
     assert "Dune" not in with_buttons
-    assert "اضغط عليها" in with_buttons
+    assert "قصدك واحدة من دول" in with_buttons
 
     without = strings.search_no_results("zzz")
-    assert "اضغط عليها" not in without
+    assert "قصدك واحدة من دول" not in without
 
 
 def test_all_dates_button_is_hidden_when_only_one_day_is_available():

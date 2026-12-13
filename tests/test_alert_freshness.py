@@ -98,7 +98,7 @@ async def test_watch_alert_always_carries_the_send_time(db, test_settings, clock
         assert strings.alert_sent_at(
             strings.format_clock(clock_text(clock(), test_settings.timezone))
         ) in text
-        assert "New alert about the same movie" not in text
+        assert "Newer alert, same movie" not in text
     finally:
         i18n.set_language("ar")
 
@@ -117,9 +117,9 @@ async def test_second_watch_alert_says_it_is_newer_than_the_previous_one(
         await notifier.send_watch_alert(watch, _event("NEW_SHOWTIMES"))
 
         second = sender.calls[1]["text"]
-        assert "New alert about the same movie" in second
+        assert "Newer alert, same movie" in second
         assert (
-            "The previous alert was at "
+            "The last one was at "
             f"{strings.format_clock(clock_text(clock(), test_settings.timezone))}"
         ) in second
     finally:
@@ -150,7 +150,7 @@ async def test_an_old_alert_is_not_foregrounded_as_a_follow_up(
 
         await notifier.send_watch_alert(watch, _event())
 
-        assert "New alert about the same movie" not in sender.calls[0]["text"]
+        assert "Newer alert, same movie" not in sender.calls[0]["text"]
     finally:
         i18n.set_language("ar")
 
@@ -184,9 +184,9 @@ async def test_second_discovery_card_for_one_movie_is_marked_as_a_follow_up(
         clock.advance(60)
         await broadcaster.process([_discovery_event()], now=clock())
 
-        assert "Alert sent at" in sender.calls[0]["text"]
-        assert "New alert about the same movie" not in sender.calls[0]["text"]
-        assert "New alert about the same movie" in sender.calls[1]["text"]
+        assert "Sent at" in sender.calls[0]["text"]
+        assert "Newer alert, same movie" not in sender.calls[0]["text"]
+        assert "Newer alert, same movie" in sender.calls[1]["text"]
     finally:
         i18n.set_language("ar")
 
@@ -197,7 +197,7 @@ def test_digest_names_the_time_it_was_sent():
         text = strings.discovery_digest(
             "Madinaty", 2, ["a", "b"], "vox", sent_at="21:30"
         )
-        assert "إشعار الساعة 9:30 م" in text
+        assert "اتبعت الساعة 9:30 م" in text
     finally:
         i18n.set_language("ar")
 
@@ -205,12 +205,12 @@ def test_digest_names_the_time_it_was_sent():
 def test_follow_up_copy_is_explicit_and_localised():
     i18n.set_language("ar")
     arabic = strings.alert_followup("7:20 م")
-    assert "إشعار جديد عن نفس الفيلم" in arabic
+    assert "إشعار أحدث، نفس الفيلم" in arabic
     assert "7:20 م" in arabic
 
     i18n.set_language("en")
     english = strings.alert_followup("7:20 PM")
-    assert "New alert about the same movie" in english
+    assert "Newer alert, same movie" in english
     assert "7:20 PM" in english
     i18n.set_language("ar")
 

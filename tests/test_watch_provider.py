@@ -290,8 +290,8 @@ class FakeBranchMovieProvider(FakeMovieProvider):
 @pytest.mark.parametrize(
     ("lang", "header", "seats", "promise"),
     [
-        ("ar", "المتاح دلوقتي", "4 كراسي متاحة", "هنفضل مراقبين الحفلة دي"),
-        ("en", "Available right now", "4 seats available", "I'll keep watching this showtime"),
+        ("ar", "المتاح دلوقتي", "4 كراسي متاحة", "هفضل مراقب الحفلة دي"),
+        ("en", "Available right now", "4 seats available", "I'll keep an eye on this show"),
     ],
 )
 async def test_watch_created_shows_current_availability(
@@ -578,7 +578,7 @@ async def test_new_day_duplicate_converts_the_existing_watch(
 
     assert db.converted == (55, 1, 2, reset)
     assert state.cleared is True
-    assert "Converted to a new-day watch" in captured["text"]
+    assert "Switched to a new-day watch" in captured["text"]
 
 
 @pytest.mark.asyncio
@@ -613,7 +613,7 @@ async def test_new_day_conversion_runs_before_the_watch_limit(monkeypatch, test_
 
     assert db.converted == (55, 1, 2, False)
     assert state.cleared is True
-    assert "Converted to a new-day watch" in captured["text"]
+    assert "Switched to a new-day watch" in captured["text"]
 
 
 @pytest.mark.asyncio
@@ -683,7 +683,7 @@ async def test_new_day_conversion_ignores_the_stored_format(monkeypatch, test_se
 
     assert db.found_fields is not None and db.found_fields["hall_type"] is None
     assert db.converted == (55, 1, 2, False)
-    assert "Converted to a new-day watch" in captured["text"]
+    assert "Switched to a new-day watch" in captured["text"]
 
 
 @pytest.mark.asyncio

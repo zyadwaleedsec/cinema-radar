@@ -149,7 +149,7 @@ def test_reopened_watch_alert_uses_the_seats_came_back_card(test_settings):
 
     text, _ = notifier._watch_alert_payload(_watch(), event)
 
-    assert "كراسي رجعت في حفلة" in text
+    assert "كراسي رجعت" in text
     assert "كانت كاملة" in text
     assert "الحجز فتح" not in text
 
@@ -159,14 +159,14 @@ def test_new_date_alert_is_about_booking_not_seats():
     date_text = strings.alert_new_date(
         "Dune", "Madinaty", "2026-12-16", [("MAX", ["18:00"])]
     )
-    assert "new day opened for booking" in date_text
+    assert "A new day just opened" in date_text
     assert "🪑" not in date_text
     assert "seat" not in date_text.lower()
 
     show_text = strings.alert_new_showtimes(
         "Dune", "Madinaty", "2026-12-16", ["18:00"], 3
     )
-    assert "🪑 3 seats available" in show_text
+    assert "🪑 3 seats open" in show_text
     assert "🪑" not in strings.alert_new_showtimes(
         "Dune", "Madinaty", "2026-12-16", ["18:00"]
     )
@@ -277,26 +277,26 @@ def test_seat_alert_distinguishes_comeback_from_first_availability():
     back = strings.alert_seats_available(
         "Dune", "MAX", "18:00", "Madinaty", 12, "2026-12-16", previous_status=SOLD_OUT
     )
-    assert "Seats came back to a show" in back
+    assert "Seats are back" in back
     assert "12 seats" in back
 
     fresh = strings.alert_seats_available(
         "Dune", "MAX", "18:00", "Madinaty", 4, "2026-12-16", previous_status="AVAILABLE"
     )
-    assert "Seats are available now" in fresh
+    assert "Seats are available" in fresh
     assert "came back" not in fresh
     assert "4 seats" in fresh
 
     movie_back = strings.alert_movie_seats_available(
         "Dune", "Madinaty", "2026-12-16", ["18:00"], 8, previous_status=SOLD_OUT
     )
-    assert "Seats came back for this movie" in movie_back
+    assert "Seats are back" in movie_back
 
     i18n.set_language("ar")
     arabic = strings.alert_seats_available(
         "Dune", "MAX", "18:00", "Madinaty", 12, "2026-12-16", previous_status=SOLD_OUT
     )
-    assert "كراسي رجعت في حفلة" in arabic
+    assert "كراسي رجعت" in arabic
     assert "يوم جديد" not in arabic
     i18n.set_language("ar")
 

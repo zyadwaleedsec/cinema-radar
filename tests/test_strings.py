@@ -40,7 +40,7 @@ def test_confirmation_explains_sold_out_watch():
         "MAX",
         SOLD_OUT,
     )
-    assert "حجوزاتها مكتملة" in text
+    assert "مكتملة دلوقتي" in text
     assert "ترجع كراسي" in text
 
 
