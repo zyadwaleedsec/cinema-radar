@@ -17,8 +17,9 @@ the project uses [Semantic Versioning](https://semver.org):
   alerts were deduplicated by cinema, movie and showtime across all users, so
   when several people watched the same session only the first watch received
   the message and the rest stayed silent. Duplicate suppression is now scoped
-  to each user, and a regression test proves two watchers on the same session
-  both hear about it.
+  to each user. Regression tests cover two watchers on the same day watch, the
+  same new date and the same seat alert, plus single-message delivery when one
+  user has overlapping watches.
 
 ## [5.5.0] - 2026-12-13
 

@@ -75,6 +75,25 @@ def alert_allowed(mode: str | None, kind: str, provider: str | None = None) -> b
     return True
 
 
+def alert_dedupe_key(watch: dict[str, Any], event: WatchEvent) -> str:
+    """Key duplicate suppression per user, never per watched target.
+
+    Several people can watch the same session.  Keying only by cinema, movie
+    and showtime let the first delivered alert silence every other watcher for
+    the cooldown window, so an active watch could sit quiet while seats were
+    free.  The user id makes each person's delivery independent, while keying
+    by the event rather than the watch row collapses one user's overlapping
+    watches into one message without merging different days or sessions.
+    """
+
+    showtime = event.showtime
+    target = (
+        f"{int(watch['user_id'])}:{showtime.provider}:{showtime.branch_id}:"
+        f"{showtime.date}:{showtime.movie_id}"
+    )
+    return alert_key(target, event.kind, showtime.key)
+
+
 def _is_snoozed(watch: dict[str, Any], now: float) -> bool:
     raw = watch.get("snoozed_until")
     if not raw:
@@ -1025,17 +1044,7 @@ class Watcher:
             if self._on_cooldown(watch, now):
                 deferred.add(watch_key)
                 continue
-            # Key the dedupe by watcher, not by the watched target: several
-            # users can watch the same session, and one user receiving the
-            # alert must never silence it for everyone else.  Using the user
-            # (not the watch id) also collapses overlapping watches of the
-            # same user into one message.
-            dedupe = alert_key(
-                f"{watch['provider']}:{watch['branch_id']}:{watch['user_id']}:"
-                f"{watch['movie_id']}:{event.showtime.branch_id}:{event.showtime.date}",
-                event.kind,
-                event.showtime.key,
-            )
+            dedupe = alert_dedupe_key(watch, event)
             if await self.cache.get(dedupe) is not None:
                 continue
             try:
