@@ -3,7 +3,7 @@
 These tests pin the dedupe contract that broke in production: several people
 can watch the same session, and one person receiving the alert must never
 silence it for the others.  They also cover the intended behaviour inside one
-user's account, where overlapping watches collapse into a single message.
+user's account, where every overlapping watch gets its own message.
 """
 
 from __future__ import annotations
@@ -152,18 +152,20 @@ def _watch_row(user_id: int, **overrides) -> dict:
     return row
 
 
-def test_alert_dedupe_key_is_scoped_to_each_user():
+def test_alert_dedupe_key_is_scoped_to_each_watch():
     event = WatchEvent(kind=BOOKING_OPENED, showtime=_showtime("2026-12-20"))
+    first_watch = _watch_row(7, id=10)
+    second_watch = _watch_row(7, id=11)
 
-    assert alert_dedupe_key(_watch_row(7), event) != alert_dedupe_key(_watch_row(8), event)
+    assert alert_dedupe_key(first_watch, event) != alert_dedupe_key(second_watch, event)
 
 
-def test_alert_dedupe_key_collapses_overlapping_watches_of_one_user():
+def test_alert_dedupe_key_separates_overlapping_watches_of_one_user():
     event = WatchEvent(kind=BOOKING_OPENED, showtime=_showtime("2026-12-20"))
-    day_watch = _watch_row(7)
-    all_dates_watch = _watch_row(7, branch_id="*", date="*")
+    day_watch = _watch_row(7, id=10)
+    all_dates_watch = _watch_row(7, id=11, branch_id="*", date="*")
 
-    assert alert_dedupe_key(day_watch, event) == alert_dedupe_key(all_dates_watch, event)
+    assert alert_dedupe_key(day_watch, event) != alert_dedupe_key(all_dates_watch, event)
 
 
 def test_alert_dedupe_key_keeps_days_formats_and_event_kinds_apart():
@@ -230,14 +232,16 @@ async def test_two_all_dates_watches_both_get_the_new_day_alert(db, cache, test_
     assert set(notifier.watch_ids) == {first, second}
 
 
-async def test_overlapping_watches_for_one_user_send_one_message(db, cache, test_settings, clock):
+async def test_overlapping_watches_for_one_user_each_get_their_own_message(
+    db, cache, test_settings, clock
+):
     date = "2026-12-20"
     provider = FakeProvider([date], {date: [_showtime(date, AVAILABLE, seats=0)]})
     notifier = RecordingNotifier()
     watcher = _watcher(test_settings, db, cache, clock, provider, notifier)
-    first = await _add_all_dates_watch(db, 950)
-    second = await _add_all_dates_watch(db, 950, hall="MAX")
-    assert first != second
+    day_watch = await _add_day_watch(db, 950, date)
+    all_dates_watch = await _add_all_dates_watch(db, 950)
+    assert day_watch != all_dates_watch
 
     assert await watcher.run_once(now=clock()) == 0
     assert notifier.events == []
@@ -246,6 +250,6 @@ async def test_overlapping_watches_for_one_user_send_one_message(db, cache, test
 
     provider.showtimes[date] = [_showtime(date, AVAILABLE, seats=2)]
     clock.advance(2000)
-    assert await watcher.run_once(now=clock()) == 1
-    assert [event.kind for event in notifier.events] == [SEATS_AVAILABLE]
-    assert notifier.watch_ids == [first]
+    assert await watcher.run_once(now=clock()) == 2
+    assert [event.kind for event in notifier.events] == [SEATS_AVAILABLE, SEATS_AVAILABLE]
+    assert set(notifier.watch_ids) == {day_watch, all_dates_watch}

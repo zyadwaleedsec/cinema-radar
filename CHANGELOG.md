@@ -9,6 +9,16 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.2] - 2026-12-13
+
+### Fixed
+
+- **Each watch gets its own alert.** Duplicate suppression is now scoped to
+  the individual watch instead of the user, so someone who keeps two
+  overlapping watches — for example one day and all dates — receives a message
+  for each one. Different users were already isolated, and one person's alert
+  still cannot silence anyone else's.
+
 ## [5.5.1] - 2026-12-13
 
 ### Fixed
@@ -18,8 +28,7 @@ the project uses [Semantic Versioning](https://semver.org):
   when several people watched the same session only the first watch received
   the message and the rest stayed silent. Duplicate suppression is now scoped
   to each user. Regression tests cover two watchers on the same day watch, the
-  same new date and the same seat alert, plus single-message delivery when one
-  user has overlapping watches.
+  same new date and the same seat alert.
 
 ## [5.5.0] - 2026-12-13
 
@@ -1726,7 +1735,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...HEAD
+[5.5.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.0...v5.5.1
 [3.6.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...v3.6.1

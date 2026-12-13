@@ -76,19 +76,20 @@ def alert_allowed(mode: str | None, kind: str, provider: str | None = None) -> b
 
 
 def alert_dedupe_key(watch: dict[str, Any], event: WatchEvent) -> str:
-    """Key duplicate suppression per user, never per watched target.
+    """Key duplicate suppression per watch row, never per user or target.
 
-    Several people can watch the same session.  Keying only by cinema, movie
-    and showtime let the first delivered alert silence every other watcher for
-    the cooldown window, so an active watch could sit quiet while seats were
-    free.  The user id makes each person's delivery independent, while keying
-    by the event rather than the watch row collapses one user's overlapping
-    watches into one message without merging different days or sessions.
+    A user can deliberately keep overlapping watches: a single day and an
+    all-dates watch, two formats, or two branches.  Each one is a separate
+    request, so each must deliver its own message.  Keying by the watch id
+    also keeps different users independent: one person receiving an alert can
+    never silence it for someone else.  The event date and session stay in the
+    key, so the same watch still gets separate alerts for different days or
+    formats.
     """
 
     showtime = event.showtime
     target = (
-        f"{int(watch['user_id'])}:{showtime.provider}:{showtime.branch_id}:"
+        f"{int(watch['id'])}:{showtime.provider}:{showtime.branch_id}:"
         f"{showtime.date}:{showtime.movie_id}"
     )
     return alert_key(target, event.kind, showtime.key)
