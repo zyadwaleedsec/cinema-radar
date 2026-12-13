@@ -39,6 +39,31 @@ class FakeProvider:
         ]
 
 
+class TwoMovieProvider:
+    name = "vox"
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def get_showtimes(self, branch_id, date, movie_id=None, force_refresh=False, ttl=None):
+        self.calls += 1
+        return [
+            Showtime(
+                provider="vox",
+                branch_id=branch_id,
+                date=date,
+                movie_id=movie,
+                movie_name=f"Movie {movie}",
+                time="10:45",
+                hall_type="MAX",
+                status=AVAILABLE,
+                booking_url=f"https://example/booking/{movie}",
+                showtime_id=f"{date}-{movie}",
+            )
+            for movie in ("HO1", "HO2")
+        ]
+
+
 class FakeHttp:
     slowdown_factor = 1.0
 
@@ -340,6 +365,144 @@ def test_opening_window_burst_applies_to_far_dates(test_settings):
     assert scheduler.compute_interval(
         far, AVAILABLE, now=outside, bookable=False, expected_open_at=expected
     ) == 90.0
+
+
+def test_hot_targets_get_a_faster_lane_and_a_two_week_horizon(test_settings):
+    settings = replace(
+        test_settings,
+        poll_soon=10,
+        poll_soon_days=1,
+        poll_open_with_seats=60,
+        poll_sold_out=80,
+        poll_far_min=180,
+        poll_far_max=300,
+        poll_far_waiting=90,
+        poll_burst=10,
+        poll_jitter=0.0,
+        far_date_days=7,
+        poll_hot_watch_threshold=3,
+        poll_hot_watch_speedup=0.5,
+        poll_hot_watch_days=14,
+    )
+    scheduler = Scheduler(settings, lambda: 0.0, random.Random(0))
+    today = date_cls.fromisoformat(today_iso(settings.timezone))
+
+    def target(offset: int) -> TargetKey:
+        return TargetKey(
+            provider="vox",
+            branch_id="b",
+            date=(today + timedelta(days=offset)).isoformat(),
+            movie_id="m",
+        )
+
+    near = target(3)
+    assert scheduler.compute_interval(near, AVAILABLE) == 60.0
+    assert scheduler.compute_interval(near, AVAILABLE, watchers=2) == 60.0
+    assert scheduler.compute_interval(near, AVAILABLE, watchers=3) == 30.0
+
+    # A hot date in the second week keeps the normal status lane, then halves
+    # it, instead of dropping into the 3-5 minute far band.
+    next_week = target(10)
+    assert 180.0 <= scheduler.compute_interval(next_week, AVAILABLE) <= 300.0
+    assert scheduler.compute_interval(next_week, AVAILABLE, watchers=3) == 30.0
+
+    # The demand-aware lane never goes below eight seconds.
+    assert scheduler.compute_interval(target(0), AVAILABLE, watchers=3) == 8.0
+
+
+async def test_one_branch_page_serves_every_movie_target(
+    db, cache, test_settings, clock
+):
+    settings = replace(test_settings, poll_fetch_share=10.0, poll_jitter=0.0)
+    provider = TwoMovieProvider()
+    watcher = Watcher(
+        settings,
+        db,
+        cache,
+        Scheduler(settings, clock),
+        FakeProviders(provider),
+        FakeHttp(),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    date = (date_cls.fromisoformat(today_iso(settings.timezone)) + timedelta(days=3)).isoformat()
+    for offset, movie_id in enumerate(("HO1", "HO2")):
+        user = await db.get_or_create_user(21_000 + offset, watch_limit=10)
+        await db.add_watch(
+            user_id=int(user["id"]),
+            provider="vox",
+            branch_id="b",
+            branch_name="B",
+            date=date,
+            movie_id=movie_id,
+            movie_name=f"Movie {movie_id}",
+            showtime="10:45",
+            hall_type="MAX",
+            watch_limit=10,
+        )
+
+    first = TargetKey(provider="vox", branch_id="b", date=date, movie_id="HO1")
+    second = TargetKey(provider="vox", branch_id="b", date=date, movie_id="HO2")
+
+    # The first target downloads the branch/day page and serves both movies.
+    await watcher._process_target_inner(first, now=1_000.0)
+    assert provider.calls == 1
+    await watcher._process_target_inner(second, now=1_003.0)
+    assert provider.calls == 1
+
+    # Once the share window passes, the next target fetches a fresh page.
+    await watcher._process_target_inner(first, now=1_012.0)
+    assert provider.calls == 2
+
+    # Pages nobody can reuse are dropped instead of growing the memo forever.
+    watcher._prune_fetch_memo(1_100.0)
+    assert watcher._fetch_memo == {}
+
+
+async def test_watcher_uses_the_live_watch_count_for_the_fast_lane(
+    db, cache, test_settings, clock
+):
+    settings = replace(
+        test_settings,
+        poll_jitter=0.0,
+        poll_open_with_seats=60,
+        poll_hot_watch_threshold=3,
+        poll_hot_watch_speedup=0.5,
+        poll_hot_watch_days=14,
+    )
+    date = (date_cls.fromisoformat(today_iso(settings.timezone)) + timedelta(days=3)).isoformat()
+    watcher = Watcher(
+        settings,
+        db,
+        cache,
+        Scheduler(settings, clock),
+        FakeProviders(FakeProvider()),
+        FakeHttp(),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    for offset in range(3):
+        user = await db.get_or_create_user(20_000 + offset, watch_limit=10)
+        await db.add_watch(
+            user_id=int(user["id"]),
+            provider="vox",
+            branch_id="b",
+            branch_name="B",
+            date=date,
+            movie_id="HO1",
+            movie_name="Movie",
+            showtime="10:45",
+            hall_type="MAX",
+            watch_limit=10,
+        )
+
+    await watcher.run_once(now=clock())
+
+    target = TargetKey(provider="vox", branch_id="b", date=date, movie_id="HO1")
+    item = watcher.scheduler.get(target.key)
+    assert item is not None
+    assert item.watchers == 3
+    assert item.interval == 30.0
 
 
 def test_expected_opening_for_uses_local_midnight():

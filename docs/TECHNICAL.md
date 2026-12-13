@@ -621,16 +621,25 @@ Parser and provider tests live in `tests/test_scene.py`.
    not bookable yet uses `POLL_FAR_WAITING` (30 s) instead, and the 8 s burst
    (`POLL_BURST`) takes precedence for any unbookable date inside the opening
    window. Both pieces of state survive reschedules, not just the first run.
+   A target with at least `POLL_HOT_WATCH_THRESHOLD` (3) active watches is
+   **hot**: it gets a `POLL_HOT_WATCH_DAYS` (14-day) near horizon and half the
+   normal interval, never below 8 s. A busy release therefore polls every
+   10–12 s through the second week, while quiet targets keep the low-volume
+   cadence.
 3. **Request coalescing** — one in-flight fetch per
    `provider:branch:date`, or `provider:date:movie` for per-movie providers
-   such as Premiere; all watchers of that target await the same future.
+   such as Premiere; all watchers of that target await the same future. A
+   successfully fetched branch/day page is then reused by the cinema's other
+   movie targets for `POLL_FETCH_SHARE` (6 s), so watching three films at one
+   cinema does not triple the page downloads.
 4. **Two-level cache** — memory + SQLite, with stale-while-revalidate and
    persistence across restarts. Menus read only from cache and label old data.
    Alerting paths pass `allow_stale=False`, so an outage can never produce a
    false alert.
 5. **Conditional requests** — `If-None-Match` / `If-Modified-Since` plus a
    SHA-256 body hash to skip unchanged pages.
-6. **Global token bucket** — 1 request/second by default, max 2 connections.
+6. **Global token bucket** — 4 requests/second by default, max 6 connections
+   (1/second and 2 connections on conservative installs).
 7. **AIMD backoff** — on 429/403/5xx/timeout, double the affected target and
    global slowdown; recover gradually on successes; honor `Retry-After`. A
    404/410 is treated as "this branch/date has no listing" and is not counted.
@@ -919,7 +928,11 @@ from `.env`. Secrets are only read from the environment.
 | `POLL_FAR_MIN` / `POLL_FAR_MAX` | `35` / `50` | Far-date interval range |
 | `POLL_FAR_WAITING` | `30` | Far-date interval when sessions have no booking link yet |
 | `POLL_BURST` | `8` | Burst interval near expected opening |
+| `POLL_FETCH_SHARE` | `6` | Seconds a branch/day page is reused by other movie targets |
 | `POLL_JITTER` | `0.20` | ±20% interval jitter |
+| `POLL_HOT_WATCH_THRESHOLD` | `3` | Active watches that put a target in the demand-aware fast lane |
+| `POLL_HOT_WATCH_SPEEDUP` | `0.5` | Interval multiplier for a hot target |
+| `POLL_HOT_WATCH_DAYS` | `14` | Horizon treated as near for hot targets |
 | `WATCH_CONFIRM_DELAY` | `1.5` | Seconds before confirmation read |
 | `WATCHER_TICK` | `1` | Seconds between scheduler ticks |
 | `WATCHER_SYNC_INTERVAL` | `15` | Seconds between watch reconciliation/expiry sweeps |

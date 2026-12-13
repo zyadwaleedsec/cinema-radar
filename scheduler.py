@@ -31,6 +31,8 @@ class ScheduledTarget:
     #: sessions are listed but nobody can book yet, so the date is polled more
     #: often even when it is far away.
     bookable: bool | None = None
+    #: Active watches on this target; busy targets get the demand-aware lane.
+    watchers: int = 1
     seq: int = 0
 
 
@@ -75,6 +77,7 @@ class Scheduler:
         interval: float | None = None,
         now: float | None = None,
         bookable: bool | None = None,
+        watchers: int = 1,
     ) -> ScheduledTarget:
         now = self._clock() if now is None else now
         if interval is None:
@@ -84,6 +87,7 @@ class Scheduler:
                 now=now,
                 expected_open_at=expected_open_at,
                 bookable=bookable,
+                watchers=watchers,
             )
         seq = next(self._counter)
         item = ScheduledTarget(
@@ -93,6 +97,7 @@ class Scheduler:
             status=status,
             expected_open_at=expected_open_at,
             bookable=bookable,
+            watchers=watchers,
             seq=seq,
         )
         self._targets[target.key] = item
@@ -108,6 +113,7 @@ class Scheduler:
         interval: float | None = None,
         now: float | None = None,
         bookable: bool | None = None,
+        watchers: int = 1,
     ) -> ScheduledTarget:
         now = self._clock() if now is None else now
         if interval is None:
@@ -118,6 +124,7 @@ class Scheduler:
                 slowdown=slowdown,
                 expected_open_at=expected_open_at,
                 bookable=bookable,
+                watchers=watchers,
             )
         return self.add(
             target,
@@ -126,6 +133,7 @@ class Scheduler:
             interval=interval,
             now=now,
             bookable=bookable,
+            watchers=watchers,
         )
 
     def remove(self, key: str) -> bool:
@@ -170,9 +178,14 @@ class Scheduler:
         slowdown: float = 1.0,
         expected_open_at: datetime | None = None,
         bookable: bool | None = None,
+        watchers: int = 1,
     ) -> float:
         s = self.settings
         now = self._clock() if now is None else now
+        # Demand-aware lane: a target many people watch is polled faster and
+        # treats next week as near.  Quiet targets keep the low-volume cadence.
+        hot = watchers >= max(s.poll_hot_watch_threshold, 1)
+        horizon = max(s.far_date_days, s.poll_hot_watch_days) if hot else s.far_date_days
         try:
             target_date = date_cls.fromisoformat(target.date)
             days_away = (target_date - date_cls.fromisoformat(today_iso(s.timezone))).days
@@ -197,7 +210,7 @@ class Scheduler:
             # horizon: the burst is how we catch the booking link the moment
             # it appears.
             base = float(s.poll_burst)
-        elif days_away > s.far_date_days:
+        elif days_away > horizon:
             if bookable is False:
                 # Sessions exist but nobody can book yet.  Poll these far dates
                 # faster than the normal far band so an opening is noticed
@@ -216,6 +229,10 @@ class Scheduler:
 
         jitter = 1.0 + self._rng.uniform(-s.poll_jitter, s.poll_jitter)
         interval = base * max(slowdown, 1.0) * jitter
+        if hot:
+            speedup = min(max(s.poll_hot_watch_speedup, 0.1), 1.0)
+            interval *= speedup
+            return max(8.0, interval)
         return max(5.0, interval)
 
 

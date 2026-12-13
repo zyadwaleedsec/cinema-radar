@@ -47,9 +47,10 @@ kill_timeout = "20s"
   # VOX Egypt resets plain TLS clients; curl_cffi gives the bot a real Chrome
   # fingerprint. Without this the VOX requests time out.
   HTTP_IMPERSONATE = "chrome124"
-  # Production load tuning.  Watch alerts stay fast (today/tomorrow at 15 s).
-  # VOX overrides the discovery cadence in code: its overview probe runs every
-  # 20 s and its full scan every 1 min, while the other cinemas keep 5 min.
+  # Production load tuning.  Watch alerts stay fast (today/tomorrow at 15 s,
+  # 8 s for targets many people watch).  VOX overrides the discovery cadence in
+  # code: its overview probe runs every 20 s and its full scan every 1 min,
+  # while the other cinemas keep 5 min.
   DISCOVERY_INTERVAL = "300"
   DISCOVERY_FUTURE_DATES = "3"
   POLL_FAR_MIN = "35"

@@ -178,6 +178,18 @@ class Settings:
     poll_burst: int = 8
     poll_opening_window_minutes: int = 120
     poll_jitter: float = 0.20
+    #: One branch/day page serves every movie target in that cinema.  A page
+    #: fetched by another movie this many seconds ago is reused instead of
+    #: downloading the same HTML again.
+    poll_fetch_share: float = 6.0
+    #: A target with at least this many active watches is "hot": a missed
+    #: alert reaches more people, so it earns the faster lane.
+    poll_hot_watch_threshold: int = 3
+    #: Multiply a hot target's normal interval by this (0.5 = twice as often).
+    poll_hot_watch_speedup: float = 0.5
+    #: Hot targets treat dates this far ahead as near, keeping the 20-25 s
+    #: lane for the second week instead of dropping into the 35-50 s band.
+    poll_hot_watch_days: int = 14
     watch_confirm_delay: float = 1.5
     watch_alert_cooldown: int = 300
     #: Similar alerts about one movie inside this window are marked as a
@@ -351,6 +363,10 @@ class Settings:
             poll_far_waiting=_env_int("POLL_FAR_WAITING", 30),
             poll_burst=_env_int("POLL_BURST", 8),
             poll_opening_window_minutes=_env_int("POLL_OPENING_WINDOW_MINUTES", 120),
+            poll_fetch_share=_env_float("POLL_FETCH_SHARE", 6.0),
+            poll_hot_watch_threshold=_env_int("POLL_HOT_WATCH_THRESHOLD", 3),
+            poll_hot_watch_speedup=_env_float("POLL_HOT_WATCH_SPEEDUP", 0.5),
+            poll_hot_watch_days=_env_int("POLL_HOT_WATCH_DAYS", 14),
             poll_jitter=_env_float("POLL_JITTER", 0.20),
             watch_confirm_delay=_env_float("WATCH_CONFIRM_DELAY", 1.5),
             watch_alert_cooldown=_env_int("WATCH_ALERT_COOLDOWN", 300),

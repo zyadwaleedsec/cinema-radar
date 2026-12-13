@@ -9,6 +9,22 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.3] - 2026-12-13
+
+### Changed
+
+- **Popular watches get the fast lane.** A target with at least three active
+  watches now treats the next 14 days as near and polls at half the normal
+  interval, never faster than every 8 seconds. A busy release is checked every
+  10–12 seconds through its second week, while quiet targets keep the
+  low-volume cadence. The interval is recalculated from the live watch count
+  after every poll, so a target speeds up as soon as more people join it.
+- **One page serves every movie at a cinema.** When several films are watched
+  at the same cinema and date, a branch page fetched by one target is reused by
+  the others for six seconds instead of downloading the same HTML again. The
+  faster lane therefore costs far fewer upstream requests and is less likely
+  to trip a rate limit.
+
 ## [5.5.2] - 2026-12-13
 
 ### Fixed
@@ -1735,7 +1751,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...HEAD
+[5.5.3]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.0...v5.5.1
 [3.6.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...v3.6.2

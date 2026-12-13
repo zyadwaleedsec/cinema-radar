@@ -434,6 +434,8 @@ class Watcher:
         self._coalescer = RequestCoalescer()
         self._semaphore = asyncio.Semaphore(max(concurrency, 1))
         self._dates_cache: dict[tuple[str, str], tuple[float, list[str]]] = {}
+        #: Recently fetched branch/day pages, shared by every movie target.
+        self._fetch_memo: dict[str, tuple[float, list[Showtime]]] = {}
         self._last_sync: float | None = None
         self._last_follow_expand: float | None = None
         self.last_run: float | None = None
@@ -475,12 +477,27 @@ class Watcher:
             if target.key not in self.scheduler:
                 # Check newly discovered targets on the next tick rather than
                 # waiting a full (possibly 15 minute) far-date interval.
-                self.scheduler.add(target, status=None, interval=0.0, now=self._clock())
+                self.scheduler.add(
+                    target,
+                    status=None,
+                    interval=0.0,
+                    now=self._clock(),
+                    watchers=int(row.get("watch_count") or 1),
+                )
         await self._expand_all_dates(today, active_keys)
         await self._expand_followed_movies(today)
         removed = self.scheduler.remove_missing(active_keys)
+        self._prune_fetch_memo(self._clock())
         self._last_sync = self._clock()
         return len(rows) + removed
+
+    def _prune_fetch_memo(self, now: float) -> None:
+        """Drop shared pages that no movie target can reuse any more."""
+
+        keep = max(float(self.settings.poll_fetch_share) * 4.0, 60.0)
+        stale = [key for key, (fetched_at, _) in self._fetch_memo.items() if now - fetched_at > keep]
+        for key in stale:
+            self._fetch_memo.pop(key, None)
 
     async def _backfill_watch_expiries(self) -> None:
         """Give older date-specific watches an expiry without a migration step."""
@@ -589,7 +606,13 @@ class Watcher:
                     )
                     active_keys.add(target.key)
                     if target.key not in self.scheduler:
-                        self.scheduler.add(target, status=None, interval=0.0, now=self._clock())
+                        self.scheduler.add(
+                            target,
+                            status=None,
+                            interval=0.0,
+                            now=self._clock(),
+                            watchers=len(group),
+                        )
 
     async def _branch_dates(self, provider_name: str, branch_id: str) -> list[str]:
         now = self._clock()
@@ -780,6 +803,7 @@ class Watcher:
                 now=now,
                 expected_open_at=item.expected_open_at,
                 bookable=item.bookable,
+                watchers=item.watchers,
             )
             return 0
 
@@ -806,19 +830,29 @@ class Watcher:
         movie_id = target.movie_id if per_movie else None
         # The admin incident shows how many watches sit on this target; the
         # scheduler size is unrelated to what a single fetch failure affects.
-        self.http.affected_hint = len(watches)
+        watcher_count = len(watches)
+        self.http.affected_hint = watcher_count
         # A per-movie endpoint serves every branch with one response, so the
         # in-flight key must not include the branch (or a different movie).
         fetch_key = (
             f"{target.provider}:{target.date}:{target.movie_id}" if per_movie else target.fetch_key
         )
         try:
-            showtimes = await self._coalescer.run(
-                fetch_key,
-                lambda: provider.get_showtimes(
-                    target.branch_id, target.date, movie_id, force_refresh=True
-                ),
-            )
+            memo = self._fetch_memo.get(fetch_key)
+            if memo is not None and now - memo[0] <= max(
+                float(self.settings.poll_fetch_share), 0.0
+            ):
+                # Another movie on this branch/day just downloaded the page;
+                # reuse it instead of fetching the same HTML again.
+                showtimes = memo[1]
+            else:
+                showtimes = await self._coalescer.run(
+                    fetch_key,
+                    lambda: provider.get_showtimes(
+                        target.branch_id, target.date, movie_id, force_refresh=True
+                    ),
+                )
+                self._fetch_memo[fetch_key] = (now, showtimes)
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"
             logger.warning("Fetch failed for %s: %s", target.key, exc)
@@ -831,6 +865,7 @@ class Watcher:
                 now=now,
                 expected_open_at=expected_open_at,
                 bookable=bookable,
+                watchers=watcher_count,
             )
             return 0
 
@@ -871,6 +906,7 @@ class Watcher:
                 now,
                 expected_open_at=expected_open_at,
                 bookable=bookable,
+                watchers=watcher_count,
             )
             return sent
 
@@ -896,6 +932,7 @@ class Watcher:
                     now,
                     expected_open_at=expected_open_at,
                     bookable=bookable,
+                    watchers=watcher_count,
                 )
                 return 0
             movie_showtimes = confirmed
@@ -921,6 +958,7 @@ class Watcher:
             now,
             expected_open_at=expected_open_at,
             bookable=bookable,
+            watchers=watcher_count,
         )
         return sent
 
@@ -1148,6 +1186,7 @@ class Watcher:
         *,
         expected_open_at: datetime | None = None,
         bookable: bool | None = None,
+        watchers: int = 1,
     ) -> None:
         status = aggregate_status(showtimes)
         slowdown = self.http.slowdown_factor * self.http.target_multiplier(target.key)
@@ -1158,6 +1197,7 @@ class Watcher:
             now=now,
             expected_open_at=expected_open_at,
             bookable=bookable,
+            watchers=watchers,
         )
 
 
