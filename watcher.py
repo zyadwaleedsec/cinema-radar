@@ -1025,8 +1025,13 @@ class Watcher:
             if self._on_cooldown(watch, now):
                 deferred.add(watch_key)
                 continue
+            # Key the dedupe by watcher, not by the watched target: several
+            # users can watch the same session, and one user receiving the
+            # alert must never silence it for everyone else.  Using the user
+            # (not the watch id) also collapses overlapping watches of the
+            # same user into one message.
             dedupe = alert_key(
-                f"{watch['provider']}:{watch['branch_id']}:{watch['date']}:"
+                f"{watch['provider']}:{watch['branch_id']}:{watch['user_id']}:"
                 f"{watch['movie_id']}:{event.showtime.branch_id}:{event.showtime.date}",
                 event.kind,
                 event.showtime.key,

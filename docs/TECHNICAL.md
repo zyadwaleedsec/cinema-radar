@@ -639,7 +639,8 @@ Parser and provider tests live in `tests/test_scene.py`.
    the outage starts (with the reason, retry ETA and the watches on the failing
    target) and one when it recovers.
 9. **Alert debounce** — a second read ~3 s later must confirm the change, plus a
-   per-watch cooldown.
+   per-watch cooldown and a per-user dedupe key so one watcher cannot silence
+   the same event for another.
 10. **No evasion** — no proxies or IP rotation.
 
 All-days watches are expanded into one ordinary target per branch/day (capped
@@ -814,7 +815,9 @@ until it drops below and climbs again. When the provider does not report a count
 (`None`) the alert still fires, so a missing field never hides a returned seat.
 Movie and all-dates watches apply the threshold to each showtime separately,
 never to a sum across halls. The value is set during the add flow (step 5 of 6)
-and can be changed from **Manage watch**.
+and can be changed from **Manage watch**. Duplicate suppression is per user:
+overlapping watches on the same session produce one card for that user, while
+every other watcher still gets their own copy.
 
 The alert copy keeps the two ideas apart: `NEW_DATE_OPENED` is titled
 **"يوم جديد فتح للحجز"** and never mentions seats, while `SEATS_AVAILABLE` is

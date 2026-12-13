@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from models import AVAILABLE, NOT_AVAILABLE, Showtime
 from scheduler import Scheduler
-from watcher import NEW_DATE_OPENED, Watcher
+from watcher import NEW_DATE_OPENED, SEATS_AVAILABLE, Watcher
 
 
 class FakeProvider:
@@ -46,7 +46,26 @@ class FakeNotifier:
         self.events.append(event)
 
 
-def _showtime(date: str, status: str = AVAILABLE, hall: str = "MAX") -> Showtime:
+class RecordingNotifier(FakeNotifier):
+    def __init__(self):
+        super().__init__()
+        self.watch_ids: list[int] = []
+
+    async def send_watch_alert(self, watch, event):
+        self.watch_ids.append(int(watch["id"]))
+        await super().send_watch_alert(watch, event)
+
+
+def _showtime(
+    date: str,
+    status: str = AVAILABLE,
+    hall: str = "MAX",
+    *,
+    seats: int | None = None,
+    booking_url: str | None = "https://example/booking/1",
+) -> Showtime:
+    if seats is None and status == AVAILABLE:
+        seats = 4
     return Showtime(
         provider="vox",
         branch_id="almaza",
@@ -56,16 +75,20 @@ def _showtime(date: str, status: str = AVAILABLE, hall: str = "MAX") -> Showtime
         time="10:45",
         hall_type=hall,
         status=status,
-        seats_available=4 if status == AVAILABLE else None,
-        booking_url="https://example/booking/1",
+        seats_available=seats,
+        booking_url=booking_url,
         showtime_id=f"{date}-1",
     )
 
 
 async def _add_all_dates_watch(
-    db, hall: str = "*", alert_mode: str = "all", expires_at: str | None = None
+    db,
+    hall: str = "*",
+    alert_mode: str = "all",
+    expires_at: str | None = None,
+    telegram_id: int = 950,
 ) -> int:
-    user = await db.get_or_create_user(950, watch_limit=10)
+    user = await db.get_or_create_user(telegram_id, watch_limit=10)
     return await db.add_watch(
         user_id=int(user["id"]),
         provider="vox",
@@ -161,6 +184,28 @@ async def test_first_scan_is_silent_then_new_date_alerts_once(db, cache, test_se
     clock.advance(2000)
     assert await watcher.run_once(now=clock()) == 0
     assert len(notifier.events) == 1
+
+
+async def test_identical_watches_for_two_users_both_get_the_seat_alert(
+    db, cache, test_settings, clock
+):
+    date = "2026-12-20"
+    provider = FakeProvider([date], {date: [_showtime(date, AVAILABLE, "MAX", seats=0)]})
+    notifier = RecordingNotifier()
+    watcher = _watcher(test_settings, db, cache, clock, provider, notifier)
+    first = await _add_all_dates_watch(db, telegram_id=950)
+    second = await _add_all_dates_watch(db, telegram_id=951)
+
+    assert await watcher.run_once(now=clock()) == 0
+    assert notifier.events == []
+    clock.advance(100)
+    await watcher.sync_targets()
+
+    provider.showtimes[date] = [_showtime(date, AVAILABLE, "MAX", seats=2)]
+    clock.advance(2000)
+    assert await watcher.run_once(now=clock()) == 2
+    assert [event.kind for event in notifier.events] == [SEATS_AVAILABLE, SEATS_AVAILABLE]
+    assert set(notifier.watch_ids) == {first, second}
 
 
 async def test_conversion_to_new_day_clears_expiry_and_snooze(db):

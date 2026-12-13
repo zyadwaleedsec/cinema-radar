@@ -9,6 +9,17 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.1] - 2026-12-13
+
+### Fixed
+
+- **Every watcher gets the alert, not just the first one.** Seat and booking
+  alerts were deduplicated by cinema, movie and showtime across all users, so
+  when several people watched the same session only the first watch received
+  the message and the rest stayed silent. Duplicate suppression is now scoped
+  to each user, and a regression test proves two watchers on the same session
+  both hear about it.
+
 ## [5.5.0] - 2026-12-13
 
 ### Changed
@@ -1714,7 +1725,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.2...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...HEAD
+[5.5.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.0...v5.5.1
 [3.6.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.6.0...v3.6.1
 [3.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v3.5.0...v3.6.0
