@@ -137,6 +137,37 @@ def test_all_dates_multi_session_alert_opens_the_event_day(test_settings):
     )
 
 
+def test_multi_session_alert_offers_each_exact_session(test_settings):
+    # The card names each screening, so each one must be one tap away.  The
+    # day page stays as the fallback for anything not named on the card.
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    early = _session("18:00", "MAX", "https://example/booking/max-1800")
+    late = _session("21:30", "Standard", "https://example/booking/std-2130")
+    event = WatchEvent(
+        kind="BOOKING_OPENED",
+        showtime=early,
+        times=("18:00", "21:30"),
+        sessions=(early, late),
+    )
+
+    _, keyboard = notifier._watch_alert_payload({**_watch(), "date": "*"}, event)
+    urls = _urls_by_label(keyboard)
+
+    assert (
+        urls[strings.session_button_label("18:00", "MAX")]
+        == "https://example/booking/max-1800"
+    )
+    assert (
+        urls[strings.session_button_label("21:30", "Standard")]
+        == "https://example/booking/std-2130"
+    )
+    assert (
+        urls[strings.BTN_ALL_SHOWTIMES_LINK]
+        == "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216"
+    )
+
+
 def test_big_alert_caps_the_times_and_names_the_rest(test_settings):
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)

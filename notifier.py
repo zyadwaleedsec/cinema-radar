@@ -534,13 +534,17 @@ class Notifier:
         text += f"\n\n<i>{strings.alert_footer()}</i>"
         if followup:
             text = f"{followup}\n\n{text}"
-        # One link per alert.  A single session keeps its exact link; several
-        # sessions share the event day's page so none of them is hidden.
+        # One main link per alert, plus an exact button for every session the
+        # card names.  A single session keeps its exact booking link.  Several
+        # sessions share the event day's page so none of them is hidden, and
+        # each one also gets its own button so the reader can open exactly the
+        # show they picked instead of hunting for it on the day page.
         lang = i18n.current_language()
+        multiple = len(set(times)) > 1 or len(
+            {(session.time, session.hall_type) for session in sessions}
+        ) > 1
         session_buttons: list[tuple[str, str]] = []
-        if event.kind == "NEW_DATE_OPENED":
-            # A whole new day is the one card where every session is relevant,
-            # so it gets one button per showtime and a day-page safety net.
+        if event.kind == "NEW_DATE_OPENED" or (multiple and len(sessions) > 1):
             session_buttons = [
                 (
                     strings.session_button_label(session.time, hall),
@@ -555,6 +559,9 @@ class Notifier:
                 )
                 for session in shows
             ][:MAX_SESSION_BUTTONS]
+        if event.kind == "NEW_DATE_OPENED":
+            # A whole new day gets a day-page safety net even when it holds a
+            # single session.
             booking_url = branch_showtimes_url(
                 Branch(
                     id=str(watch.get("branch_id") or ""),
@@ -569,9 +576,6 @@ class Notifier:
             # A movie-wide watch still points at the exact session when the
             # card names only one.  ``times`` is empty on a single-showtime
             # event, so count the sessions as well.
-            multiple = len(set(times)) > 1 or len(
-                {(session.time, session.hall_type) for session in sessions}
-            ) > 1
             booking_url, booking_label = _alert_link(
                 watch,
                 showtime.booking_url if showtime.status != SOLD_OUT else None,

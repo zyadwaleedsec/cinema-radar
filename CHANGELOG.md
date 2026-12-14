@@ -9,6 +9,19 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.5] - 2026-12-14
+
+### Fixed
+
+- **Every show named on a card now has its own button.** A multi-session alert
+  keeps the branch day page as its main button, but also adds one exact
+  booking button per seat-available session. A reader can open the 22:30
+  Standard show directly instead of hunting for it on the day page. A
+  sold-out session never gets a button. Single-session cards keep their exact
+  booking link.
+- Regression test covers a multi-session card: each named session maps to its
+  own booking URL while the day page stays available as the fallback.
+
 ## [5.5.4] - 2026-12-14
 
 ### Fixed
@@ -1775,7 +1788,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.4...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.5...HEAD
+[5.5.5]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.4...v5.5.5
 [5.5.4]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...v5.5.2

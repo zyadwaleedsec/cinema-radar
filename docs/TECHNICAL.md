@@ -790,8 +790,9 @@ Every alert also carries a public link button: a single-movie alert points at
 that movie's page on the cinema site, while a digest points at the branch page
 (Premiere falls back to its now-showing listing). When an alert covers several
 screenings of the same film at one cinema, the main button opens the branch's
-own day page instead of deep-linking to one session and hiding the rest; the
-exact booking link is kept for single-session alerts. The branch page is built
+own day page instead of deep-linking to one session and hiding the rest, and
+each named session also gets its own exact booking button. The exact booking
+link is kept as the only button for single-session alerts. The branch page is built
 from the alert's own provider, so a stale movie provider can never send a VOX
 card to another cinema. The same rule applies to watch alerts and discovery
 cards. Renaissance URLs are rewritten to the reader's language, and the link is
