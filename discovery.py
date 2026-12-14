@@ -22,7 +22,15 @@ from cache import Cache
 from config import Settings
 from db import Database
 from http_client import CircuitOpenError, HttpClient, UpstreamError
-from models import Branch, BranchOverview, DiscoveryEvent, Movie, Showtime, format_key
+from models import (
+    SOLD_OUT,
+    Branch,
+    BranchOverview,
+    DiscoveryEvent,
+    Movie,
+    Showtime,
+    format_key,
+)
 from providers.base import ProviderRegistry
 from timeutil import local_date
 
@@ -272,7 +280,16 @@ def build_state(overview: BranchOverview) -> _State:
         if hall and hall != "*":
             formats.setdefault(showtime.date, set()).add(hall)
     scanned = {showtime.date for showtime in overview.showtimes}
+    # A link on a SOLD_OUT session only opens a full seat map.  Keep it out of
+    # ``bookable`` so it cannot produce a "booking just opened" card; remember
+    # it in ``ever_bookable`` so a later AVAILABLE transition is still read as
+    # returned seats rather than a first-time opening.
     bookable = {
+        _showtime_key(showtime.movie_id, showtime.date, showtime)
+        for showtime in overview.showtimes
+        if showtime.booking_url and showtime.status != SOLD_OUT
+    }
+    ever_bookable = {
         _showtime_key(showtime.movie_id, showtime.date, showtime)
         for showtime in overview.showtimes
         if showtime.booking_url
@@ -285,7 +302,7 @@ def build_state(overview: BranchOverview) -> _State:
         flap={},
         scanned=scanned,
         bookable=bookable,
-        ever_bookable=set(bookable),
+        ever_bookable=ever_bookable,
         bookable_dates=set(scanned),
         formats=formats,
     )
@@ -498,6 +515,9 @@ def diff_states(
         for showtime in overview.showtimes:
             key = _showtime_key(showtime.movie_id, showtime.date, showtime)
             if key not in newly_bookable or showtime.date not in known_bookable_dates:
+                continue
+            if showtime.status == SOLD_OUT:
+                # A full seat map is not news, even when a link is attached.
                 continue
             if showtime.movie_id in new_movies or showtime.movie_id in recent:
                 continue
@@ -1078,8 +1098,16 @@ class DiscoveryJob:
             if previous.ever_bookable is not None
             else (previous.bookable or set())
         )
+        # Include links seen on sold-out sessions: they are not usable now, but
+        # when the status turns AVAILABLE the card must say "booking is back",
+        # not "booking just opened".
         ever_bookable |= {
-            key for key in (augmented_state.bookable or ()) if _showtime_date(key) in dates
+            key
+            for key in (
+                (augmented_state.ever_bookable or set())
+                | (augmented_state.bookable or set())
+            )
+            if _showtime_date(key) in dates
         }
         ever_bookable &= next_showtimes | listed_sessions
 

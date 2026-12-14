@@ -666,7 +666,7 @@ def _placeholder_session(
         movie_name=movie.name,
         time=time,
         hall_type=hall,
-        status=SOLD_OUT,
+        status=AVAILABLE if bookable else SOLD_OUT,
         booking_url=(f"https://example/booking/{movie.id}-{date}-{time}" if bookable else None),
         showtime_id=f"{movie.id}-{date}-{time}",
     )
@@ -707,8 +707,12 @@ async def test_session_gaining_a_booking_link_alerts_once(db, cache, test_settin
     assert await job.run_once(now=clock()) == 0
     assert broadcaster.events == []
 
-    # Same session, same status, but now it has a real booking link.
-    bookable = replace(placeholder, booking_url="https://example/booking/HO1-2212")
+    # The session gains a real booking link and turns AVAILABLE.
+    bookable = replace(
+        placeholder,
+        booking_url="https://example/booking/HO1-2212",
+        status=AVAILABLE,
+    )
     provider.current = _single_day_overview(movie, date, [bookable])
     provider.confirm = provider.current
     clock.advance(test_settings.discovery_interval + 1)
@@ -725,6 +729,51 @@ async def test_session_gaining_a_booking_link_alerts_once(db, cache, test_settin
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 0
     assert len(broadcaster.events) == 1
+
+
+@pytest.mark.asyncio
+async def test_sold_out_session_with_a_link_waits_for_availability(
+    db, cache, test_settings, clock
+):
+    """A link on a full session is not a booking-opened card."""
+
+    movie = Movie("HO1", "Avengers: Doomsday", "avengers-doomsday")
+    date = "2026-12-21"
+    placeholder = _placeholder_session(movie, date)
+    provider = FakeProvider(_single_day_overview(movie, date, [placeholder]))
+    broadcaster = FakeBroadcaster()
+    job = DiscoveryJob(
+        test_settings,
+        db,
+        cache,
+        FakeProviders(provider),
+        broadcaster=broadcaster,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    assert await job.run_once(now=clock()) == 0
+
+    # VOX attaches the booking link while still calling the session sold out.
+    link = "https://example/booking/HO1-2212"
+    sold_out_with_link = replace(placeholder, booking_url=link)
+    provider.current = _single_day_overview(movie, date, [sold_out_with_link])
+    provider.confirm = provider.current
+    clock.advance(test_settings.discovery_interval + 1)
+
+    assert await job.run_once(now=clock()) == 0
+    assert broadcaster.events == []
+
+    # Only the status change makes the seats usable.
+    available = replace(sold_out_with_link, status=AVAILABLE)
+    provider.current = _single_day_overview(movie, date, [available])
+    provider.confirm = provider.current
+    clock.advance(test_settings.discovery_interval + 1)
+
+    assert await job.run_once(now=clock()) == 1
+    event = broadcaster.events[-1]
+    assert event.kind == "BOOKING_OPENED"
+    assert event.reopened is True
 
 
 @pytest.mark.asyncio
@@ -752,8 +801,9 @@ async def test_refunded_seats_are_not_announced_as_a_new_booking(
     # Baseline: the session is already bookable, so nothing is announced.
     assert await job.run_once(now=clock()) == 0
 
-    # It sells out and VOX drops the booking link; no alert for that either.
-    sold_out = replace(bookable, booking_url=None)
+    # It sells out and VOX marks it unavailable and drops the link; no alert
+    # for that either.
+    sold_out = replace(bookable, booking_url=None, status=SOLD_OUT)
     provider.current = _single_day_overview(movie, date, [sold_out])
     provider.confirm = provider.current
     clock.advance(test_settings.discovery_interval + 1)
@@ -813,7 +863,9 @@ async def test_legacy_state_baselines_bookability_silently(db, cache, test_setti
 
     # The link disappears and comes back: the session had already been
     # bookable, so this is refunded seats rather than a new opening.
-    provider.current = _single_day_overview(movie, date, [replace(session, booking_url=None)])
+    provider.current = _single_day_overview(
+        movie, date, [replace(session, booking_url=None, status=SOLD_OUT)]
+    )
     provider.confirm = provider.current
     clock.advance(test_settings.discovery_interval + 1)
     assert await job.run_once(now=clock()) == 0

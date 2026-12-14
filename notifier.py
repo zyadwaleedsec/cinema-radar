@@ -91,20 +91,26 @@ def _photo_source(photo: Any) -> Any:
 
 
 def _alert_link(
-    watch: dict[str, Any], fallback_url: str | None, multiple: bool
+    watch: dict[str, Any],
+    fallback_url: str | None,
+    multiple: bool,
+    date: str | None = None,
 ) -> tuple[str | None, str | None]:
     """Pick the card's link.
 
-    A card that covers several screenings must not deep-link to one of them:
-    the reader would land in a single showtime and never see the rest.  The
-    branch's day page keeps every session in one place and can never point at
-    a different cinema; when the watch has no single day (all-dates), the
-    movie page is the closest equivalent.
+    A single-session card keeps the exact booking link, even for a movie-wide
+    watch: clicking it must land on the showtime named on the card, not on
+    another day whose session is already full.  A card that covers several
+    screenings must not deep-link to one of them: the reader would land in a
+    single showtime and never see the rest.  The branch's day page keeps every
+    session in one place, uses the event's own day (a movie-wide watch stores
+    ``date="*"``), and can never point at a different cinema.  The movie page
+    is the fallback when the branch page is unavailable.
     """
 
-    if not multiple:
-        return fallback_url, None
     lang = i18n.current_language()
+    if not multiple and fallback_url:
+        return fallback_url, None
     provider = str(watch.get("provider") or "").strip()
     branch_id = str(watch.get("branch_id") or "").strip()
     if provider and branch_id:
@@ -113,9 +119,13 @@ def _alert_link(
             name=str(watch.get("branch_name") or ""),
             provider=provider,
         )
-        day_url = branch_showtimes_url(branch, str(watch.get("date") or ""), lang)
+        day_url = branch_showtimes_url(
+            branch, str(date or watch.get("date") or ""), lang
+        )
         if day_url:
             return day_url, strings.BTN_ALL_SHOWTIMES_LINK
+    if not multiple:
+        return fallback_url, None
     movie_url = watch_movie_url(watch, lang)
     if movie_url:
         return movie_url, strings.BTN_ALL_SHOWTIMES_LINK
@@ -524,10 +534,8 @@ class Notifier:
         text += f"\n\n<i>{strings.alert_footer()}</i>"
         if followup:
             text = f"{followup}\n\n{text}"
-        # One link per alert.  When the watch covers a movie or several
-        # screenings, a single showtime's link would hide the rest, so open the
-        # movie page and let the reader pick the session themselves.
-        covers_movie = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
+        # One link per alert.  A single session keeps its exact link; several
+        # sessions share the event day's page so none of them is hidden.
         lang = i18n.current_language()
         session_buttons: list[tuple[str, str]] = []
         if event.kind == "NEW_DATE_OPENED":
@@ -539,7 +547,11 @@ class Notifier:
                     str(session.booking_url),
                 )
                 for hall, shows in _session_groups(
-                    [session for session in sessions if session.booking_url]
+                    [
+                        session
+                        for session in sessions
+                        if session.booking_url and session.status != SOLD_OUT
+                    ]
                 )
                 for session in shows
             ][:MAX_SESSION_BUTTONS]
@@ -554,10 +566,17 @@ class Notifier:
             ) or watch_movie_url(watch, lang) or watch_cinema_url(watch, lang)
             booking_label = strings.BTN_ALL_SHOWTIMES_LINK
         else:
+            # A movie-wide watch still points at the exact session when the
+            # card names only one.  ``times`` is empty on a single-showtime
+            # event, so count the sessions as well.
+            multiple = len(set(times)) > 1 or len(
+                {(session.time, session.hall_type) for session in sessions}
+            ) > 1
             booking_url, booking_label = _alert_link(
                 watch,
-                showtime.booking_url,
-                covers_movie or len(set(times)) > 1,
+                showtime.booking_url if showtime.status != SOLD_OUT else None,
+                multiple,
+                date=showtime.date,
             )
         keyboard = watch_alert_keyboard(
             int(watch["id"]),
@@ -579,7 +598,7 @@ class Notifier:
                 text = f"🎬 ({brand})\n\n{text}"
             multiple = (watch.get("scope") or "showtime") in {"movie", "movie_all_dates"}
             booking_url, booking_label = _alert_link(
-                watch, watch.get("booking_url"), multiple
+                watch, watch.get("booking_url"), multiple, date=watch.get("date")
             )
             keyboard = watch_alert_keyboard(
                 int(watch["id"]),

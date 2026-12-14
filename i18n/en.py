@@ -1806,15 +1806,19 @@ def alert_seats_available(
     previous_status: str | None = None,
 ) -> str:
     came_back = previous_status == SOLD_OUT
-    title = (
-        "🪑 <b>Seats are back</b>"
-        if came_back
-        else "🪑 <b>Seats are available</b>"
-    )
+    if came_back and seats:
+        title = "🪑 <b>Seats are back</b>"
+    elif came_back:
+        # VOX exposes no seat count, and its listing can attach a booking link
+        # to a full seat map.  Report the link honestly instead of promising
+        # seats that may not exist.
+        title = "🔁 <b>Booking is back</b>"
+    else:
+        title = "🪑 <b>Seats are available</b>"
     if came_back and seats:
         body = f"The show was full. <b>{_seats(seats)}</b> just came back.\nBook before it fills again."
     elif came_back:
-        body = "The show was full. Seats are back.\nBook before it fills again."
+        body = "The show was full and the booking link is back.\nCheck the seats before you book."
     elif seats:
         body = f"<b>{_seats(seats)}</b> open for this show.\nPick your seat below."
     else:
@@ -1863,13 +1867,16 @@ def alert_movie_seats_available(
 ) -> str:
     times_text = _times_list(times)
     came_back = previous_status == SOLD_OUT
-    title = (
-        "🪑 <b>Seats are back</b>"
-        if came_back
-        else "🪑 <b>Seats are available</b>"
-    )
-    if came_back:
-        body = "These shows were full. Seats are back.\nPick your showtime below."
+    if came_back and seats:
+        title = "🪑 <b>Seats are back</b>"
+    elif came_back:
+        title = "🔁 <b>Booking is back</b>"
+    else:
+        title = "🪑 <b>Seats are available</b>"
+    if came_back and seats:
+        body = "These shows were full and the seats are back.\nPick your showtime below."
+    elif came_back:
+        body = "These shows were full and the booking link is back.\nCheck the seats before you book."
     else:
         body = "Seats are open for this movie.\nPick your showtime below."
     return _blocks(
@@ -2499,13 +2506,13 @@ def discovery_booking_reopened(
 ) -> str:
     joined = _times_list(times, limit=6)
     return _blocks(
-        "🪑 <b>Seats came back</b>",
+        "🔁 <b>Booking is back</b>",
         DIVIDER,
         _place(movie, branch, provider),
         f"📅 {relative_date(date)}",
         f"🎭 {esc(hall)}" if hall else "",
         f"🕘 {joined}",
-        "🏁 <i>The show was full. Seats are back — book before they go again.</i>",
+        "🏁 <i>The show was full and the booking link is back — check the seats before you book.</i>",
     )
 
 
@@ -3028,7 +3035,7 @@ def discovery_line_booking_reopened(
         formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
     if multiline:
         return _event_line_text(
-            "🪑",
+            "🔁",
             name,
             f"📅 Screening: {relative_date(date_text)}" if date_text else "",
             f"🕛 {formatted}" if formatted else "",
@@ -3036,9 +3043,9 @@ def discovery_line_booking_reopened(
             multiline=True,
         )
     return _event_line_text(
-        "🪑",
+        "🔁",
         name,
-        "seats came back",
+        "booking reopened",
         relative_date(date_text) if date_text else "",
         formatted,
         _hall_chip(hall),

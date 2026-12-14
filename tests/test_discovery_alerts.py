@@ -176,7 +176,7 @@ def test_booking_opened_card_has_its_own_copy():
     assert "12/16" in line or "16/12" in line
 
 
-def test_reopened_card_is_about_refunded_seats():
+def test_reopened_card_does_not_promise_seats_without_a_count():
     event = DiscoveryEvent(
         kind="BOOKING_OPENED",
         branch=Branch("madina", "Madinaty", "vox"),
@@ -188,17 +188,21 @@ def test_reopened_card_is_about_refunded_seats():
 
     i18n.set_language("en")
     english = _event_text(event)
-    assert "Seats came back" in english
+    assert "Booking is back" in english
+    assert "check the seats" in english
+    assert "Seats came back" not in english
     assert "Booking just opened" not in english
     assert "Wednesday 16/12" in english
 
     i18n.set_language("ar")
     arabic = _event_text(event)
-    assert "كراسي رجعت متاحة" in arabic
+    assert "الحجز رجع متاح" in arabic
+    assert "اتأكد إن فيه كراسي" in arabic
     assert "الحجز فتح دلوقتي" not in arabic
 
     line = _event_line(event, multiline=True)
-    assert "🪑" in line
+    assert "🔁" in line
+    assert "🪑" not in line
     assert "🎟️" not in line
 
 

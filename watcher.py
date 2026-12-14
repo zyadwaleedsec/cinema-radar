@@ -176,8 +176,8 @@ def compute_watch_events(
 
     ``previously_bookable`` holds the ``time|hall`` keys that have had a real
     booking link in an earlier poll.  When the link comes back for one of
-    them the session was sold out and seats were refunded: the alert must say
-    "seats came back", not "booking opened".
+    them the session was sold out and seats may have been refunded: the alert
+    must say the booking reopened, not that booking opened for the first time.
     """
 
     previous_map = showtime_map(previous)
@@ -199,12 +199,15 @@ def compute_watch_events(
                 continue
             # A booking link appearing is the clearest "booking opened" signal:
             # VOX lists a pre-sale session as a grey placeholder long before it
-            # can be booked, and a sold-out session keeps its status when the
-            # day finally goes on sale.
+            # can be booked.  A link on a session that is still SOLD_OUT is not
+            # usable seats, though: VOX keeps (or re-adds) the link while the
+            # seat map is full.  Wait for the status to turn AVAILABLE, then
+            # report the genuine sell-out -> available transition.
             if (
                 prev.booking_url is None
                 and curr.booking_url is not None
                 and prev.status != AVAILABLE
+                and curr.status != SOLD_OUT
             ):
                 target = reopened_by_movie if key in ever_bookable else booked_by_movie
                 target.setdefault(curr.movie_id, []).append(curr)
@@ -329,7 +332,7 @@ def compute_watch_events(
 
         prev_status = prev.status
         just_bookable = prev.booking_url is None and curr.booking_url is not None
-        if just_bookable and prev_status != AVAILABLE:
+        if just_bookable and prev_status != AVAILABLE and curr.status != SOLD_OUT:
             events.append(
                 (
                     watch,

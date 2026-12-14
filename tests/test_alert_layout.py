@@ -100,6 +100,43 @@ def test_single_showtime_watch_alert_keeps_the_exact_session_link(test_settings)
     assert urls[strings.BTN_OPEN_BOOKING] == "https://example/booking/1"
 
 
+def test_movie_watch_with_one_session_keeps_the_exact_session_link(test_settings):
+    # The card names one showtime; the button must open that showtime, not a
+    # generic movie page that may default to a different (full) day.
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="BOOKING_OPENED",
+        showtime=_showtime("18:00"),
+        times=("18:00",),
+    )
+
+    _, keyboard = notifier._watch_alert_payload(_watch(), event)
+    urls = _urls_by_label(keyboard)
+
+    assert urls[strings.BTN_OPEN_BOOKING] == "https://example/booking/1"
+
+
+def test_all_dates_multi_session_alert_opens_the_event_day(test_settings):
+    # A movie-wide watch stores date="*"; the day link must still be the day
+    # named on the card, not the movie page.
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="BOOKING_OPENED",
+        showtime=_showtime("18:00"),
+        times=("18:00", "21:30"),
+    )
+
+    _, keyboard = notifier._watch_alert_payload({**_watch(), "date": "*"}, event)
+    urls = _urls_by_label(keyboard)
+
+    assert (
+        urls[strings.BTN_ALL_SHOWTIMES_LINK]
+        == "https://egy.voxcinemas.com/showtimes?c=madina&d=20261216"
+    )
+
+
 def test_big_alert_caps_the_times_and_names_the_rest(test_settings):
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)
@@ -137,7 +174,7 @@ def test_watch_alert_puts_each_fact_on_its_own_line(test_settings):
     i18n.set_language("ar")
 
 
-def test_reopened_watch_alert_uses_the_seats_came_back_card(test_settings):
+def test_reopened_watch_alert_without_a_count_reports_the_link(test_settings):
     i18n.set_language("ar")
     notifier = Notifier(None, None, test_settings)
     event = WatchEvent(
@@ -149,9 +186,28 @@ def test_reopened_watch_alert_uses_the_seats_came_back_card(test_settings):
 
     text, _ = notifier._watch_alert_payload(_watch(), event)
 
-    assert "كراسي رجعت" in text
+    assert "الحجز رجع متاح" in text
     assert "كانت كاملة" in text
+    assert "اتأكد إن فيه كراسي" in text
+    assert "كراسي رجعت" not in text
     assert "الحجز فتح" not in text
+
+
+def test_reopened_watch_alert_keeps_the_seat_claim_when_a_count_is_known(test_settings):
+    i18n.set_language("ar")
+    notifier = Notifier(None, None, test_settings)
+    event = WatchEvent(
+        kind="BOOKING_OPENED",
+        showtime=_showtime("18:00"),
+        previous_status="SOLD_OUT",
+        seats_available=8,
+        reopened=True,
+    )
+
+    text, _ = notifier._watch_alert_payload(_watch(), event)
+
+    assert "كراسي رجعت" in text
+    assert "8" in text
 
 
 def test_new_date_alert_is_about_booking_not_seats():

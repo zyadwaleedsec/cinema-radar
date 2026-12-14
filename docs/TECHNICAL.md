@@ -759,17 +759,21 @@ card at the end of the window. Independent of the mode, one movie can generate
 at most `MOVIE_ALERT_DAILY_LIMIT` (three) discovery cards per user per day,
 counted from `alert_log`; this stops a rolling release from filling the chat.
 
-The state also records which sessions already carry a real booking link
+The state also records which sessions already carry a usable booking link
 (`bookable`, plus the dates whose booking state is fully known in
 `bookable_dates`). VOX lists a pre-sale session as a grey placeholder long
 before it can be booked, so the movie, date and showtime sets do not change
-when sales start; the link is the only signal. A session that gains one is
-reported as `BOOKING_OPENED` and grouped per film and day ("Booking just
-opened"), and the watcher applies the same rule to a watched session even when
-its status is still sold out. Subscribers with only new-showtime alerts enabled
-receive it too, and it shares the opening's dedupe key. Dates that predate this
-field are baselined silently on their first scan, so upgrading does not send a
-card for every session that is already on sale.
+when sales start; the link is the only signal. A link only counts when the
+session also reports `AVAILABLE`: VOX can attach a link to a `SOLD_OUT`
+session, which opens a full seat map and must never become a "booking just
+opened" card. Such links are kept in the refund history but are not announced;
+when the session later turns `AVAILABLE` the event is reported as returned
+seats. Usable openings are grouped per film and day ("Booking just opened"),
+and the watcher applies the same rule to a watched session. Subscribers with
+only new-showtime alerts enabled receive it too, and it shares the opening's
+dedupe key. Dates that predate this field are baselined silently on their first
+scan, so upgrading does not send a card for every session that is already on
+sale.
 
 That quick watch covers the whole movie on the alert's day
 (`scope="movie"`, `showtime="*"`, `hall_type="*"`, expiring at 23:59 local), not
@@ -831,10 +835,12 @@ each watch, while every other watcher still gets their own copy.
 
 The alert copy keeps the two ideas apart: `NEW_DATE_OPENED` is titled
 **"يوم جديد فتح للحجز"** and never mentions seats, while `SEATS_AVAILABLE` is
-titled **"كراسي رجعت في حفلة"** after a sold-out show or **"كراسي متاحة
-دلوقتي"** when seats first appear or the count rises. The same split exists in
-English and in the watch-mode labels, so a user never has to guess which event
-arrived.
+titled **"كراسي رجعت في حفلة"** when a freed-seat count came back or
+**"كراسي متاحة دلوقتي"** when seats first appear or the count rises. When the
+provider exposes no seat count, a reopened session is titled **"الحجز رجع
+متاح"** and asks the reader to check the seats, so the card never claims a
+count it does not have. The same split exists in English and in the watch-mode
+labels, so a user never has to guess which event arrived.
 
 A new-day card is the one alert that carries the whole day: every hall and every
 showtime, grouped by hall in a fixed order (MAX, Standard, Gold, 4DX, then the

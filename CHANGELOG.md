@@ -9,6 +9,30 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.5.4] - 2026-12-14
+
+### Fixed
+
+- **A booking link no longer pretends a full show has seats.** VOX can keep
+  or re-add a booking link while the session is still marked sold out. The
+  watcher and discovery now wait for the session itself to turn available
+  before alerting; a link alone never triggers "booking opened" or "seats came
+  back". The link is still remembered so a later real sell-out return is
+  reported correctly.
+- **Reopened alerts only promise seats when the count is known.** When the
+  cinema publishes no seat count, the card now says the booking link is back
+  and asks the reader to check the seats, instead of claiming seats returned.
+  Cards with a real freed-seat count keep the existing "seats are back" copy.
+- **Alerts open the exact showtime or day they name.** A single-session alert
+  keeps its booking link even for a movie-wide watch. A multi-session alert
+  opens the branch day page for the event's date instead of a generic movie
+  page that could default to a different, already-full day. This also fixes
+  all-dates watches, which store `date="*"` and previously fell back to the
+  movie page.
+- Regression tests cover a sold-out session with a link, the later status
+  change, the reopened copy with and without a seat count, and the corrected
+  single-session and all-dates links.
+
 ## [5.5.3] - 2026-12-13
 
 ### Changed
@@ -1751,7 +1775,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.4...HEAD
+[5.5.4]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.0...v5.5.1

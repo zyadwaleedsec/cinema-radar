@@ -1804,15 +1804,19 @@ def alert_seats_available(
     previous_status: str | None = None,
 ) -> str:
     came_back = previous_status == SOLD_OUT
-    title = (
-        "🪑 <b>كراسي رجعت</b>"
-        if came_back
-        else "🪑 <b>كراسي متاحة</b>"
-    )
+    if came_back and seats:
+        title = "🪑 <b>كراسي رجعت</b>"
+    elif came_back:
+        # VOX exposes no seat count, and its listing can attach a booking link
+        # to a full seat map.  Report the link honestly instead of promising
+        # seats that may not exist.
+        title = "🔁 <b>الحجز رجع متاح</b>"
+    else:
+        title = "🪑 <b>كراسي متاحة</b>"
     if came_back and seats:
         body = f"الحفلة كانت كاملة. و<b>{_seats_state(seats)}</b> رجعت.\nاحجز قبل ما تتقفل تاني."
     elif came_back:
-        body = "الحفلة كانت كاملة. والكراسي رجعت.\nاحجز قبل ما تتقفل تاني."
+        body = "الحفلة كانت كاملة، ورابط الحجز رجع.\nاتأكد إن فيه كراسي متاحة قبل ما تحجز."
     elif seats:
         body = f"<b>{_seats_state(seats)}</b> للحفلة دي.\nاختار كرسيك من تحت."
     else:
@@ -1861,13 +1865,16 @@ def alert_movie_seats_available(
 ) -> str:
     times_text = _times_list(times)
     came_back = previous_status == SOLD_OUT
-    title = (
-        "🪑 <b>كراسي رجعت</b>"
-        if came_back
-        else "🪑 <b>كراسي متاحة</b>"
-    )
-    if came_back:
-        body = "الحفلات كانت كاملة. والكراسي رجعت.\nاختار حفلتك من تحت."
+    if came_back and seats:
+        title = "🪑 <b>كراسي رجعت</b>"
+    elif came_back:
+        title = "🔁 <b>الحجز رجع متاح</b>"
+    else:
+        title = "🪑 <b>كراسي متاحة</b>"
+    if came_back and seats:
+        body = "الحفلات كانت كاملة، والكراسي رجعت.\nاختار حفلتك من تحت."
+    elif came_back:
+        body = "الحفلات كانت كاملة، ورابط الحجز رجع.\nاتأكد إن فيه كراسي متاحة قبل ما تحجز."
     else:
         body = "الكراسي متاحة للفيلم ده.\nاختار حفلتك من تحت."
     return _blocks(
@@ -2517,13 +2524,13 @@ def discovery_booking_reopened(
 ) -> str:
     joined = _times_list(times, limit=6)
     return _blocks(
-        _rtl("🪑 <b>كراسي رجعت متاحة</b>"),
+        _rtl("🔁 <b>الحجز رجع متاح</b>"),
         _rtl(DIVIDER),
         _place(movie, branch, provider),
         _rtl(f"📅 {relative_date(date)}"),
         _rtl(f"🎭 {esc(hall)}") if hall else "",
         _rtl(f"🕘 {joined}"),
-        _rtl("🏁 <i>الحفلة كانت كاملة. والكراسي رجعت — احجز قبل ما تتقفل تاني.</i>"),
+        _rtl("🏁 <i>الحفلة كانت كاملة، ورابط الحجز رجع — اتأكد إن فيه كراسي متاحة قبل ما تحجز.</i>"),
     )
 
 
@@ -3067,7 +3074,7 @@ def discovery_line_booking_reopened(
         formatted += f" {_more_showtimes(len(times) - len(shown))}"
     if multiline:
         return _event_line_text(
-            "🪑",
+            "🔁",
             name,
             f"📅 العرض: {relative_date(date_text)}" if date_text else "",
             f"🕛 {formatted}" if formatted else "",
@@ -3075,9 +3082,9 @@ def discovery_line_booking_reopened(
             multiline=True,
         )
     return _event_line_text(
-        "🪑",
+        "🔁",
         name,
-        "كراسي رجعت",
+        "الحجز رجع متاح",
         relative_date(date_text) if date_text else "",
         formatted,
         _hall_chip(hall),

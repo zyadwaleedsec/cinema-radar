@@ -61,7 +61,8 @@ layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
 - `scheduler.py`: per-target priority-queue scheduler.
 - `watcher.py`: takes due targets, fetches each target once (request
   coalescing), diffs against the stored state and fires events only on change:
-  1. `NOT_AVAILABLE -> AVAILABLE` (booking opened),
+  1. `NOT_AVAILABLE -> AVAILABLE` (booking opened; a link on a still-sold-out
+     session is ignored),
   2. `SOLD_OUT -> AVAILABLE` (cancelled seats freed up), when the free count
      meets the watch's `required_seats` threshold,
   3. new showtimes for a watched movie/day,

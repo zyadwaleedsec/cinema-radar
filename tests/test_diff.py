@@ -229,12 +229,41 @@ def test_showtime_scope_ignores_other_halls() -> None:
 
 
 def test_booking_link_appearing_alerts_a_showtime_watch() -> None:
-    # The grey placeholder becomes bookable without its status changing.  This
-    # is the signal a booking-link watcher sees and the old diff missed.
+    # The grey placeholder turns into a real, bookable session: the link and
+    # the AVAILABLE status arrive together.
     previous = [showtime(SOLD_OUT, url=None)]
-    current = [showtime(SOLD_OUT, url="https://egy.voxcinemas.com/booking/0047-1")]
+    current = [showtime(AVAILABLE, url="https://egy.voxcinemas.com/booking/0047-1")]
     events = compute_watch_events(previous, current, [watch()])
     assert [event[1].kind for event in events] == [BOOKING_OPENED]
+
+
+def test_booking_link_on_a_still_sold_out_session_does_not_alert() -> None:
+    # VOX can attach a booking link while the seat map is still full.  A link
+    # alone must never tell the user that seats are usable.
+    previous = [showtime(SOLD_OUT, url=None)]
+    current = [showtime(SOLD_OUT, url="https://egy.voxcinemas.com/booking/0047-1")]
+
+    assert compute_watch_events(previous, current, [watch()]) == []
+    assert compute_watch_events(previous, current, [movie_watch()]) == []
+
+
+def test_sold_out_link_waits_for_the_status_to_become_available() -> None:
+    # The link may appear first; the alert waits for VOX to stop calling the
+    # session sold out, then reports returned seats once.
+    link = "https://egy.voxcinemas.com/booking/0047-1"
+    previous = [showtime(SOLD_OUT, url=None)]
+    linked_but_full = [showtime(SOLD_OUT, url=link)]
+
+    assert compute_watch_events(previous, linked_but_full, [watch()]) == []
+
+    events = compute_watch_events(
+        linked_but_full,
+        [showtime(AVAILABLE, url=link)],
+        [watch()],
+        previously_bookable={"10:45|MAX"},
+    )
+    assert [event[1].kind for event in events] == [SEATS_AVAILABLE]
+    assert events[0][1].previous_status == SOLD_OUT
 
 
 def test_booking_link_appearing_alerts_a_movie_watch() -> None:
@@ -243,8 +272,8 @@ def test_booking_link_appearing_alerts_a_movie_watch() -> None:
         showtime(SOLD_OUT, time="13:30", hall="Standard", url=None),
     ]
     current = [
-        showtime(SOLD_OUT, time="10:45", hall="MAX"),
-        showtime(SOLD_OUT, time="13:30", hall="Standard"),
+        showtime(AVAILABLE, time="10:45", hall="MAX"),
+        showtime(AVAILABLE, time="13:30", hall="Standard"),
     ]
     events = compute_watch_events(previous, current, [movie_watch()])
     assert len(events) == 1
