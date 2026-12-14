@@ -23,7 +23,6 @@ from branch_scopes import CAIRO_BRANCH_IDS, branch_in_scope
 from cache import branches_key, dates_key, movies_key, showtimes_key
 from config import Settings
 from db import Database, DuplicateWatch, WatchLimitReached
-from handlers.settings import ALL_EVENT_TYPES
 from handlers.utils import answer, edit, int_part, loading, send, split_cb
 from keyboards import (
     WATCH_PAGE_SIZE,
@@ -37,7 +36,6 @@ from keyboards import (
     confirm_new_day_keyboard,
     confirm_window_keyboard,
     date_keyboard,
-    discovery_started_keyboard,
     movie_info_keyboard,
     movie_keyboard,
     retry_keyboard,
@@ -1062,7 +1060,6 @@ async def confirm_window_watch(
         text,
         watch_created_keyboard(
             ids[0],
-            offer_discovery=await _offer_discovery(db, user),
             sessions=list(availability.sessions),
             link=availability.link,
             link_label=availability.link_label,
@@ -1165,7 +1162,6 @@ async def confirm_follow_watch(
         text,
         watch_created_keyboard(
             ids[0],
-            offer_discovery=await _offer_discovery(db, user),
             sessions=list(availability.sessions),
             link=availability.link,
             link_label=availability.link_label,
@@ -1516,9 +1512,7 @@ async def confirm_cairo_new_day(
         strings.watch_created_new_day_cairo(
             movie.get("name", ""), data.get("cairo_note", "")
         ),
-        watch_created_keyboard(
-            ids[0], offer_discovery=await _offer_discovery(db, user)
-        ),
+        watch_created_keyboard(ids[0]),
     )
 
 
@@ -1619,9 +1613,9 @@ async def date_chosen(
         return
     chosen = dates[index]
     provider_name = getattr(provider, "name", None) or settings.provider
-    # The day the user picked may never have been fetched before (discovery
-    # only reads the default day).  Fetch it once, on demand, through the
-    # shared rate-limited client, then cache it like any other page.
+    # The day the user picked may not be in the cache yet.  Fetch it once, on
+    # demand, through the shared rate-limited client, then cache it like any
+    # other page.
     movies = [m.__dict__ for m in await provider.get_movies(branch["id"], chosen)]
     if not movies:
         movies = await _cached(
@@ -3067,7 +3061,6 @@ async def confirm_add(
         text,
         watch_created_keyboard(
             watch_id,
-            offer_discovery=await _offer_discovery(db, user),
             sessions=list(availability.sessions),
             link=availability.link,
             link_label=availability.link_label,
@@ -3112,7 +3105,6 @@ def _watches_view(
     watches: list[dict[str, Any]],
     settings: Settings,
     page: int = 0,
-    offer_discovery: bool = False,
 ) -> tuple[str, Any]:
     watches = _collapse_follows(watches)
     pages = max(1, (len(watches) + WATCH_PAGE_SIZE - 1) // WATCH_PAGE_SIZE)
@@ -3152,22 +3144,7 @@ def _watches_view(
             )
         )
     lines += ["", strings.watches_retention_note(settings.watch_retention_days)]
-    if offer_discovery:
-        lines += ["", strings.discovery_offer()]
-    return "\n".join(lines), watches_keyboard(
-        watches, page, offer_discovery=offer_discovery
-    )
-
-
-async def _offer_discovery(db: Database, user: dict[str, Any]) -> bool:
-    """True only for accounts that never chose a discovery setting.
-
-    New users get cinema-wide alerts at onboarding, and a user who switched
-    them off already made a choice.  Asking again would be nagging, so the
-    one-tap offer targets the accounts created before that default existed.
-    """
-
-    return await db.get_subscription(int(user["id"])) is None
+    return "\n".join(lines), watches_keyboard(watches, page)
 
 
 async def _render_watches(
@@ -3178,8 +3155,7 @@ async def _render_watches(
     page: int = 0,
 ) -> None:
     watches = await db.list_watches(int(user["id"]))
-    offer = bool(watches) and await _offer_discovery(db, user)
-    text, keyboard = _watches_view(watches, settings, page, offer_discovery=offer)
+    text, keyboard = _watches_view(watches, settings, page)
     await edit(callback, text, keyboard)
 
 
@@ -3187,35 +3163,6 @@ async def _render_watches(
 async def my_watches(callback: CallbackQuery, db: Database, settings: Settings) -> None:
     await answer(callback)
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
-    await _render_watches(callback, db, user, settings)
-
-
-@router.callback_query(F.data == "ds:first")
-async def enable_discovery_from_offer(
-    callback: CallbackQuery, db: Database, settings: Settings
-) -> None:
-    """The one tap behind the watch list / new-watch card offer."""
-
-    user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
-    sub = await db.get_subscription(int(user["id"]))
-    if sub is None:
-        await db.upsert_subscription(int(user["id"]), [], list(ALL_EVENT_TYPES), None, True)
-    elif not sub.get("active"):
-        await db.set_subscription_active(int(user["id"]), True)
-    await edit(callback, strings.discovery_started(), discovery_started_keyboard())
-    await answer(callback, strings.setting_saved())
-
-
-@router.callback_query(F.data == "ds:later")
-async def decline_discovery_offer(
-    callback: CallbackQuery, db: Database, settings: Settings
-) -> None:
-    """Remember a "not now" so the offer is never shown again."""
-
-    user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
-    if await db.get_subscription(int(user["id"])) is None:
-        await db.upsert_subscription(int(user["id"]), [], list(ALL_EVENT_TYPES), None, False)
-    await answer(callback, strings.discovery_declined())
     await _render_watches(callback, db, user, settings)
 
 
@@ -3231,8 +3178,7 @@ async def watches_page(callback: CallbackQuery, db: Database, settings: Settings
 async def watches_cmd(message: Message, db: Database, settings: Settings) -> None:
     user = await db.get_or_create_user(message.from_user.id, watch_limit=settings.free_watch_limit)
     watches = await db.list_watches(int(user["id"]))
-    offer = bool(watches) and await _offer_discovery(db, user)
-    text, keyboard = _watches_view(watches, settings, offer_discovery=offer)
+    text, keyboard = _watches_view(watches, settings)
     await send(message, text, keyboard)
 
 

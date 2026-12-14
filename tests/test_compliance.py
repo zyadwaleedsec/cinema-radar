@@ -116,8 +116,8 @@ async def test_consent_accept_creates_the_user_with_a_version(db, test_settings)
     assert user["onboarded"] == 1
     assert consent.pending_language(22) is None
     assert edits and "Welcome, Tester" in edits[0]
-    sub = await db.get_subscription(int(user["id"]))
-    assert sub is not None and sub["active"] == 1
+    # Onboarding no longer opts anyone into discovery alerts.
+    assert await db.scalar("SELECT COUNT(*) FROM subscriptions", default=0) == 0
     i18n.set_language("ar")
 
 

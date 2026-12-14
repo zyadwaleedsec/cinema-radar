@@ -1,12 +1,12 @@
 """Provider contract.  VOX is first; other cinemas can be added without
-touching the watcher, discovery or bot layers."""
+touching the watcher or bot layers."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 
-from models import CANONICAL_FORMATS, Branch, BranchOverview, Movie, Showtime
+from models import Branch, BranchOverview, Movie, Showtime
 
 
 class UpstreamFormatError(RuntimeError):
@@ -20,65 +20,6 @@ PROVIDER_DISPLAY = {
     "premiere": "Premiere",
     "scene": "Scene",
 }
-
-#: Screening formats each cinema actually sells.  The discovery settings
-#: filter must never offer IMAX to a Renaissance-only subscriber, or 4DX to a
-#: VOX branch that does not have one.  Keys are canonical
-#: :data:`models.CANONICAL_FORMATS` values; the parser in each provider is the
-#: source of truth for this list.
-PROVIDER_FORMATS: dict[str, tuple[str, ...]] = {
-    "vox": (
-        "IMAX",
-        "SCREENX",
-        "PREMIUM",
-        "STANDARD",
-        "DOLBY",
-        "4DX",
-        "GOLD",
-        "KIDS",
-        "ONYX",
-        "MAX",
-        "VIP",
-        "3D",
-        "2D",
-    ),
-    "renaissance": (
-        "STANDARD",
-        "PREMIUM",
-        "SPECIAL",
-        "VIP",
-        "DBOX",
-        "BALCONE",
-        "3D",
-        "2D",
-    ),
-    # Premiere publishes the experience exactly as the cinema names it.  Its
-    # LUXE / CineComfort / Plus rooms are not VOX concepts, so they are never
-    # mapped to VIP or PREMIUM.
-    "premiere": (
-        "PREMIUM",
-        "LUXE",
-        "MAX",
-        "MX4D",
-        "STANDARD",
-        "CINECOMFORT",
-        "PLUS",
-        "3D",
-        "2D",
-    ),
-    # Scene sells Standard/Deluxe, Premiere, IMAX with Laser, ScreenX and 4DX.
-    "scene": (
-        "IMAX",
-        "SCREENX",
-        "PREMIUM",
-        "STANDARD",
-        "4DX",
-        "VIP",
-        "3D",
-        "2D",
-    ),
-}
-
 
 #: How each cinema reports seat state:
 #:
@@ -130,52 +71,8 @@ def provider_supports_seat_counts(name: object) -> bool:
     return provider_seat_data(name) == SEAT_DATA_COUNTS
 
 
-def providers_for_branches(branch_ids: object, enabled_providers: object) -> set[str]:
-    """Cinemas covered by a subscription's branch filter.
-
-    Empty ``branch_ids`` means "every enabled cinema".  Legacy bare branch ids
-    are treated as the default provider (they predate multi-cinema support).
-    Unknown values fall back to every enabled cinema so the filter is never
-    empty.
-    """
-
-    enabled = {str(name) for name in (enabled_providers or ()) if str(name) in PROVIDER_FORMATS}
-    if not enabled:
-        enabled = set(PROVIDER_FORMATS)
-    values = [str(item).strip() for item in (branch_ids or ()) if str(item).strip()]
-    if not values:
-        return enabled
-    chosen = set()
-    for item in values:
-        prefix = item.split(":", 1)[0] if ":" in item else "vox"
-        if prefix in PROVIDER_FORMATS and prefix in enabled:
-            chosen.add(prefix)
-    return chosen or enabled
-
-
-def available_formats(branch_ids: object, enabled_providers: object) -> tuple[str, ...]:
-    """Canonical formats offered by the selected cinemas, in display order."""
-
-    chosen = providers_for_branches(branch_ids, enabled_providers)
-    allowed: set[str] = set()
-    for name in chosen:
-        allowed.update(PROVIDER_FORMATS.get(name, ()))
-    return tuple(key for key in CANONICAL_FORMATS if key in allowed)
-
-
 class CinemaProvider(ABC):
     name: str = "base"
-
-    #: Optional fast lane between full discovery scans.  When set, discovery
-    #: reads only the branch overview (dates + first-day movies) this often and
-    #: escalates to a full scan as soon as a new date or movie appears.  It
-    #: never re-reads the future day pages just for the probe.
-    probe_interval: float | None = None
-
-    #: Optional override for the full discovery scan cadence.  VOX opens a new
-    #: booking day without warning, so its full scan runs every two minutes
-    #: instead of the slower global interval used by the other cinemas.
-    scan_interval: float | None = None
 
     #: Optional override for how often the watcher refreshes this branch's
     #: date strip while a "new day" or all-days watch is active.
@@ -232,9 +129,8 @@ class CinemaProvider(ABC):
     ) -> list[Showtime]:
         """Every session at a branch on one day, across all movies.
 
-        Discovery uses this to inspect future dates, which the branch overview
-        does not include.  Providers whose showtimes endpoint is per movie
-        override it with a cached whole-day snapshot.
+        Providers whose showtimes endpoint is per movie override it with a
+        cached whole-day snapshot.
         """
 
         return await self.get_showtimes(branch_id, date, force_refresh=force_refresh)

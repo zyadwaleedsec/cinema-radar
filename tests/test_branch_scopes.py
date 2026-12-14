@@ -1,4 +1,4 @@
-"""Cairo / all-VOX shortcuts in the watch and settings pickers."""
+"""Cairo / all-VOX shortcuts in the watch pickers."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from branch_scopes import (
 from handlers.watches import _all_cinemas_dates, _collect_window_showtimes
 from keyboards import (
     branch_keyboard,
-    branches_filter_keyboard,
     cinema_keyboard,
     window_keyboard,
 )
@@ -83,24 +82,6 @@ def test_branch_keyboard_lists_branches_then_groups():
 def test_branch_keyboard_localizes_known_vox_names():
     texts = _texts(branch_keyboard(VOX_BRANCHES))
     assert texts[:3] == ["سيتي سنتر الماظة", "مول مصر", "سيتي سنتر اسكندرية"]
-
-
-def test_settings_picker_shows_the_two_presets_first():
-    markup = branches_filter_keyboard([b.__dict__ for b in VOX_BRANCHES], [])
-    callbacks = _callbacks(markup)
-    assert callbacks[:2] == ["fb:all", "fb:cairo"]
-    # An empty selection means every branch, so the all row is ticked.
-    assert _texts(markup)[0].startswith("✅")
-
-    cairo_only = branches_filter_keyboard(
-        [b.__dict__ for b in VOX_BRANCHES], list(CAIRO_BRANCH_KEYS)
-    )
-    assert _texts(cairo_only)[1].startswith("✅")
-
-
-def test_settings_picker_hides_cairo_when_no_cairo_branch_exists():
-    branches = [{"id": "madinty", "name": "Madinaty", "provider": "renaissance"}]
-    assert "fb:cairo" not in _callbacks(branches_filter_keyboard(branches, []))
 
 
 def test_window_keyboard_uses_the_cairo_follow_label():

@@ -12,7 +12,7 @@ frees up seats.
 
 It is a **public bot**: anyone with the link can use it, no invitation or
 allowlist is required. It is unofficial, free to use, and **never** books or
-pays for you. Every alert has one button that opens the cinema's own booking
+pays for you. Every alert includes a button that opens the cinema's own booking
 page.
 
 ---
@@ -52,8 +52,8 @@ page.
   film on every date, in every branch. A new showtime, a new day, booking
   opening or seats coming back all trigger an alert, and the follow uses a
   single watch slot.
-- 🆕 **Release alerts on by default** for new movies, new dates and Coming Soon
-  titles.
+- 🔔 **Only watch-based alerts** — no unsolicited movie or showtime messages.
+  Every alert belongs to a watch you created.
 - 🔎 **Search in Arabic or English**, typos included — an Arabic name finds the
   English title the cinema actually lists, and Arabic queries fall back to TMDB.
 - 🎬 **Movie cards** with a TMDB poster, duration, rating, language, synopsis and
@@ -75,7 +75,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.6.1** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.7.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -160,7 +160,7 @@ Before the first run, open [@BotFather](https://t.me/BotFather) → your bot:
 | `/add` | everyone | Add a watch, step by step |
 | `/search` | everyone | Find a movie by name |
 | `/watches` | everyone | Manage your watches |
-| `/settings` | everyone | Alert preferences, filters and data controls |
+| `/settings` | everyone | Language and data controls |
 | `/language` | everyone | Switch between Arabic and English |
 | `/help` | everyone | Help and disclaimer |
 | `/privacy` | everyone | What is stored and how to delete it |
@@ -188,10 +188,10 @@ commands never appear in the public menu.
 
 Cinema Radar asks for **explicit consent before storing anything**. Once you
 agree, it stores what it needs to run: your Telegram id, language and
-preferences, your watches, optional discovery filters, your supporter flag, and
-any donation proof or feedback you send. Declining leaves no row behind. It
-never asks for card or bank details, never requires a phone number, and never
-logs in to the cinema site.
+preferences, your watches, your supporter flag, and any donation proof or
+feedback you send. Declining leaves no row behind. It never asks for card or
+bank details, never requires a phone number, and never logs in to the cinema
+site.
 
 Anything you type yourself in a donation note or feedback — including a phone
 number or email — is stored exactly as you wrote it. `/delete_me` deletes every

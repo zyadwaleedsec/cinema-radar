@@ -381,11 +381,6 @@ BTN_CONFIRM_DELETE_ALL = "🧹 Yes, delete all"
 BTN_OPEN_BOOKING = "🎫 Open booking"
 BTN_MOVIE_PAGE = "🎞️ Movie page"
 BTN_CINEMA_PAGE = "🏛️ Cinema page"
-BTN_WATCH_MOVIE = "🎬 Watch a movie from these updates"
-BTN_STOP_ALERTS = "🤫 Stop all movie alerts"
-BTN_TURN_ON_ALERTS = "📣 Turn alerts back on"
-BTN_ENABLE_DISCOVERY = "🔔 Turn on new-movie alerts"
-BTN_DISCOVERY_LATER = "Not now"
 BTN_REMOVE_WATCH = "🗑️ Remove watch"
 BTN_CONFIRM_REMOVE_WATCH = "🗑️ Yes, remove it"
 BTN_SNOOZE = "😴 Remind me in an hour"
@@ -413,12 +408,6 @@ BTN_TRAILER = "📽️ Watch trailer"
 BTN_BACK_TO_SHOWTIMES = "⬅️ Back to showtimes"
 BTN_VODAFONE_CASH = "📱 Vodafone Cash"
 BTN_INSTAPAY = "🏦 InstaPay"
-BTN_DISCOVERY_ALERTS = "🍿 Movie and showtime alerts"
-BTN_DELIVERY = "⏱️ Delivery"
-BTN_DELIVERY_INSTANT = "⚡ Instant"
-BTN_DELIVERY_HOURLY = "🕐 Hourly digest"
-BTN_BRANCHES_FILTER = "📍 Favourite VOX branches"
-BTN_ADVANCED = "⚙️ Advanced options"
 BTN_DELETE_MY_DATA = "🧹 Erase my data"
 BTN_COPY_PHONE = "☎️ Copy number"
 BTN_MANAGE_WATCH = "🛠️ Manage watch"
@@ -606,32 +595,6 @@ def onboard_intro(name: str = "") -> str:
     )
 
 
-def onboard_alerts() -> str:
-    return _blocks(
-        f"🔔 <b>What lands in your chat</b>\n{DIVIDER}",
-        _blocks(
-            "🎟️ <b>Booking opened</b>",
-            "A show just went on sale.",
-        ),
-        _blocks(
-            "🪑 <b>Seats came back</b>",
-            "A full show freed up.",
-        ),
-        _blocks(
-            "📅 <b>New date</b>",
-            "Another day just opened.",
-        ),
-        _blocks(
-            "🍿 <b>Movie and showtime alerts</b>",
-            "On by default. Off anytime.",
-        ),
-        _blocks(
-            "⚙️ <b>Each watch</b>",
-            "Pick its alert on its own screen.",
-        ),
-    )
-
-
 def onboard_safety() -> str:
     return _blocks(
         f"🙏 <b>Before we start</b>\n{DIVIDER}",
@@ -677,7 +640,6 @@ def help_text() -> str:
             "<b>Can't find a movie?</b>",
             "Tap <b>🔎 Search by name</b> and type part of the title,",
             "in Arabic or English.",
-            "Or turn on <b>🍿 Movie and showtime alerts</b> in Settings.",
         ),
         _blocks(
             "<b>Commands</b>",
@@ -2053,76 +2015,21 @@ def alert_sent_at(clock: str) -> str:
 
 
 # ------------------------------------------------------------------- settings
-def delivery_label(mode: str | None) -> str:
-    return "Hourly digest" if (mode or "instant").lower() == "hourly" else "Instant"
-
-
-def delivery_text(current: str | None = None) -> str:
-    return _blocks(
-        f"⏱️ <b>How movie alerts arrive</b>\n{DIVIDER}",
-        _stack(
-            "<b>⚡ Instant</b> — every new movie, date, or show, right away.",
-            "<b>🕐 Hourly digest</b> — one message an hour with everything new.",
-        ),
-        "Watches you create yourself always arrive instantly.",
-        f"Currently: <b>{delivery_label(current)}</b>",
-    )
-
-
-def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
-    hint = (
-        ""
-        if discovery_enabled
-        else "💡 <i>Turn on movie and showtime alerts to hear about every new movie, "
-        "date, or show the moment it drops.</i>"
-    )
+def settings_text(language: str | None = None) -> str:
     return _blocks(
         f"⚙️ <b>Settings</b>\n{DIVIDER}",
         _stack(
-            f"🍿 Movie and showtime alerts: {'on ✅' if discovery_enabled else 'off ⛔'}",
-            hint,
-            "🔔 Each watch sets its own alert type.",
+            "🔔 Alerts are only for watches you create.",
             f"🗣️ Language: {'العربية' if (language or 'en') == 'ar' else 'English'}",
         ),
         version_line(),
     )
 
 
-def advanced_settings_text(
-    branch_count: int, delivery: str | None = "instant", cairo_only: bool = False
-) -> str:
-    if branch_count == 0:
-        branches = "All VOX branches"
-    elif cairo_only:
-        branches = "Cairo branches only"
-    else:
-        branches = _count(branch_count, "branch", "branches")
-    return _blocks(
-        f"⚙️ <b>Advanced options</b>\n{DIVIDER}",
-        _stack("<b>📍 Favourite VOX branches</b>", f"Currently: {esc(branches)}"),
-        _stack("<b>⏱️ Delivery</b>", f"Currently: {delivery_label(delivery)}"),
-        "ℹ️ Seat alerts are always on. Each watch picks its own type.",
-        version_line(),
-    )
-
-
-def choose_branches_text() -> str:
-    return _blocks(
-        f"🏢 <b>Pick your VOX branches</b>\n{DIVIDER}",
-        "Where should movie alerts come from? 🔔",
-        _blocks(
-            "🏢 <b>One or more branches</b>",
-            "Your call.",
-        ),
-        _blocks(
-            "🏙️ <b>Cairo branches only</b>",
-            "Almaza + Mall of Egypt.",
-        ),
-        _blocks(
-            "🌍 <b>All VOX branches</b>",
-            "Everything, as it happens.",
-        ),
-        "Pick one below.",
+def feature_removed() -> str:
+    return (
+        "This feature was removed. "
+        "You now get alerts only for watches you create."
     )
 
 
@@ -2346,7 +2253,7 @@ def feedback_admin(
     )
 
 
-# ------------------------------------------------------------------ discovery
+# ------------------------------------------------------------------- helpers
 def _blocks(*blocks: str) -> str:
     """Join sections with one blank line, the same rhythm on every screen."""
 
@@ -2357,321 +2264,6 @@ def _stack(*lines: str) -> str:
     """Stack related lines tight, one fact per line, with no gaps between them."""
 
     return "\n".join(line for line in lines if line)
-
-
-def _cinema_line(branch: str, provider: str | None = None) -> str:
-    """Cinema brand and branch on one readable line."""
-
-    return f"🏢 <b>{cinema_name(provider)}</b> · {esc(branch)}"
-
-
-_FORMAT_NAMES = {
-    "IMAX": "IMAX",
-    "SCREENX": "ScreenX",
-    "PREMIUM": "Premium",
-    "STANDARD": "Standard",
-    "DOLBY": "Dolby",
-    "4DX": "4DX",
-    "GOLD": "Gold",
-    "KIDS": "Kids",
-    "ONYX": "Onyx",
-    "MAX": "MAX",
-    "VIP": "VIP",
-    "DBOX": "DBOX",
-    "BALCONE": "Balcone",
-    "SPECIAL": "Special",
-    "THEATRE": "Theatre",
-    "LUXE": "LUXE",
-    "CINECOMFORT": "CineComfort",
-    "PLUS": "Plus",
-    "MX4D": "MX4D",
-    "3D": "3D",
-    "2D": "2D",
-}
-
-
-def _format_name(value: object) -> str:
-    key = _format_key(value)
-    return _FORMAT_NAMES.get(key, key if key != "*" else str(value or ""))
-
-
-def _place(movie: str, branch: str, provider: str | None) -> str:
-    return _blocks(
-        f"🎬 <b>{esc(movie)}</b>",
-        _cinema_line(branch, provider),
-    )
-
-
-def discovery_new_movie(
-    movie: str,
-    branch: str,
-    date: str | None,
-    hall: str | None,
-    provider: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        "🍿 <b>A new movie just opened</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 From {relative_date(date)}" if date else "",
-        f"🎭 {esc(hall)}" if hall else "",
-        f"🪑 {_seats(seats)} open" if seats else "",
-        "✨ <i>First showtimes are live. You can book now.</i>",
-    )
-
-
-def discovery_new_date(
-    movie: str,
-    branch: str,
-    date: str,
-    provider: str | None = None,
-    hall: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        "📅 <b>A new day just opened</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 From {relative_date(date)}",
-        f"🎭 {esc(hall)}" if hall else "",
-        "🎟️ <i>A whole new day is on sale. Pick your show below.</i>",
-    )
-
-
-def discovery_new_showtimes(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    seats: int | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        "🎟️ <b>New showtimes just dropped</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 {relative_date(date)}",
-        f"🎭 {esc(hall)}" if hall else "",
-        f"🕘 {joined}",
-        f"🪑 {_seats(seats)} open at the earliest show" if seats else "",
-        "🍿 <i>Bookable now. Pick the one that suits you.</i>",
-    )
-
-
-def discovery_new_format(
-    branch: str,
-    date: str,
-    formats: list[str],
-    previous: list[str],
-    sessions: list[tuple[str, str]],
-    provider: str | None = None,
-) -> str:
-    new = " · ".join(esc(_format_name(key)) for key in formats)
-    old = " · ".join(esc(_format_name(key)) for key in previous)
-    shown = sessions[:5]
-    lines = [f"🎬 {esc(name)} — {format_clock(time)}" for name, time in shown]
-    hidden = len(sessions) - len(shown)
-    if hidden > 0:
-        lines.append(f"➕ and {_count(hidden, 'more show', 'more shows')}")
-    return _blocks(
-        "🎭 <b>A new hall type just opened</b>",
-        DIVIDER,
-        _cinema_line(branch, provider),
-        f"📅 {relative_date(date)}",
-        f"✨ New: {new}",
-        f"🎟️ Before: {old}" if old else "",
-        _stack("🎬 New showtimes", *lines) if lines else "",
-        "🏁 <i>This day was already on sale. The new hall type was added today.</i>",
-    )
-
-
-def discovery_booking_opened(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    opened_date: str | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        "🎟️ <b>Booking just opened</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 {relative_date(date)}",
-        f"🎭 {esc(hall)}" if hall else "",
-        f"🕘 {joined}",
-        "🏁 <i>On sale now. Book before they fill up.</i>",
-    )
-
-
-def discovery_booking_reopened(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    opened_date: str | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        "🔁 <b>Booking is back</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 {relative_date(date)}",
-        f"🎭 {esc(hall)}" if hall else "",
-        f"🕘 {joined}",
-        "🏁 <i>The show was full and the booking link is back — check the seats before you book.</i>",
-    )
-
-
-def discovery_upcoming_released(
-    movie: str,
-    branch: str,
-    date: str | None,
-    hall: str | None = None,
-    provider: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        "🍿 <b>The one you were waiting for</b>",
-        DIVIDER,
-        _place(movie, branch, provider),
-        f"📅 From {relative_date(date)}" if date else "",
-        f"🎭 {esc(hall)}" if hall else "",
-        f"🪑 {_seats(seats)} open at the earliest show" if seats else "",
-        "🎬 <i>First showtimes are live. You can book now.</i>",
-    )
-
-
-def discovery_movie_opening(
-    movie: str,
-    provider: str | None,
-    branches: list[str],
-    dates: list[str | None],
-    hidden: int = 0,
-) -> str:
-    """One card for a film that opened in several branches at once."""
-
-    lines = []
-    for index, branch in enumerate(branches):
-        when = dates[index] if index < len(dates) else None
-        suffix = f" — from {relative_date(when)}" if when else ""
-        lines.append(f"• {esc(branch)}{suffix}")
-    more = f"➕ and {_branches(hidden)} more" if hidden > 0 else ""
-    return _blocks(
-        f"🍿 <b>A new movie is now booking</b>\n{DIVIDER}",
-        f"🎬 <b>{esc(movie)}</b>",
-        _stack(
-            f"🏢 <b>{cinema_name(provider)}</b> · opened in "
-            f"<b>{_branches(len(branches) + hidden)}</b>",
-            *lines,
-            more,
-        ),
-        "🍿 <i>Tap “Watch movie” and I'll alert you when anything changes.</i>",
-    )
-
-
-def discovery_digest(
-    branch: str,
-    count: int,
-    lines: list[str],
-    provider: str | None = None,
-    hidden: int = 0,
-    page: int = 0,
-    pages: int = 0,
-    sent_at: str | None = None,
-) -> str:
-    body = "\n\n".join(lines)
-    more = f"➕ {_count(hidden, 'more update', 'more updates')}" if hidden > 0 else ""
-    header = f"🍿 <b>{_count(count, 'new update', 'new updates')} from your cinemas</b>"
-    stamp = alert_sent_at(format_clock(sent_at)) if sent_at else ""
-    page_line = (
-        f"📄 Page {page} of {pages} · {_count(len(lines), 'update', 'updates')}"
-        if pages > 1
-        else ""
-    )
-    footer = (
-        "👀 <i>If a movie catches your eye, tap “Watch movie” — "
-        "I'll alert you when anything changes.</i>"
-    )
-    if page and pages and page < pages:
-        footer = (
-            "👀 <i>If a movie catches your eye, tap “Watch movie” — "
-            "the rest arrives in the next message.</i>"
-        )
-    sections = [
-        header,
-        stamp,
-        page_line,
-        _cinema_line(branch, provider),
-        DIVIDER,
-        body,
-        more,
-        footer,
-    ]
-    return "\n\n".join(section for section in sections if section)
-
-
-def discovery_watch_prompt() -> str:
-    return _blocks(
-        "🔔 <b>Which movie do you want to watch?</b>",
-        DIVIDER,
-        "Pick the one you want to hear about:",
-    )
-
-
-def discovery_stopped() -> str:
-    return _blocks(
-        "🔕 <b>Movie and showtime alerts are off</b>",
-        "No alerts about new movies, dates, or shows.",
-        "Your regular watches keep running.",
-        "Turn them back on below, or in <b>Settings</b>.",
-    )
-
-
-def discovery_resumed() -> str:
-    return _blocks(
-        "🔔 <b>Alerts are back on</b>",
-        "You'll hear about everything new from your branches.",
-    )
-
-
-def discovery_offer() -> str:
-    return (
-        "🔔 <b>New-movie alerts are off.</b> "
-        "Turn them on to hear about every new movie and every new day."
-    )
-
-
-def discovery_started() -> str:
-    return _blocks(
-        "🔔 <b>New-movie alerts are on</b>",
-        "Every new movie and every new bookable day at your cinemas.",
-        "They arrive as a summary, not a message for every change.",
-        "Change the timing or stop them in <b>Settings</b>.",
-    )
-
-
-def discovery_declined() -> str:
-    return "Okay 👌 I won't ask again. You can turn them on in Settings."
-
-
-def discovery_alert_expired() -> str:
-    return _blocks(
-        "⌛ <b>This alert has expired</b>",
-        "Alerts stay tappable for seven days.",
-        "Open the latest alert, or go to /settings.",
-    )
-
-
-def discovery_channel(event_text: str) -> str:
-    return f"{event_text}\n\n#cinemaradar"
 
 
 # ---------------------------------------------------------------------- admin
@@ -2689,11 +2281,6 @@ def admin_text(data: dict[str, object], charts: dict[str, str] | None = None) ->
         f"• Slowdown factor: <b>{data.get('slowdown_factor', 1):.2f}</b>\n"
         f"• Circuit breaker: <b>{esc(data.get('circuit_state', 'closed'))}</b>\n"
         f"• Last request: <b>{esc(data.get('last_poll_status', '—'))}</b>",
-        "<b>🛰️ Discovery and broadcast</b>\n"
-        f"• Last discovery: <b>{esc(data.get('discovery_last_run', '—'))}</b>\n"
-        f"• Events today: <b>{data.get('events_today', 0)}</b>\n"
-        f"• Broadcasts: <b>{data.get('broadcasts_sent', 0)}</b>\n"
-        f"• Queue length: <b>{data.get('queue_length', 0)}</b>",
     ]
     if charts:
         blocks.append(
@@ -2849,220 +2436,15 @@ def admin_status(data: dict[str, object]) -> str:
 
 
 def admin_status_multi(data: dict[str, object]) -> str:
-    sections = data.get("sections") or []
-    blocks = [
-        (
-            f"🎬 <b>{esc(section.get('cinema', ''))}</b>\n"
-            f"• Last update: {esc(section.get('last_success', '—'))}\n"
-            f"• Last error: {esc(section.get('last_error', '—'))}\n"
-            f"• Events today: <b>{section.get('events', 0)}</b>"
-        )
-        for section in sections
-    ]
-    footer = (
-        f"• Circuit breaker: <b>{esc(data.get('breaker', 'closed'))}</b>\n"
-        f"• Active targets: <b>{data.get('targets', 0)}</b>\n"
-        f"• Affected watches: <b>{data.get('affected', 0)}</b>"
-    )
     return _blocks(
         f"📡 <b>Connection status</b>\n{DIVIDER}",
-        *blocks,
-        f"{DIVIDER}\n{footer}",
-    )
-
-
-def _short_error(error: object) -> str:
-    """Keep an admin alert readable; raw transport errors can be huge."""
-
-    text = esc(error).strip()
-    if len(text) > 280:
-        text = text[:277].rstrip() + "…"
-    return text
-
-
-def admin_discovery_branches_failed(error: object) -> str:
-    return f"⚠️ <b>Discovery couldn't load branches</b>\n\n<i>{_short_error(error)}</i>"
-
-
-def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return f"⚠️ <b>Discovery failed at {esc(branch)}</b>\n\n<i>{_short_error(error)}</i>"
-
-
-# ------------------------------------------------------------------ discovery
-def _hall_chip(hall: str | None) -> str:
-    """A compact "🎭 IMAX" fragment for the end of an update line."""
-
-    return f"🎭 {esc(hall)}" if hall else ""
-
-
-def _event_line_text(
-    icon: str, name: object, *details: str, multiline: bool = False
-) -> str:
-    """One scannable update: the movie first, then its facts."""
-
-    parts = [part for part in details if part]
-    head = f"{icon} <b>{esc(name)}</b>"
-    if multiline:
-        facts = "\n".join(parts)
-        return f"{head}\n\n{facts}" if facts else head
-    meta = " · ".join(parts)
-    return f"{head} — {meta}" if meta else head
-
-
-def discovery_line_upcoming(
-    name: object, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "🏁", name, "🎬 just released", _hall_chip(hall), multiline=True
-        )
-    return _event_line_text("🏁", name, "just released", _hall_chip(hall))
-
-
-def discovery_line_new_movie(
-    name: object, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "🆕", name, "🎬 new movie", _hall_chip(hall), multiline=True
-        )
-    return _event_line_text("🆕", name, "new movie", _hall_chip(hall))
-
-
-def discovery_line_new_date(
-    name: object, date_text: str, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "📅",
-            name,
-            f"🎟️ New day on sale: {relative_date(date_text)}",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "📅", name, "new day on sale", relative_date(date_text), _hall_chip(hall)
-    )
-
-
-def discovery_line_new_format(
-    name: object,
-    date_text: str,
-    formats: list[str],
-    previous: list[str] | None = None,
-    *,
-    multiline: bool = False,
-) -> str:
-    new = " · ".join(_format_name(key) for key in formats)
-    old = " · ".join(_format_name(key) for key in (previous or []))
-    if multiline:
-        return _event_line_text(
-            "🎭",
-            name,
-            f"✨ New: {new}",
-            f"🎟️ Previously: {old}" if old else "",
-            f"📅 {relative_date(date_text)}" if date_text else "",
-            multiline=True,
-        )
-    return _event_line_text(
-        "🎭",
-        name,
-        f"New: {new}",
-        relative_date(date_text) if date_text else "",
-    )
-
-
-def discovery_line_new_showtimes(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = ", ".join(format_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
-    if multiline:
-        return _event_line_text(
-            "🕐",
-            name,
-            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🕐",
-        name,
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
-    )
-
-
-def discovery_line_booking_opened(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    opened_date: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = ", ".join(format_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
-    if multiline:
-        return _event_line_text(
-            "🎟️",
-            name,
-            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🎟️",
-        name,
-        "booking opened",
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
-    )
-
-
-def discovery_line_booking_reopened(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    opened_date: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = ", ".join(format_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f", +{_count(len(times) - len(shown), 'more showtime', 'more showtimes')}"
-    if multiline:
-        return _event_line_text(
-            "🔁",
-            name,
-            f"📅 Screening: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🔁",
-        name,
-        "booking reopened",
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
+        _stack(
+            f"• Last update: {esc(data.get('last_success', '—'))}",
+            f"• Last error: {esc(data.get('last_error', '—'))}",
+            f"• Circuit breaker: <b>{esc(data.get('breaker', 'closed'))}</b>",
+            f"• Active targets: <b>{data.get('targets', 0)}</b>",
+            f"• Affected watches: <b>{data.get('affected', 0)}</b>",
+        ),
     )
 
 

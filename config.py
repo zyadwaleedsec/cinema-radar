@@ -75,13 +75,6 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
-def _env_bool(name: str, default: bool) -> bool:
-    raw = _env(name).lower()
-    if not raw:
-        return default
-    return raw in {"1", "true", "yes", "on"}
-
-
 def _env_choice(name: str, default: str, allowed: set[str]) -> str:
     value = _env(name, default).lower()
     return value if value in allowed else default
@@ -109,7 +102,6 @@ class Settings:
     donation_phone: str = ""
     donation_vodafone: str = ""
     donation_instapay: str = ""
-    channel_id: str | None = None
     bot_username: str = ""
 
     # ------------------------------------------------------------------ general
@@ -159,7 +151,7 @@ class Settings:
     # One movie+date response covers every branch, so it is cached per movie
     # rather than per branch.  Ten minutes keeps upstream traffic low.
     premiere_showtimes_ttl: int = 300
-    # Discovery's whole-day snapshot (all movies for one date, every branch).
+    # Whole-day snapshots (all movies for one date) used by the providers.
     premiere_snapshot_ttl: int = 300
 
     # ------------------------------------------------------------------ polling
@@ -216,45 +208,6 @@ class Settings:
     #: catch a film that just started selling without scanning the whole run.
     follow_expand_dates: int = 3
 
-    # --------------------------------------------------------------- discovery
-    discovery_enabled: bool = True
-    #: Round-trip time for one branch: overview + a rotating set of future
-    #: dates.  One minute keeps alerts close to real time; the shared rate
-    #: limiter still paces the watcher alongside it.
-    discovery_interval: int = 60
-    #: Small spread between branches.  The pass itself already walks branches
-    #: one at a time, so a wide jitter only delayed the tail of each cycle.
-    discovery_jitter: float = 0.10
-    discovery_confirm_delay: float = 1.5
-    discovery_confirm_network: bool = False
-    discovery_daily_cap: int = 300
-    #: A single cinema can never use the whole daily allowance: this is the most
-    #: discovery messages one provider may send a user per day.  It keeps a chatty
-    #: chain (Renaissance) from starving the others (VOX, Premiere).
-    discovery_provider_cap: int = 150
-    discovery_flap_window: int = 30 * 60
-    #: A movie's schedule updates at one cinema are announced at most this
-    #: often.  Cinemas publish a day in several waves (a partial schedule,
-    #: then the full one), which used to send several near-identical "new
-    #: showtimes" cards for the same film and cinema within minutes.
-    discovery_movie_cooldown: int = 3 * 60 * 60
-    #: How many future day pages discovery reads per branch and pass.  The
-    #: overview only carries the first day, so future dates (pre-sales are
-    #: common at VOX) must be rotated through explicitly.  Each fetched date is
-    #: remembered, so a full cycle costs one request per date, not per pass.
-    discovery_future_dates: int = 4
-    coming_soon_interval: int = 1800
-    #: Hour of the hourly digest anchor.  Users choose instant or hourly from
-    #: Settings; watches always stay instant.
-    discovery_digest_hour: int = 21
-    #: How long a "new movie" alert waits so branches that list the film in the
-    #: same pass are summarised as one card ("started in 5 branches").
-    movie_open_group_seconds: int = 30
-    #: Most discovery cards a single movie may receive per user per day.
-    movie_alert_daily_limit: int = 3
-    #: Seconds between checks of the deferred discovery queue.
-    delivery_flush_seconds: int = 15
-
     # ------------------------------------------------------------------- limits
     free_watch_limit: int = 2
     supporter_watch_limit: int = 10
@@ -297,11 +250,9 @@ class Settings:
     watch_retention_days: int = 3
     stats_update_hour: int = 0
     daily_stats_days: int = 30
-    broadcast_log_days: int = 90
-    #: How often the background maintenance task runs (hours), how long to keep
-    #: per-user discovery alerts, and how often a full VACUUM may run (days).
+    #: How often the background maintenance task runs (hours) and how often a
+    #: full VACUUM may run (days).
     maintenance_interval_hours: int = 6
-    discovery_alert_days: int = 30
     vacuum_days: int = 7
     #: Delete cache entries that were not refreshed for a week.  The job runs
     #: at this interval (hours) and keeps the memory working set small.
@@ -312,14 +263,12 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        channel = _env("CHANNEL_ID") or None
         return cls(
             bot_token=_env("BOT_TOKEN"),
             admin_id=_env_int("ADMIN_ID", 0),
             donation_phone=_env("DONATION_PHONE"),
             donation_vodafone=_env("DONATION_VODAFONE") or _env("DONATION_PHONE"),
             donation_instapay=_env("DONATION_INSTAPAY") or _env("DONATION_PHONE"),
-            channel_id=channel,
             bot_username=_env("BOT_USERNAME").lstrip("@"),
             db_path=_env("DB_PATH", "cinemaradar.sqlite3"),
             log_level=_env("LOG_LEVEL", "INFO").upper(),
@@ -378,21 +327,6 @@ class Settings:
             all_dates_refresh=_env_int("ALL_DATES_REFRESH", 2 * 60),
             follow_expand_interval=_env_int("FOLLOW_EXPAND_INTERVAL", 60 * 60),
             follow_expand_dates=_env_int("FOLLOW_EXPAND_DATES", 3),
-            discovery_enabled=_env_bool("DISCOVERY_ENABLED", True),
-            discovery_interval=_env_int("DISCOVERY_INTERVAL", 60),
-            discovery_jitter=_env_float("DISCOVERY_JITTER", 0.10),
-            discovery_confirm_delay=_env_float("DISCOVERY_CONFIRM_DELAY", 1.5),
-            discovery_confirm_network=_env_bool("DISCOVERY_CONFIRM_NETWORK", False),
-            discovery_daily_cap=_env_int("DISCOVERY_DAILY_CAP", 300),
-            discovery_provider_cap=_env_int("DISCOVERY_PROVIDER_CAP", 150),
-            discovery_flap_window=_env_int("DISCOVERY_FLAP_WINDOW", 30 * 60),
-            discovery_movie_cooldown=_env_int("DISCOVERY_MOVIE_COOLDOWN", 3 * 60 * 60),
-            discovery_future_dates=_env_int("DISCOVERY_FUTURE_DATES", 4),
-            coming_soon_interval=_env_int("COMING_SOON_INTERVAL", 1800),
-            discovery_digest_hour=_env_int("DISCOVERY_DIGEST_HOUR", 21),
-            movie_open_group_seconds=_env_int("MOVIE_OPEN_GROUP_SECONDS", 30),
-            movie_alert_daily_limit=_env_int("MOVIE_ALERT_DAILY_LIMIT", 3),
-            delivery_flush_seconds=_env_int("DELIVERY_FLUSH_SECONDS", 15),
             free_watch_limit=_env_int("FREE_WATCH_LIMIT", 2),
             supporter_watch_limit=_env_int("SUPPORTER_WATCH_LIMIT", 10),
             user_rate_limit_per_minute=_env_int("USER_RATE_LIMIT_PER_MINUTE", 30),
@@ -411,23 +345,11 @@ class Settings:
             watch_retention_days=_env_int("WATCH_RETENTION_DAYS", 3),
             stats_update_hour=_env_int("STATS_UPDATE_HOUR", 0),
             daily_stats_days=_env_int("DAILY_STATS_DAYS", 30),
-            broadcast_log_days=_env_int("BROADCAST_LOG_DAYS", 90),
             maintenance_interval_hours=_env_int("MAINTENANCE_INTERVAL_HOURS", 6),
-            discovery_alert_days=_env_int("DISCOVERY_ALERT_DAYS", 30),
             vacuum_days=_env_int("VACUUM_DAYS", 7),
             cache_sweep_hours=_env_int("CACHE_SWEEP_HOURS", 7 * 24),
             morning_end_hour=_env_int("MORNING_END_HOUR", 17),
         )
-
-    @property
-    def channel_chat_id(self) -> int | str | None:
-        if not self.channel_id:
-            return None
-        value = self.channel_id.strip()
-        try:
-            return int(value)
-        except ValueError:
-            return value
 
 
 settings = Settings.from_env()

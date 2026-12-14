@@ -1,7 +1,7 @@
 """Small dependency-free helpers shared across modules.
 
-Keeping these out of ``handlers.utils`` lets background services (broadcaster,
-discovery) reuse them without importing Telegram-specific code.
+Keeping these out of ``handlers.utils`` lets background services (notifier,
+watcher) reuse them without importing Telegram-specific code.
 """
 
 from __future__ import annotations

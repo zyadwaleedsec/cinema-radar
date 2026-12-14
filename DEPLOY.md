@@ -145,7 +145,6 @@ Optional:
 
 ```powershell
 fly secrets set DONATION_PHONE="01xxxxxxxxx"
-fly secrets set CHANNEL_ID="-100xxxxxxxxxx"
 ```
 
 `DB_PATH` is already set in `fly.toml` to `/data/cinemaradar.sqlite3`, together
@@ -180,7 +179,7 @@ fly scale count 1 --region fra   # must be 1, never 2
 fly logs
 ```
 
-`fly logs` should show `Cinema Radar v5.6.1 starting` and no traceback.
+`fly logs` should show `Cinema Radar v5.7.0 starting` and no traceback.
 
 ---
 

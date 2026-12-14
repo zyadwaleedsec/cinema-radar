@@ -41,36 +41,20 @@ async def upstream_status(
     http,
     scheduler,
     settings: Settings,
-    providers=None,
-    discovery=None,
 ) -> None:
     if not _admin(message, settings):
         await message.answer(strings.admin_only())
         return
-    names = (
-        list(providers.names())
-        if providers is not None and hasattr(providers, "names")
-        else [settings.provider]
+    last_success = (
+        datetime.fromtimestamp(http.last_success_wall).strftime("%Y-%m-%d %H:%M")
+        if http.last_success_wall
+        else "—"
     )
-    sections = []
-    for name in names:
-        last_run = discovery.provider_last_run.get(name) if discovery is not None else None
-        last_error = discovery.provider_last_error.get(name) if discovery is not None else None
-        events = discovery.provider_events.get(name, 0) if discovery is not None else 0
-        sections.append(
-            {
-                "cinema": strings.cinema_name(name),
-                "last_success": (
-                    datetime.fromtimestamp(last_run).strftime("%Y-%m-%d %H:%M") if last_run else "—"
-                ),
-                "last_error": str(last_error) if last_error else "—",
-                "events": events,
-            }
-        )
     await message.answer(
         strings.admin_status_multi(
             {
-                "sections": sections,
+                "last_success": last_success,
+                "last_error": str(http.last_error) if http.last_error else "—",
                 "breaker": http.circuit_state,
                 "targets": len(scheduler),
                 "affected": http.affected_hint,

@@ -43,7 +43,7 @@ async def consent_accepted(
     # The pending choice is newer than anything stored before consent, so it
     # wins for users upgrading from an older release.
     lang = consent.pending_language(telegram_id) or (row or {}).get("lang") or i18n.DEFAULT_LANGUAGE
-    user = await db.record_user_consent(
+    await db.record_user_consent(
         telegram_id,
         lang=lang,
         watch_limit=settings.free_watch_limit,
@@ -55,9 +55,9 @@ async def consent_accepted(
     await answer(callback, strings.language_saved())
 
     # The first setup ends with consent: go straight home.  ``_finish_onboarding``
-    # marks the account ready, creates the default alerts and resumes any parked
-    # deep link; without state (unit tests) do the same two database steps.
-    from handlers.common import _finish_onboarding, dashboard_text, ensure_default_subscription
+    # marks the account ready and resumes any parked deep link; without state
+    # (unit tests) do the same database step.
+    from handlers.common import _finish_onboarding, dashboard_text
 
     handled = False
     if state is not None:
@@ -66,7 +66,6 @@ async def consent_accepted(
         )
     else:
         await db.mark_user_onboarded(telegram_id)
-        await ensure_default_subscription(db, int(user["id"]))
     if handled:
         return
 

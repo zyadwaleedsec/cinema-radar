@@ -11,9 +11,9 @@
 
 Cinema Radar is a **public** Telegram bot that monitors VOX Cinemas showtimes
 and tells users when booking opens or when a sold-out session frees up seats.
-Anyone with the link can use it; there is no invitation or allowlist. It also
-announces new movies, newly opened dates and new showtimes to users (on by
-default for new accounts).
+Anyone with the link can use it; there is no invitation or allowlist. Alerts are
+sent **only** for watches the user creates; there are no unsolicited discovery
+messages.
 
 Users pick a branch, date, movie, showtime and optional screening format. The
 bot watches that target and sends an alert with a button that opens the cinema's
@@ -21,15 +21,15 @@ own booking page. The bot **never books, pays or logs in to the cinema site**;
 it only sends a link.
 
 Production runs VOX only (`PROVIDERS=vox`). Renaissance, Premiere and Scene
-remain implemented: the provider contract keeps the watcher, discovery and bot
-layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
+remain implemented: the provider contract keeps the watcher and bot layers
+unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
 
 ## Stack
 
 - Python 3.12, aiogram 3.x, httpx (async), SQLite via aiosqlite.
 - Configuration comes from `.env` (`BOT_TOKEN`, `ADMIN_ID`, `DONATION_PHONE`,
-  optional `CHANNEL_ID`, ...) plus `config.py` for every tunable interval and
-  limit. Secrets and the donation number never live in source code.
+  ...) plus `config.py` for every tunable interval and limit. Secrets and the
+  donation number never live in source code.
 - Long polling only: no domain, webhook, TLS certificate or inbound port.
 - The bot runs on the operator's own machine (a local laptop in the reference
   deployment). Docker is not required.
@@ -67,12 +67,8 @@ layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
      publishes no live seat count, so no numeric threshold is applied),
   3. new showtimes for a watched movie/day,
   4. a new bookable day for a same-branch, all-days watch.
-- `discovery.py`: the new-movie / new-booking discovery job.
-- `broadcaster.py`: rate-limited fan-out queue for discovery alerts and the
-  optional public channel.
 - `notifier.py`: sends watch alerts with an inline booking button and handles
-  Telegram flood limits and blocked users. `notifier.py` and `broadcaster.py`
-  share one global Telegram send limiter.
+  Telegram flood limits and blocked users.
 - `support.py`: manual donations and the supporter limit.
 - `stats.py`, `feedback.py`: public aggregates and user feedback.
 - `i18n/`: the Arabic and English catalogs, the active-language context and the
@@ -86,8 +82,7 @@ layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
 ## Polling and caching
 
 Goal: the minimum number of requests to the cinema, spread evenly over time and
-self-throttling. These rules apply to every upstream request, including
-discovery.
+self-throttling. These rules apply to every upstream request.
 
 1. Scheduler: one heap keyed by `next_run` per target
    `(provider, branch, date, movie)`. No fixed global cycles. ±20% random jitter
@@ -121,65 +116,6 @@ discovery.
     or suppress an alert.
 11. No proxy rotation or IP evasion. If blocked, slow down and notify the admin.
 
-## Discovery and broadcast
-
-Goal: detect when (a) a brand-new movie appears at a branch, (b) booking opens
-for a new date of an existing movie, (c) new showtimes are added, (d) a new
-hall type opens on a day that was already on sale, or (e) an upcoming movie is
-announced, and tell every subscribed user without requiring a watch.
-
-Detection:
-
-- A separate low-frequency job: one overview request per branch every
-  `DISCOVERY_INTERVAL` (60 s, ±10% jitter), plus a rotating pair of future
-  day pages, always through the shared rate limiter, cache and circuit
-  breaker. It reuses cached branch/day data when possible.
-- VOX has a fast lane: between full scans the branch page alone (which carries
-  the whole date strip and the first day's movies) is read every 20 seconds,
-  and a new date or movie immediately triggers the full scan. VOX itself runs
-  the full scan every minute; other cinemas keep the slower cadence. This
-  adds light overview requests per VOX branch, not a second full scan.
-- Keeps `known_state` per branch: movie ids, `(movie_id, date)` pairs,
-  `(movie_id, date, showtime, hall_type)` triples and the canonical hall types
-  recorded for each fully-read date.
-- Events: `NEW_MOVIE`, `NEW_DATE_OPENED`, `NEW_SHOWTIMES`,
-  `NEW_FORMAT_OPENED`, `UPCOMING_MOVIE`.
-- A `NEW_FORMAT_OPENED` card is one branch + one day. It is skipped for the
-  first read of a day, for a brand-new day, and when the only sessions in the
-  new format belong to a movie that just opened. VOX and Premiere are in scope;
-  Renaissance labels are not reliable enough.
-- First run baseline: on first start, or when a branch has no stored state, the
-  current state is stored **without** sending alerts.
-- Debounce: confirm with a second read, and ignore items that flap within
-  `DISCOVERY_FLAP_WINDOW` (30 min).
-- Broadcast each event once only (idempotency key: event type + branch + movie +
-  date).
-
-Subscriptions (in Settings):
-
-- One toggle for movie and showtime alerts, with a VOX branch filter under
-  Advanced. Event types are no longer a filter: every subscription receives
-  every kind, and each watch's own alert mode stays the authority.
-- Delivery: instant (default) or hourly digest under Advanced. Watch alerts
-  stay instant.
-- Default: ON for new users - the subscription is created automatically when
-  onboarding finishes, so every VOX branch is covered from day one. Anyone can
-  turn it off in Settings.
-
-Sending:
-
-- One queue with a sender worker limited to 25 messages/second globally and 1
-  message/second per chat. Retry on `RetryAfter`; deactivate subscriptions of
-  users who blocked the bot.
-- Group multiple events from the same cycle into one message per user. A digest
-  stacks one airy card per update, with the opened day, screening day, times and
-  format on separate lines and a blank line between every fact.
-- Cap discovery alerts per user per day (`DISCOVERY_DAILY_CAP`, default 100),
-  with a per-cinema share (`DISCOVERY_PROVIDER_CAP`, default 50) and provider
-  rotation so one cinema cannot use the whole allowance.
-- Optional public channel: when `CHANNEL_ID` is set, post every confirmed event
-  there too (one post per event, no user data).
-
 ## Database (SQLite)
 
 - `users(id, telegram_id, is_supporter, watch_limit, notify_cancellations,
@@ -198,23 +134,21 @@ Sending:
 - `watch_baselines(watch_id, date, status)`
 - `state_cache(target_key, payload, etag, last_modified, body_hash, fetched_at,
   ttl)`
-- `subscriptions(id, user_id, branch_ids, event_types, hall_type, active,
-  created_at)`
-- `known_state(branch_id, payload, updated_at)`
-- `broadcast_log(event_key, created_at)`
 - `donations(id, user_id, method, amount, status, note, file_id, approved_at,
   approved_by, below_minimum, created_at)`
   - `method`: `vodafone_cash` or `instapay`.
   - `status`: `pending`, `approved` or `rejected`.
 - `feedback(id, user_id, username, text, created_at)`
 - `daily_stats(date, alerts_sent, active_watches, active_users)`
-- `discovery_alerts(user_id, date, count)`
-- `discovery_actions(token, user_id, branch_id, branch_name, date, movie_id,
-  movie_name, created_at)`
 - `imax_overrides(movie_id, status, created_at)`
 - `bot_meta(key, value)`
 
 Migrations are applied in place at startup; existing databases keep their data.
+Legacy discovery tables (`subscriptions`, `known_state`, `broadcast_log`,
+`discovery_queue`, `discovery_alerts`, `discovery_actions`) are still present in
+existing databases, like the unused `required_seats` column, but nothing reads
+or writes them and no destructive migration drops them. `/delete_me` still
+clears their user rows for privacy.
 
 ## Bot flow
 
@@ -234,15 +168,13 @@ Inline keyboards only, minimal typing, three short onboarding screens on first
   the matching movie.
 - **My watches**: paged list with per-watch management (format filter, alert
   mode, remove), "remove all" with confirmation, and a clear empty state.
-- **Settings**: the movie/showtime alert toggle and language on the main
-  screen; the VOX branch preference, instant/hourly delivery and data deletion
-  under Advanced.
+- **Settings**: language and data deletion on the main screen. There are no
+  discovery or delivery controls.
 - **Support**: the manual donation flow.
 - **Feedback**: one free-text message forwarded to the admin.
 - Every screen keeps Back/Home navigation and breadcrumbs.
 - Alert messages include a button that opens the booking page and a button to
-  stop alerts for that watch; discovery alerts can create a watch in one tap
-  (respecting the limit).
+  stop alerts for that watch.
 - A new-day alert lists every hall and every showtime on one card and gives
   each bookable session its own button, with the branch's day page as fallback.
 - Deep links: `?start=w<watch_id>` and `?start=b<branch_id>`, usable only by
@@ -298,13 +230,14 @@ stores no card or bank data.
 
 - The bot only sends booking links. It never logs in to a cinema site, never
   submits bookings, never handles tickets or card data.
-- Minimum data: `telegram_id`, watches, subscriptions, supporter flag,
-  donations, and feedback. A username is stored only inside feedback rows.
+- Minimum data: `telegram_id`, watches, language and preferences, supporter
+  flag, donations, and feedback. A username is stored only inside feedback
+  rows.
 - `/privacy` explains exactly what is stored and why, in the user's chosen
   language.
 - `/delete_me`: after a confirmation button, permanently delete the user's row,
-  watches, subscriptions, feedback, donations and proof references; only
-  anonymous counters remain.
+  watches, legacy discovery rows, feedback, donations and proof references;
+  only anonymous counters remain.
 - Add a disclaimer in `/help` and the README: the bot is unofficial, not
   affiliated with VOX Cinemas, availability data can be delayed or wrong, and
   booking happens on the cinema's own site.
@@ -339,26 +272,25 @@ is `vX.Y.Z`.
   running from cache.
 - `/admin` (admin only): active users and watches, supporters, requests/min,
   cache hit ratio, active targets, slowdown factor, circuit-breaker state, last
-  poll, discovery state, events today, broadcasts sent, queue length and the
-  running version.
+  poll, alerts sent and the running version.
 - `/status` (admin only): provider outage state, last success, last error
   reason, breaker, active targets and affected watches.
 - Tests cover: diff/event logic with mocked providers; coalescing (requests equal
   due targets); 429 storms and the circuit breaker; stale-data suppression;
   watch expiry and retention; donation approval/rejection idempotency;
-  free vs supporter limits; `/delete_me`; discovery baseline, one-shot events,
-  flapping and the daily cap; the VOX, Renaissance and Premiere parsers;
-  keyboards and UI copy; catalog parity and English purity; the language gate
-  and persistence; and version / changelog consistency.
+  free vs supporter limits; `/delete_me`; watch alerts only; legacy discovery
+  callbacks answering with the removal notice; the VOX, Renaissance and Premiere
+  parsers; keyboards and UI copy; catalog parity and English purity; the
+  language gate and persistence; and version / changelog consistency.
 - `ruff check` and `ruff format --check` are clean; the suite runs without a
   Telegram token or network access.
 
 ## Future (not built)
 
-More cinemas can be added without touching the watcher, discovery or bot
-layers: the provider contract and the `provider` columns already isolate them.
-When more than one provider is enabled, the in-app cinema picker appears;
-VOX-only mode skips it and goes straight to the branch.
+More cinemas can be added without touching the watcher or bot layers: the
+provider contract and the `provider` columns already isolate them. When more
+than one provider is enabled, the in-app cinema picker appears; VOX-only mode
+skips it and goes straight to the branch.
 
 ## Deliverables
 

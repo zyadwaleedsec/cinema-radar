@@ -14,7 +14,7 @@ VOX = "vox"
 #: City Centre Almaza and Mall of Egypt.  Alexandria is intentionally absent.
 CAIRO_BRANCH_IDS: tuple[str, ...] = ("city-centre-almaza", "mall-of-egypt")
 
-#: Same branches in the ``provider:branch`` form stored by subscriptions.
+#: Same branches in the ``provider:branch`` form stored by branch pickers.
 CAIRO_BRANCH_KEYS: tuple[str, ...] = tuple(f"{VOX}:{branch_id}" for branch_id in CAIRO_BRANCH_IDS)
 
 

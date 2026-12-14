@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from datetime import date as date_cls
+from datetime import timedelta
 from typing import Any
 
 import strings
@@ -20,16 +20,12 @@ class StatsService:
         http: Any | None = None,
         cache: Any | None = None,
         scheduler: Any | None = None,
-        discovery: Any | None = None,
-        broadcaster: Any | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
         self.http = http
         self.cache = cache
         self.scheduler = scheduler
-        self.discovery = discovery
-        self.broadcaster = broadcaster
         self._alerts_today = 0
         self._alerts_day = today_iso(settings.timezone)
 
@@ -40,10 +36,6 @@ class StatsService:
             self._alerts_today = 0
 
     def note_alert(self) -> None:
-        self._roll_day()
-        self._alerts_today += 1
-
-    def note_broadcast(self) -> None:
         self._roll_day()
         self._alerts_today += 1
 
@@ -63,10 +55,6 @@ class StatsService:
             date_cls.fromisoformat(day) - timedelta(days=self.settings.daily_stats_days)
         ).isoformat()
         await self.db.execute("DELETE FROM daily_stats WHERE date < ?", (cutoff,))
-        broadcast_cutoff = (
-            datetime.now(UTC) - timedelta(days=self.settings.broadcast_log_days)
-        ).isoformat(timespec="seconds")
-        await self.db.execute("DELETE FROM broadcast_log WHERE created_at < ?", (broadcast_cutoff,))
 
     async def admin_metrics(self) -> dict[str, Any]:
         last_poll = "—"
@@ -75,10 +63,6 @@ class StatsService:
                 last_poll = f"{self.http.last_status or 'ERR'} / {self.http.last_error}"
             elif self.http.last_status:
                 last_poll = str(self.http.last_status)
-        discovery_last = "—"
-        if self.discovery is not None and self.discovery.last_run:
-            latest = max(self.discovery.last_run.values())
-            discovery_last = datetime.fromtimestamp(latest, tz=UTC).strftime("%Y-%m-%d %H:%M")
         return {
             "active_users": await self.db.count_active_users(),
             "active_watches": await self.db.count_all_active_watches(),
@@ -89,10 +73,6 @@ class StatsService:
             "slowdown_factor": self.http.slowdown_factor if self.http else 1.0,
             "circuit_state": self.http.circuit_state if self.http else "closed",
             "last_poll_status": last_poll,
-            "discovery_last_run": discovery_last,
-            "events_today": self.discovery.events_today if self.discovery else 0,
-            "broadcasts_sent": self.broadcaster.sent if self.broadcaster else 0,
-            "queue_length": self.broadcaster.queue_length if self.broadcaster else 0,
         }
 
     async def admin_text(self) -> str:

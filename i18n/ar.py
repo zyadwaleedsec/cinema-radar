@@ -394,11 +394,6 @@ BTN_CONFIRM_DELETE_ALL = "🧹 أيوه، امسح الكل"
 BTN_OPEN_BOOKING = "🎫 افتح الحجز"
 BTN_MOVIE_PAGE = "🎞️ صفحة الفيلم"
 BTN_CINEMA_PAGE = "🏛️ صفحة السينما"
-BTN_WATCH_MOVIE = "🎬 راقب فيلم من التحديثات"
-BTN_STOP_ALERTS = "🤫 وقّف كل تنبيهات الأفلام"
-BTN_TURN_ON_ALERTS = "📣 رجّع التنبيهات"
-BTN_ENABLE_DISCOVERY = "🔔 فعّل تنبيهات الأفلام الجديدة"
-BTN_DISCOVERY_LATER = "مش دلوقتي"
 BTN_REMOVE_WATCH = "🗑️ شيل المراقبة"
 BTN_CONFIRM_REMOVE_WATCH = "🗑️ أيوه، شيلها"
 BTN_SNOOZE = "😴 فكّرني بعد ساعة"
@@ -426,12 +421,6 @@ BTN_TRAILER = "📽️ شوف التريلر"
 BTN_BACK_TO_SHOWTIMES = "⬅️ رجوع للحفلات"
 BTN_VODAFONE_CASH = "📱 فودافون كاش"
 BTN_INSTAPAY = "🏦 إنستاباي"
-BTN_DISCOVERY_ALERTS = "🍿 تنبيهات الأفلام والمواعيد"
-BTN_DELIVERY = "⏱️ طريقة الإرسال"
-BTN_DELIVERY_INSTANT = "⚡ فوري"
-BTN_DELIVERY_HOURLY = "🕐 ملخص كل ساعة"
-BTN_BRANCHES_FILTER = "📍 فروع فوكس المفضلة"
-BTN_ADVANCED = "⚙️ خيارات متقدمة"
 BTN_DELETE_MY_DATA = "🧹 امسح بياناتي"
 BTN_COPY_PHONE = "☎️ نسخ الرقم"
 BTN_MANAGE_WATCH = "🛠️ إدارة المراقبة"
@@ -613,32 +602,6 @@ def onboard_intro(name: str = "") -> str:
     )
 
 
-def onboard_alerts() -> str:
-    return _blocks(
-        f"🔔 <b>إيه اللي هيوصلك؟</b>\n{DIVIDER}",
-        _blocks(
-            "🎟️ <b>الحجز فتح</b>",
-            "حفلة نزلت للبيع.",
-        ),
-        _blocks(
-            "🪑 <b>كراسي رجعت</b>",
-            "حفلة كانت كاملة واتفضّت.",
-        ),
-        _blocks(
-            "📅 <b>يوم جديد</b>",
-            "يوم كمان فتح للحجز.",
-        ),
-        _blocks(
-            "🍿 <b>تنبيهات الأفلام والمواعيد</b>",
-            "شغالة من البداية. وتقفلها وقت ما تحب.",
-        ),
-        _blocks(
-            "⚙️ <b>كل مراقبة</b>",
-            "بتظبط نوع تنبيهها من صفحتها.",
-        ),
-    )
-
-
 def onboard_safety() -> str:
     return _blocks(
         f"🙏 <b>قبل ما نبدأ</b>\n{DIVIDER}",
@@ -684,7 +647,6 @@ def help_text() -> str:
             "<b>مش لاقي فيلم؟</b>",
             "اضغط <b>🔎 دوّر بالاسم</b> واكتب جزء من الاسم،",
             "بالعربي أو الإنجليزي.",
-            "أو فعّل <b>🍿 تنبيهات الأفلام والمواعيد</b> من الإعدادات.",
         ),
         _blocks(
             "<b>الأوامر</b>",
@@ -2056,75 +2018,21 @@ def alert_sent_at(clock: str) -> str:
 
 
 # ------------------------------------------------------------------- settings
-def delivery_label(mode: str | None) -> str:
-    return "ملخص كل ساعة" if (mode or "instant").lower() == "hourly" else "فوري"
-
-
-def delivery_text(current: str | None = None) -> str:
-    return _blocks(
-        f"⏱️ <b>تنبيهات الأفلام بتوصل إزاي؟</b>\n{DIVIDER}",
-        _stack(
-            "<b>⚡ فوري</b> — كل فيلم أو يوم أو حفلة جديدة على طول.",
-            "<b>🕐 ملخص كل ساعة</b> — رسالة واحدة كل ساعة بكل الجديد.",
-        ),
-        "مراقباتك اللي بتعملها بنفسك بتوصل فورًا.",
-        f"الحالي: <b>{delivery_label(current)}</b>",
-    )
-
-
-def settings_text(discovery_enabled: bool, language: str | None = None) -> str:
-    hint = (
-        ""
-        if discovery_enabled
-        else "💡 <i>فعّل تنبيهات الأفلام والمواعيد عشان يوصلك أي فيلم أو يوم أو حفلة جديدة أول ما تنزل.</i>"
-    )
+def settings_text(language: str | None = None) -> str:
     return _blocks(
         f"⚙️ <b>الإعدادات</b>\n{DIVIDER}",
         _stack(
-            f"🍿 تنبيهات الأفلام والمواعيد: {'مفعلة ✅' if discovery_enabled else 'مقفولة ⛔'}",
-            hint,
-            "🔔 كل مراقبة بتظبط نوع تنبيهها.",
+            "🔔 التنبيهات بقت للمراقبات اللي بتعملها بنفسك بس.",
             f"🗣️ اللغة: {'العربية' if (language or 'ar') == 'ar' else 'English'}",
         ),
         version_line(),
     )
 
 
-def advanced_settings_text(
-    branch_count: int, delivery: str | None = "instant", cairo_only: bool = False
-) -> str:
-    if branch_count == 0:
-        branches = "كل فروع فوكس"
-    elif cairo_only:
-        branches = "فرعين القاهرة فقط"
-    else:
-        branches = _branches(branch_count)
-    return _blocks(
-        f"⚙️ <b>خيارات متقدمة</b>\n{DIVIDER}",
-        _stack("<b>📍 فروع فوكس المفضلة</b>", f"الحالي: {esc(branches)}"),
-        _stack("<b>⏱️ طريقة الإرسال</b>", f"الحالي: {delivery_label(delivery)}"),
-        "ℹ️ تنبيهات الكراسي شغالة دايمًا. وكل مراقبة بتختار نوعها.",
-        version_line(),
-    )
-
-
-def choose_branches_text() -> str:
-    return _blocks(
-        f"🏢 <b>اختار فروع فوكس</b>\n{DIVIDER}",
-        "تنبيهات الأفلام تجيلك منين؟ 🔔",
-        _blocks(
-            "🏢 <b>فرع أو أكتر</b>",
-            "على مزاجك.",
-        ),
-        _blocks(
-            "🏙️ <b>فرعين القاهرة فقط</b>",
-            "الماظة + مول مصر.",
-        ),
-        _blocks(
-            "🌍 <b>كل فروع فوكس</b>",
-            "كل حاجة، أول بأول.",
-        ),
-        "اختار من تحت.",
+def feature_removed() -> str:
+    return (
+        "الميزة دي اتشالت. "
+        "دلوقتي بيوصلك تنبيه للمراقبات اللي بتعملها بنفسك بس."
     )
 
 
@@ -2344,7 +2252,7 @@ def feedback_admin(
     )
 
 
-# ------------------------------------------------------------------ discovery
+# ------------------------------------------------------------------- helpers
 # Telegram renders captions in an automatic direction.  Starting every Arabic
 # line with an RLM keeps punctuation and emojis in the right place, and Latin
 # branch names / times are wrapped in an LTR isolate so they never drag the
@@ -2379,105 +2287,6 @@ def _stack(*lines: str) -> str:
     return "\n".join(_rtl(line) for line in lines if line)
 
 
-def _cinema_line(branch: str, provider: str | None = None) -> str:
-    """Cinema brand and branch on one readable, correctly ordered line."""
-
-    return _rtl(f"🏢 <b>{cinema_name(provider)}</b> · {_ltr(branch)}")
-
-
-def _place(movie: str, branch: str, provider: str | None) -> str:
-    return _blocks(
-        _rtl(f"🎬 <b>{esc(movie)}</b>"),
-        _cinema_line(branch, provider),
-    )
-
-
-def discovery_new_movie(
-    movie: str,
-    branch: str,
-    date: str | None,
-    hall: str | None,
-    provider: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        _rtl("🍿 <b>فيلم جديد بدأ حجزه</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 من {relative_date(date)}") if date else "",
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🪑 {_seats_state(seats)}") if seats else "",
-        _rtl("✨ <i>أول حفلاته نزلت. تقدر تحجز دلوقتي.</i>"),
-    )
-
-
-def discovery_new_date(
-    movie: str,
-    branch: str,
-    date: str,
-    provider: str | None = None,
-    hall: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        _rtl("📅 <b>يوم جديد فتح للحجز</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 من {relative_date(date)}"),
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl("🎟️ <i>يوم كامل جديد على البيع. اختار حفلتك من تحت.</i>"),
-    )
-
-
-def discovery_new_showtimes(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    seats: int | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        _rtl("🎟️ <b>حفلات جديدة نزلت</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 {relative_date(date)}"),
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🕘 {joined}"),
-        _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
-        _rtl("🍿 <i>متاحة للحجز. اختار اللي يناسبك.</i>"),
-    )
-
-
-def discovery_new_format(
-    branch: str,
-    date: str,
-    formats: list[str],
-    previous: list[str],
-    sessions: list[tuple[str, str]],
-    provider: str | None = None,
-) -> str:
-    new = " · ".join(esc(_format_label(key)) for key in formats)
-    old = " · ".join(esc(_format_label(key)) for key in previous)
-    shown = sessions[:5]
-    lines = [_rtl(f"🎬 {esc(name)} — {_ltr_time(time)}") for name, time in shown]
-    hidden = len(sessions) - len(shown)
-    if hidden > 0:
-        lines.append(_rtl(f"➕ {_more_showtimes(hidden)}"))
-    return _blocks(
-        _rtl("🎭 <b>نوع حفلة جديد</b>"),
-        _rtl(DIVIDER),
-        _cinema_line(branch, provider),
-        _rtl(f"📅 {relative_date(date)}"),
-        _rtl(f"✨ النوع الجديد: {new}"),
-        _rtl(f"🎟️ قبل كده: {old}") if old else "",
-        _stack("🎬 الحفلات الجديدة", *lines) if lines else "",
-        _rtl("🏁 <i>اليوم ده كان على البيع. النوع الجديد اتضاف النهاردة.</i>"),
-    )
-
-
 def _ltr_time(value: str) -> str:
     return f"{_LRI}{format_time(value)}{_PDI}"
 
@@ -2506,186 +2315,6 @@ def _times_list(times: list[str] | tuple[str, ...], limit: int = 4) -> str:
     return formatted
 
 
-def discovery_booking_opened(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    opened_date: str | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        _rtl("🎟️ <b>الحجز فتح دلوقتي</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 {relative_date(date)}"),
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🕘 {joined}"),
-        _rtl("🏁 <i>على البيع دلوقتي. احجز قبل ما يتكمل.</i>"),
-    )
-
-
-def discovery_booking_reopened(
-    movie: str,
-    branch: str,
-    date: str,
-    times: list[str],
-    provider: str | None = None,
-    hall: str | None = None,
-    opened_date: str | None = None,
-) -> str:
-    joined = _times_list(times, limit=6)
-    return _blocks(
-        _rtl("🔁 <b>الحجز رجع متاح</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 {relative_date(date)}"),
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🕘 {joined}"),
-        _rtl("🏁 <i>الحفلة كانت كاملة، ورابط الحجز رجع — اتأكد إن فيه كراسي متاحة قبل ما تحجز.</i>"),
-    )
-
-
-def discovery_upcoming_released(
-    movie: str,
-    branch: str,
-    date: str | None,
-    hall: str | None = None,
-    provider: str | None = None,
-    seats: int | None = None,
-) -> str:
-    return _blocks(
-        _rtl("🍿 <b>الفيلم اللي مستنيه نزل</b>"),
-        _rtl(DIVIDER),
-        _place(movie, branch, provider),
-        _rtl(f"📅 من {relative_date(date)}") if date else "",
-        _rtl(f"🎭 {esc(hall)}") if hall else "",
-        _rtl(f"🪑 {_seats_state(seats)} في أول حفلة") if seats else "",
-        _rtl("🎬 <i>أول حفلاته ظهرت. تقدر تحجز دلوقتي.</i>"),
-    )
-
-
-def discovery_movie_opening(
-    movie: str,
-    provider: str | None,
-    branches: list[str],
-    dates: list[str | None],
-    hidden: int = 0,
-) -> str:
-    """One card for a film that opened in several branches at once."""
-
-    lines = []
-    for index, branch in enumerate(branches):
-        when = dates[index] if index < len(dates) else None
-        suffix = f" — من {relative_date(when)}" if when else ""
-        lines.append(f"• {esc(branch)}{suffix}")
-    more = _rtl(f"➕ و{_branches(hidden)} كمان") if hidden > 0 else ""
-    return _blocks(
-        _rtl("🍿 <b>فيلم جديد بدأ حجزه</b>"),
-        _rtl(DIVIDER),
-        _rtl(f"🎬 <b>{esc(movie)}</b>"),
-        _stack(
-            _rtl(f"🏢 <b>{cinema_name(provider)}</b> · بدأ في {_branches(len(branches) + hidden)}"),
-            *lines,
-            more,
-        ),
-        _rtl("🍿 <i>دوس «راقب فيلم» وأنا أبلغك أول ما يحصل جديد.</i>"),
-    )
-
-
-def discovery_digest(
-    branch: str,
-    count: int,
-    lines: list[str],
-    provider: str | None = None,
-    hidden: int = 0,
-    page: int = 0,
-    pages: int = 0,
-    sent_at: str | None = None,
-) -> str:
-    body = "\n\n".join(
-        "\n".join(_rtl(part) for part in line.splitlines()) for line in lines
-    )
-    more = _rtl(f"➕ و{_updates(hidden)} كمان") if hidden > 0 else ""
-    header = f"🍿 <b>{_updates(count)} من السينمات</b>"
-    stamp = _rtl(alert_sent_at(format_clock(sent_at))) if sent_at else ""
-    page_line = (
-        _rtl(f"📄 صفحة {page} من {pages} · {_updates(len(lines))}") if pages > 1 else ""
-    )
-    footer = "👀 <i>لو فيلم عجبك، اضغط «راقب فيلم» وأنا أبلغك أول ما يحصل جديد.</i>"
-    if page and pages and page < pages:
-        footer = "👀 <i>لو فيلم عجبك اضغط «راقب فيلم» — والباقي في الرسالة اللي بعدها.</i>"
-    sections = [
-        _rtl(header),
-        stamp,
-        page_line,
-        _cinema_line(branch, provider),
-        _rtl(DIVIDER),
-        body,
-        more,
-        _rtl(footer),
-    ]
-    return "\n\n".join(section for section in sections if section)
-
-
-def discovery_watch_prompt() -> str:
-    return _blocks(
-        _rtl("🔔 <b>تحب تراقب أنهي فيلم؟</b>"),
-        _rtl(DIVIDER),
-        _rtl("اختار اللي عايز تسمع عنه:"),
-    )
-
-
-def discovery_stopped() -> str:
-    return _blocks(
-        _rtl("🔕 <b>وقّفنا تنبيهات الأفلام والمواعيد</b>"),
-        _rtl("مفيش تنبيهات عن فيلم أو يوم أو حفلة جديدة."),
-        _rtl("مراقباتك العادية شغالة زي ما هي."),
-        _rtl("ترجّعها من تحت، أو من <b>الإعدادات</b>."),
-    )
-
-
-def discovery_resumed() -> str:
-    return _blocks(
-        _rtl("🔔 <b>رجّعنا التنبيهات</b>"),
-        _rtl("هتسمع كل جديد من فروعك."),
-    )
-
-
-def discovery_offer() -> str:
-    return _rtl(
-        "🔔 <b>متابعة الأفلام الجديدة متوقفة.</b> "
-        "فعّلها عشان يوصلك كل فيلم جديد وكل يوم يفتح للحجز."
-    )
-
-
-def discovery_started() -> str:
-    return _blocks(
-        _rtl("🔔 <b>اتفعّلت تنبيهات الأفلام الجديدة</b>"),
-        _rtl("كل فيلم جديد، وكل يوم يفتح للحجز في سينماتك."),
-        _rtl("بتوصل كملخص، مش رسالة لكل تغيير."),
-        _rtl("غيّر التوقيت أو وقّفها من <b>الإعدادات</b>."),
-    )
-
-
-def discovery_declined() -> str:
-    return _rtl("تمام 👌 مش هسأل تاني. تقدر تفعّلها من الإعدادات.")
-
-
-def discovery_alert_expired() -> str:
-    return _blocks(
-        _rtl("⌛ <b>التنبيه ده قديم</b>"),
-        _rtl("التنبيهات بتفضل شغالة 7 أيام."),
-        _rtl("افتح آخر تنبيه، أو /settings."),
-    )
-
-
-def discovery_channel(event_text: str) -> str:
-    return f"{event_text}\n\n#سينما_رادار"
-
-
 # ---------------------------------------------------------------------- admin
 def admin_text(data: dict[str, object], charts: dict[str, str] | None = None) -> str:
     blocks = [
@@ -2701,11 +2330,6 @@ def admin_text(data: dict[str, object], charts: dict[str, str] | None = None) ->
         f"• معامل التباطؤ: <b>{data.get('slowdown_factor', 1):.2f}</b>\n"
         f"• قاطع الدائرة: <b>{esc(data.get('circuit_state', 'closed'))}</b>\n"
         f"• آخر طلب: <b>{esc(data.get('last_poll_status', '—'))}</b>",
-        "<b>🛰️ الاكتشاف والبث</b>\n"
-        f"• آخر اكتشاف: <b>{esc(data.get('discovery_last_run', '—'))}</b>\n"
-        f"• أحداث النهاردة: <b>{data.get('events_today', 0)}</b>\n"
-        f"• بثوث: <b>{data.get('broadcasts_sent', 0)}</b>\n"
-        f"• طول الطابور: <b>{data.get('queue_length', 0)}</b>",
     ]
     if charts:
         blocks.append(
@@ -2878,230 +2502,15 @@ def admin_status(data: dict[str, object]) -> str:
 
 
 def admin_status_multi(data: dict[str, object]) -> str:
-    sections = data.get("sections") or []
-    blocks = [
-        (
-            f"🎬 <b>{esc(section.get('cinema', ''))}</b>\n"
-            f"• آخر تحديث: {esc(section.get('last_success', '—'))}\n"
-            f"• آخر خطأ: {esc(section.get('last_error', '—'))}\n"
-            f"• أحداث النهارده: <b>{section.get('events', 0)}</b>"
-        )
-        for section in sections
-    ]
-    footer = (
-        f"• قاطع الدائرة: <b>{esc(data.get('breaker', 'closed'))}</b>\n"
-        f"• أهداف نشطة: <b>{data.get('targets', 0)}</b>\n"
-        f"• مراقبات متأثرة: <b>{data.get('affected', 0)}</b>"
-    )
     return _blocks(
         f"📡 <b>حالة الاتصال</b>\n{DIVIDER}",
-        *blocks,
-        f"{DIVIDER}\n{footer}",
-    )
-
-
-def _short_error(error: object) -> str:
-    """Keep an admin alert readable; raw transport errors can be huge."""
-
-    text = esc(error).strip()
-    if len(text) > 280:
-        text = text[:277].rstrip() + "…"
-    return text
-
-
-def admin_discovery_branches_failed(error: object) -> str:
-    return "\n\n".join(
-        [
-            _rtl("⚠️ <b>الاكتشاف مش قادر يجيب الفروع</b>"),
-            _rtl(f"<i>{_short_error(error)}</i>"),
-        ]
-    )
-
-
-def admin_discovery_branch_failed(branch: object, error: object) -> str:
-    return "\n\n".join(
-        [
-            _rtl(f"⚠️ <b>الاكتشاف فشل في فرع {esc(branch)}</b>"),
-            _rtl(f"<i>{_short_error(error)}</i>"),
-        ]
-    )
-
-
-# ------------------------------------------------------------------ discovery
-def _hall_chip(hall: str | None) -> str:
-    """A compact "🎭 IMAX" fragment for the end of an update line."""
-
-    return f"🎭 {esc(hall)}" if hall else ""
-
-
-def _event_line_text(
-    icon: str, name: object, *details: str, multiline: bool = False
-) -> str:
-    """One scannable update: the movie first, then its facts."""
-
-    parts = [part for part in details if part]
-    head = f"{icon} <b>{esc(name)}</b>"
-    if multiline:
-        facts = "\n".join(_rtl(part) for part in parts)
-        return f"{_rtl(head)}\n\n{facts}" if facts else _rtl(head)
-    meta = f" {_RLM}·{_RLM} ".join(parts)
-    return f"{head} — {meta}" if meta else head
-
-
-def discovery_line_upcoming(
-    name: object, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "🏁", name, "🎬 نزل أخيراً", _hall_chip(hall), multiline=True
-        )
-    return _event_line_text("🏁", name, "نزل أخيراً", _hall_chip(hall))
-
-
-def discovery_line_new_movie(
-    name: object, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "🆕", name, "🎬 فيلم جديد", _hall_chip(hall), multiline=True
-        )
-    return _event_line_text("🆕", name, "فيلم جديد", _hall_chip(hall))
-
-
-def discovery_line_new_date(
-    name: object, date_text: str, hall: str | None = None, *, multiline: bool = False
-) -> str:
-    if multiline:
-        return _event_line_text(
-            "📅",
-            name,
-            f"🎟️ فتح الحجز ليوم جديد: {relative_date(date_text)}",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "📅", name, "فتح الحجز ليوم جديد", relative_date(date_text), _hall_chip(hall)
-    )
-
-
-def discovery_line_new_format(
-    name: object,
-    date_text: str,
-    formats: list[str],
-    previous: list[str] | None = None,
-    *,
-    multiline: bool = False,
-) -> str:
-    new = " · ".join(_format_label(key) for key in formats)
-    old = " · ".join(_format_label(key) for key in (previous or []))
-    if multiline:
-        return _event_line_text(
-            "🎭",
-            name,
-            f"✨ نوع جديد: {new}",
-            f"🎟️ كان: {old}" if old else "",
-            f"📅 {relative_date(date_text)}" if date_text else "",
-            multiline=True,
-        )
-    return _event_line_text(
-        "🎭",
-        name,
-        f"نوع جديد: {new}",
-        relative_date(date_text) if date_text else "",
-    )
-
-
-def discovery_line_new_showtimes(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f" {_more_showtimes(len(times) - len(shown))}"
-    if multiline:
-        return _event_line_text(
-            "🕐",
-            name,
-            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🕐",
-        name,
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
-    )
-
-
-def discovery_line_booking_opened(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    opened_date: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f" {_more_showtimes(len(times) - len(shown))}"
-    if multiline:
-        return _event_line_text(
-            "🎟️",
-            name,
-            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🎟️",
-        name,
-        "الحجز فتح",
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
-    )
-
-
-def discovery_line_booking_reopened(
-    name: object,
-    times: tuple[str, ...],
-    hall: str | None = None,
-    *,
-    date_text: str | None = None,
-    opened_date: str | None = None,
-    multiline: bool = False,
-) -> str:
-    shown = times[:6]
-    formatted = f" {_RLM}·{_RLM} ".join(_ltr_time(value) for value in shown)
-    if len(times) > len(shown):
-        formatted += f" {_more_showtimes(len(times) - len(shown))}"
-    if multiline:
-        return _event_line_text(
-            "🔁",
-            name,
-            f"📅 العرض: {relative_date(date_text)}" if date_text else "",
-            f"🕛 {formatted}" if formatted else "",
-            _hall_chip(hall),
-            multiline=True,
-        )
-    return _event_line_text(
-        "🔁",
-        name,
-        "الحجز رجع متاح",
-        relative_date(date_text) if date_text else "",
-        formatted,
-        _hall_chip(hall),
+        _stack(
+            f"• آخر تحديث: {esc(data.get('last_success', '—'))}",
+            f"• آخر خطأ: {esc(data.get('last_error', '—'))}",
+            f"• قاطع الدائرة: <b>{esc(data.get('breaker', 'closed'))}</b>",
+            f"• أهداف نشطة: <b>{data.get('targets', 0)}</b>",
+            f"• مراقبات متأثرة: <b>{data.get('affected', 0)}</b>",
+        ),
     )
 
 

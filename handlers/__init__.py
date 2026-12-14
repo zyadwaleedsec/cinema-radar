@@ -6,7 +6,6 @@ from handlers import (
     admin,
     common,
     consent,
-    discovery,
     feedback,
     language,
     settings,
@@ -23,5 +22,4 @@ routers = [
     support.router,
     feedback.router,
     admin.router,
-    discovery.router,
 ]

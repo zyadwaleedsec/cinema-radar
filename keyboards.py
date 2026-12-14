@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Iterable
 from typing import Any
 
 import i18n
 import strings
-from branch_scopes import key_in_scope
 from links import youtube_watch_url
 from providers.base import PROVIDER_DISPLAY
 
@@ -451,7 +449,7 @@ def _short(text: object, limit: int = 32) -> str:
 
 
 def watches_keyboard(
-    watches: list[dict[str, Any]], page: int = 0, offer_discovery: bool = False
+    watches: list[dict[str, Any]], page: int = 0
 ) -> Any:
     def label(watch: dict[str, Any]) -> str:
         scope = watch.get("scope") or "showtime"
@@ -476,11 +474,6 @@ def watches_keyboard(
         rows.append(_page_row(page, pages, f"wp:{page - 1}", f"wp:{page + 1}"))
     if total:
         rows.append([_btn(strings.BTN_ADD_WATCH, "menu:add", style="primary")])
-        if offer_discovery:
-            rows.append(
-                [_btn(strings.BTN_ENABLE_DISCOVERY, "ds:first", style="success")]
-            )
-            rows.append([_btn(strings.BTN_DISCOVERY_LATER, "ds:later")])
         rows.append([_btn(strings.BTN_DELETE_ALL, "w:all", style="danger")])
     else:
         rows.append([_btn(strings.BTN_ADD_WATCH, "menu:add", style="primary")])
@@ -580,15 +573,12 @@ def _availability_rows(
 
 def watch_created_keyboard(
     watch_id: int,
-    offer_discovery: bool = False,
     *,
     sessions: list[tuple[str, str]] | None = None,
     link: str | None = None,
     link_label: str | None = None,
 ) -> Any:
     rows = _availability_rows(sessions, link, link_label)
-    if offer_discovery:
-        rows.append([_btn(strings.BTN_ENABLE_DISCOVERY, "ds:first", style="success")])
     rows.append([_btn(strings.BTN_WATCH_SETTINGS, f"w:cfg:{watch_id}", style="primary")])
     rows.append([_btn(strings.BTN_MY_WATCHES, "menu:watches"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
@@ -639,92 +629,21 @@ def watch_alert_keyboard(
     return _markup(rows)
 
 
-def settings_keyboard(discovery: bool) -> Any:
-    """The three everyday choices; everything rare lives under Advanced."""
+def settings_keyboard() -> Any:
+    """Language, account deletion and home — nothing else lives here now."""
 
     return _markup(
         [
-            [
-                _btn(
-                    f"{'✅' if discovery else '⛔'} {strings.BTN_DISCOVERY_ALERTS}",
-                    "set:disc",
-                )
-            ],
             [
                 _btn(
                     f"{strings.BTN_LANGUAGE}: {i18n.language_name(i18n.get_language())}",
                     "set:lang",
                 )
             ],
-            [_btn(strings.BTN_ADVANCED, "set:advanced")],
+            [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
             [_btn(strings.BTN_HOME, "menu:home")],
         ]
     )
-
-
-def advanced_settings_keyboard(subscription: dict[str, Any] | None) -> Any:
-    delivery = (subscription or {}).get("delivery") or "instant"
-    return _markup(
-        [
-            [_btn(strings.BTN_BRANCHES_FILTER, "set:branches")],
-            [
-                _btn(
-                    f"{strings.BTN_DELIVERY}: {strings.delivery_label(delivery)}",
-                    "set:delivery",
-                )
-            ],
-            [_btn(strings.BTN_DELETE_MY_DATA, "del:ask", style="danger")],
-            [_btn(strings.BTN_BACK, "menu:settings"), _btn(strings.BTN_HOME, "menu:home")],
-        ]
-    )
-
-
-def delivery_keyboard(current: str | None = None) -> Any:
-    current = (current or "instant").lower()
-
-    def label(mode: str, text: str) -> str:
-        return f"{'✅' if current == mode else '•'} {text}"
-
-    return _markup(
-        [
-            [_btn(label("instant", strings.BTN_DELIVERY_INSTANT), "dl:instant", style="success")],
-            [_btn(label("hourly", strings.BTN_DELIVERY_HOURLY), "dl:hourly")],
-            [_btn(strings.BTN_BACK, "set:advanced")],
-        ]
-    )
-
-
-def branches_filter_keyboard(branches: list[Any], selected: list[str], page: int = 0) -> Any:
-    pages = max(1, (len(branches) + PAGE_SIZE - 1) // PAGE_SIZE)
-    page = max(0, min(page, pages - 1))
-    all_keys = [
-        f"{_field(branch, 'provider') or 'vox'}:{_field(branch, 'id')}" for branch in branches
-    ]
-    cairo = [key for key in all_keys if key_in_scope(key, "cairo")]
-    all_selected = not selected or set(selected) >= set(all_keys)
-    cairo_selected = bool(cairo) and set(selected) == set(cairo)
-    rows = [
-        [_btn(("✅ " if all_selected else "• ") + strings.BTN_ALL_CINEMAS, "fb:all")],
-    ]
-    if cairo:
-        rows.append(
-            [_btn(("✅ " if cairo_selected else "• ") + strings.BTN_CAIRO_BRANCHES, "fb:cairo")]
-        )
-    start = page * PAGE_SIZE
-    for index, branch in enumerate(branches[start : start + PAGE_SIZE]):
-        provider = _field(branch, "provider") or "vox"
-        key = f"{provider}:{_field(branch, 'id')}"
-        mark = "✅ " if all_selected or key in selected else ""
-        label = strings.branch_name(provider, _field(branch, "id"), str(_field(branch, "name")))
-        # VOX-only mode reads better without repeating "VOX" on every row.
-        if label and provider in PROVIDER_DISPLAY and provider != "vox":
-            label = f"{PROVIDER_DISPLAY[provider]} · {label}"
-        rows.append([_btn(f"{mark}{label}", f"fb:{start + index}")])
-    if pages > 1:
-        rows.append(_page_row(page, pages, f"fb_p:{page - 1}", f"fb_p:{page + 1}"))
-    rows.append([_btn(strings.BTN_DONE, "fb:done")])
-    rows.append([_btn(strings.BTN_BACK, "set:advanced"), _btn(strings.BTN_HOME, "menu:home")])
-    return _markup(rows)
 
 
 def support_keyboard() -> Any:
@@ -794,80 +713,6 @@ def feedback_categories_keyboard() -> Any:
 
 def feedback_waiting_keyboard() -> Any:
     return _markup([[_btn(strings.BTN_CANCEL, "menu:home")]])
-
-
-def discovery_keyboard(
-    token: str,
-    booking_url: str | None,
-    page_url: str | None = None,
-    page_label: str | None = None,
-    booking_label: str | None = None,
-    trailer_url: str | None = None,
-    show_watch: bool = True,
-) -> Any:
-    rows = []
-    if booking_url:
-        rows.append(
-            [_btn(booking_label or strings.BTN_OPEN_BOOKING, url=booking_url, style="success")]
-        )
-    if page_url:
-        rows.append([_btn(page_label or strings.BTN_MOVIE_PAGE, url=page_url)])
-    if trailer_url:
-        rows.append([_btn(strings.BTN_TRAILER, url=trailer_url)])
-    if show_watch:
-        rows.append([_btn(strings.BTN_WATCH_MOVIE, f"dw:{token}")])
-    rows.append([_btn(strings.BTN_STOP_ALERTS, "ds:stop")])
-    return _markup(rows)
-
-
-def discovery_movie_keyboard(token: str, choices: list[dict[str, Any]]) -> Any:
-    """One button per movie in a digest, so the user picks what to watch.
-
-    Button labels are plain text: never reuse the alert line, because it
-    contains HTML tags and a whole row of times that a client cannot render.
-    When one film opened in several branches, the branch name is appended so
-    the two rows are not identical.
-    """
-
-    titles = [
-        html.unescape(str(choice.get("title") or choice.get("movie_name") or ""))
-        for choice in choices
-    ]
-    repeats = {title for title in titles if titles.count(title) > 1}
-    rows = []
-    for index, choice in enumerate(choices):
-        title = titles[index]
-        label = f"🎬 {title}".strip()
-        branch = html.unescape(str(choice.get("branch_name") or "")).strip()
-        if title in repeats and branch:
-            label = f"{label} — {branch}"
-        rows.append([_btn(label[:60], f"dwm:{token}:{index}")])
-    return _markup(rows)
-
-
-def discovery_stopped_keyboard() -> Any:
-    """Confirmation after stopping movie alerts, with a one-tap undo."""
-
-    return _markup(
-        [
-            [_btn(strings.BTN_TURN_ON_ALERTS, "ds:on", style="success")],
-            [
-                _btn(strings.BTN_SETTINGS, "menu:settings"),
-                _btn(strings.BTN_HOME, "menu:home"),
-            ],
-        ]
-    )
-
-
-def discovery_started_keyboard() -> Any:
-    """Confirmation after the one-tap offer turns discovery alerts on."""
-
-    return _markup(
-        [
-            [_btn(strings.BTN_SETTINGS, "menu:settings")],
-            [_btn(strings.BTN_HOME, "menu:home")],
-        ]
-    )
 
 
 def delete_me_keyboard() -> Any:

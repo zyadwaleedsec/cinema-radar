@@ -284,14 +284,12 @@ def test_destructive_actions_need_confirmation():
     assert "w:del:9" in _callbacks(keyboards.watch_detail_keyboard({"id": 9}))
 
 
-def test_settings_keeps_delete_data_under_advanced():
-    settings = keyboards.settings_keyboard(True)
-    assert "del:ask" not in _callbacks(settings)
-    advanced = keyboards.advanced_settings_keyboard({"active": 1, "delivery": "instant"})
-    assert "del:ask" in _callbacks(advanced)
-    # Hall types are not a user preference any more.
-    assert not any(callbacks.startswith("set:hall") for callbacks in _callbacks(advanced))
-    assert not any(callbacks.startswith("fh:") for callbacks in _callbacks(advanced))
+def test_settings_keeps_delete_data_on_the_main_screen():
+    settings = keyboards.settings_keyboard()
+    assert "del:ask" in _callbacks(settings)
+    assert "set:lang" in _callbacks(settings)
+    # Discovery and advanced delivery controls are gone.
+    assert not any(callbacks.startswith(("set:disc", "set:advanced")) for callbacks in _callbacks(settings))
 
 
 def test_manual_payment_has_copy_button():

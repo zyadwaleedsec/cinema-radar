@@ -74,8 +74,7 @@ async def language_chosen(
     if source == "s" and int(user.get("onboarded") or 0):
         from handlers.settings import _settings_view
 
-        sub = await db.get_subscription(int(user["id"]))
-        text, keyboard = _settings_view(sub)
+        text, keyboard = _settings_view()
         await edit(callback, text, keyboard)
         return
 

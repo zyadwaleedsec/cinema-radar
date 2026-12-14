@@ -8,8 +8,7 @@ import pytest
 
 import i18n
 import strings
-from broadcaster import Broadcaster
-from models import AVAILABLE, Branch, DiscoveryEvent, Movie, Showtime, WatchEvent
+from models import AVAILABLE, Showtime, WatchEvent
 from notifier import Notifier
 from timeutil import clock_text
 
@@ -151,53 +150,6 @@ async def test_an_old_alert_is_not_foregrounded_as_a_follow_up(
         await notifier.send_watch_alert(watch, _event())
 
         assert "Newer alert, same movie" not in sender.calls[0]["text"]
-    finally:
-        i18n.set_language("ar")
-
-
-def _discovery_event(kind: str = "NEW_SHOWTIMES") -> DiscoveryEvent:
-    return DiscoveryEvent(
-        kind=kind,
-        branch=Branch("almaza", "Almaza", "vox"),
-        movie=Movie("dune", "Dune", "dune"),
-        date="2026-12-16",
-        times=("21:30",),
-        event_key=f"{kind}:almaza:dune:2026-12-16",
-    )
-
-
-@pytest.mark.asyncio
-async def test_second_discovery_card_for_one_movie_is_marked_as_a_follow_up(
-    db, test_settings, clock
-):
-    i18n.set_language("en")
-    try:
-        user = await db.get_or_create_user(960, watch_limit=test_settings.free_watch_limit)
-        await db.set_user_language(960, "en")
-        await db.upsert_subscription(
-            int(user["id"]), [], ["NEW_SHOWTIMES"], None, True, delivery="instant"
-        )
-        sender = RecordingSender()
-        broadcaster = Broadcaster(test_settings, db, sender, clock=clock)
-
-        await broadcaster.process([_discovery_event()], now=clock())
-        clock.advance(60)
-        await broadcaster.process([_discovery_event()], now=clock())
-
-        assert "Sent at" in sender.calls[0]["text"]
-        assert "Newer alert, same movie" not in sender.calls[0]["text"]
-        assert "Newer alert, same movie" in sender.calls[1]["text"]
-    finally:
-        i18n.set_language("ar")
-
-
-def test_digest_names_the_time_it_was_sent():
-    i18n.set_language("ar")
-    try:
-        text = strings.discovery_digest(
-            "Madinaty", 2, ["a", "b"], "vox", sent_at="21:30"
-        )
-        assert "اتبعت الساعة 9:30 م" in text
     finally:
         i18n.set_language("ar")
 

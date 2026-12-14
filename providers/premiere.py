@@ -73,7 +73,7 @@ _FALLBACK_BRANCHES = (
     Branch("5", "Cima Arkan", "premiere"),
 )
 
-#: Re-reading the listing is cheap, but discovery asks every branch in one
+#: Re-reading the listing is cheap, but callers ask every branch in one
 #: pass.  Within this window a forced read still shares the first response.
 _LISTING_FORCE_MIN_AGE = 90.0
 
@@ -420,7 +420,7 @@ class PremiereProvider(CinemaProvider):
         """A whole-day snapshot shared by every branch (one cached batch).
 
         ``force_refresh`` only matters when the cached snapshot has expired;
-        discovery must not fan out one request per movie on every pass.
+        callers must not fan out one request per movie on every pass.
         """
 
         snapshot = await self._day_snapshot(date)
@@ -550,7 +550,7 @@ class PremiereProvider(CinemaProvider):
             cached = await self.cache.get_json(key, ttl=ttl)
             if cached:
                 return str(cached)
-        # Discovery builds a whole-day snapshot with one request per movie.  A
+        # Building a whole-day snapshot reads one request per movie.  A
         # lock keeps those parallel calls from each re-reading the bundle.
         async with self._token_lock:
             if not force_refresh:
@@ -792,7 +792,7 @@ class PremiereProvider(CinemaProvider):
         return showtimes
 
     async def _day_snapshot(self, date: str) -> list[Showtime]:
-        """Every movie's sessions on *date*, all branches, shared by discovery.
+        """Every movie's sessions on *date*, across all branches.
 
         The response for one movie already covers all five branches, so five
         branch overviews cost one batch instead of five.  A partial batch is

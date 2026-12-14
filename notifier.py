@@ -1,4 +1,4 @@
-"""Telegram delivery: one shared limiter for watch alerts and broadcasts."""
+"""Telegram delivery: one shared limiter for every watch alert."""
 
 from __future__ import annotations
 
@@ -694,4 +694,3 @@ class Notifier:
 
     async def _deactivate(self, telegram_id: int) -> None:
         await self.db.deactivate_watches_for_telegram(telegram_id)
-        await self.db.deactivate_subscription_for_telegram(telegram_id)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from keyboards import (
     branch_keyboard,
-    branches_filter_keyboard,
     main_menu_keyboard,
     movie_keyboard,
     search_keyboard,
@@ -66,11 +65,6 @@ def test_new_day_watch_keyboard_keeps_the_mode_editor():
     )
     mode_callbacks = [button.callback_data for row in modes.inline_keyboard for button in row]
     assert "w:mode:7:new_date" in mode_callbacks
-
-
-def test_branches_filter_keyboard_marks_selected_dict():
-    branches = [{"id": "a", "name": "فرع أ"}]
-    assert _texts(branches_filter_keyboard(branches, ["vox:a"]))[0].startswith("✅")
 
 
 def test_showtime_keyboard_accepts_dicts_and_models():

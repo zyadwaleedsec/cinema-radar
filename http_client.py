@@ -1,6 +1,6 @@
 """Shared async HTTP client with pacing, conditional requests and protection.
 
-All upstream requests (watcher, discovery, CLI) go through this module.  It
+All upstream requests (watcher, CLI, UI) go through this module.  It
 implements the strict rules from the brief:
 
 * one persistent client, gzip, realistic UA;

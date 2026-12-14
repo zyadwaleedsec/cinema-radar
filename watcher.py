@@ -1061,8 +1061,8 @@ class Watcher:
                 if self.notifier is not None:
                     await self.notifier.send_watch_alert(watch, event)
             except UserBlocked:
-                # The notifier already deactivated this user's watches and
-                # subscription.  Skip the rest of their events quietly.
+                # The notifier already deactivated this user's watches.  Skip
+                # the rest of their events quietly.
                 logger.info(
                     "User %s blocked the bot; watch alert skipped", watch.get("telegram_id")
                 )

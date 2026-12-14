@@ -9,7 +9,7 @@ Three rules keep this predictable:
 
 1. ``i18n.set_language(lang)`` is called once per update by the middleware,
    after loading the user's stored language.
-2. Background work (alerts, digests, admin notices) wraps each recipient in
+2. Background work (alerts, admin notices) wraps each recipient in
    ``with i18n.use(lang):`` so one task can never leak its language into the
    next.
 3. The default is Arabic, which keeps legacy tests and any pre-language user

@@ -344,7 +344,7 @@ async def test_picker_goes_straight_home_even_for_existing_users(db, test_settin
 async def test_language_change_from_settings_returns_to_settings(db, test_settings):
     from handlers import language
 
-    user = await db.get_or_create_user(8)
+    await db.get_or_create_user(8)
     await db.mark_user_onboarded(8)
     await db.record_user_consent(8, "ar", test_settings.free_watch_limit, 1)
     await db.set_user_language(8, "ar")
@@ -379,9 +379,7 @@ async def test_language_change_from_settings_returns_to_settings(db, test_settin
         for button in row
         if button.callback_data
     }
-    assert {"set:disc", "set:lang", "set:advanced"} <= callbacks
-    sub = await db.get_subscription(int(user["id"]))
-    assert sub is None or sub["active"] == 0
+    assert {"set:lang", "del:ask", "menu:home"} <= callbacks
     i18n.set_language("ar")
 
 
@@ -486,6 +484,6 @@ def test_version_is_shown_to_users():
     i18n.set_language("en")
     try:
         assert version.__version__ in strings.version_line()
-        assert version.__version__ in strings.settings_text(True, "en")
+        assert version.__version__ in strings.settings_text("en")
     finally:
         i18n.set_language("ar")

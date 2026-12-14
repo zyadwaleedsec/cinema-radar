@@ -45,8 +45,6 @@ cinema-radar/
 ├── http_client.py          # shared client, token bucket, ETag, backoff, breaker
 ├── scheduler.py            # per-target heap with adaptive jittered intervals
 ├── watcher.py              # coalescing, diff, confirm, alert dispatch
-├── discovery.py            # baseline, diff, flap window, exactly-once events
-├── broadcaster.py          # grouped fan-out queue, daily cap
 ├── notifier.py             # Telegram sender (global + per-chat limits)
 ├── imax.py                 # local IMAX-film matcher (Wikipedia snapshot)
 ├── tmdb.py                 # TMDB title/year lookup, posters and localised copy
@@ -99,7 +97,7 @@ cinema-radar/
 | --- | --- |
 | `logo.svg` | source of truth — 2048×2048, all text outlined to paths, no external references |
 | `logo-512.png` | chat/social previews and lightweight embeds |
-| `logo-1024.png` | general raster use and multi-movie digest card artwork |
+| `logo-1024.png` | general raster use and social previews |
 | `logo.png` (2048) | high-DPI screens |
 | `logo-4096.png` | master export; README header |
 
@@ -171,7 +169,7 @@ Copy uses one editorial shape everywhere:
 - **Arabic** — warm Egyptian dialect, short lines, no heavy MSA phrasing.
 - **English** — concise American English and sentence case.
 - **Stability** — copy changes must not alter flows, callback data or dynamic
-  values. Tests pin a few phrases (seat and watch counts, digest wording, times
+  values. Tests pin a few phrases (seat and watch counts, alert wording, times
   and the English welcome line), so keep those anchors intact.
 
 ### UI vocabulary and screen rules
@@ -353,31 +351,15 @@ If the page format is unexpected, the bot logs it, alerts the admin and keeps
 running on cached data. A small fallback branch list is used if `/cinemas`
 cannot be read.
 
-### Future dates
+### New booking days
 
-VOX returns one day per showtimes request. Discovery reads the default day
-page once per branch per interval (default one minute), then rotates through
-a bounded number of future dates (`DISCOVERY_FUTURE_DATES`, default 4). The
-state remembers which dates were already recorded:
-
-- a newly listed date is scanned immediately and alerts on its first scan;
-- a date that was listed before this feature existed is scanned once as a
-  silent baseline, so deploying the feature cannot re-announce months of
-  pre-sales;
-- every later pass rescans a rotating pair of recorded dates, so
-  `NEW_MOVIE`/`NEW_SHOWTIMES` on a future date are still discovered;
-- each recorded day also keeps its canonical hall types, so a format that
-  appears later produces one `NEW_FORMAT_OPENED` card. The first read of a day
-  is a silent baseline, a brand-new day is covered by `NEW_DATE_OPENED`, and
-  formats that only arrived with a new movie are left to `NEW_MOVIE`. VOX and
-  Premiere expose reliable per-session names; Renaissance does not;
-- dates whose sessions are listed but still have no booking link are rescanned
-  first, because that is where a booking opening is most likely. One slot per
-  pass is reserved for a fully bookable date so normal rescans never starve.
-
-The date set comes from the overview request discovery already makes; each
-selected day costs one day-page request, and `DISCOVERY_FUTURE_DATES=0` turns
-the extra scans off.
+A new-day watch follows the branch's date strip. The watcher expands the listed
+days into ordinary targets and refreshes the date list at most once per
+`ALL_DATES_REFRESH` (two minutes; VOX overrides this with its own
+`dates_refresh` of 20 seconds). When a date appears that the watch has not seen,
+the watcher emits one `NEW_DATE_OPENED` alert for that watch. There is no
+background discovery scan: only branches and dates tied to a user's watch are
+fetched, and dates nobody watches produce no alert.
 
 ---
 
@@ -388,16 +370,16 @@ Renaissance runs alongside VOX and Premiere by default
 same bot against only
 [`rnscinemas.com`](https://rnscinemas.com). The provider lives in
 `providers/renaissance.py` and implements the same `CinemaProvider` contract,
-so the watcher, scheduler, cache, alerts and discovery need no changes.
+so the watcher, scheduler, cache and alerts need no changes.
 
 ### Multi-cinema
 
 `ProviderRegistry` holds one `CinemaProvider` per enabled cinema. The add and
 search flows show a cinema picker (`🎬`) first when more than one cinema is
 enabled, then the existing branch → date → movie → showtime steps. Branch ids
-are unique across the shipped providers, so branch filters, discovery state and
-deep links are keyed `provider:<branch>`. Legacy `?start=b<branch>` deep links
-and pre-migration branch filters default to VOX.
+are unique across the shipped providers, so branch filters and deep links are
+keyed `provider:<branch>`. Legacy `?start=b<branch>` deep links and
+pre-migration branch filters default to VOX.
 
 When a search term matches a coming-soon title, the date picker starts at that
 title's first screening day instead of "today": the provider's coming-soon page
@@ -509,12 +491,12 @@ grouped by cinema and already contains all five branches, so:
   coalescing by `provider:date:movie`, not `provider:branch:date:movie`;
 - the response is cached by movie+date (`movie_showtimes_key`) and the
   branch filter is applied in memory;
-- discovery's branch overview shares a single daily snapshot
-  (`day_snapshot_key`): one request per movie playing that day (~19),
-  cached for `PREMIERE_SNAPSHOT_TTL` (10 minutes). A partial snapshot raises
-  rather than committing half a day, which would trigger false "session
-  disappeared" alerts. Branch overviews read this snapshot instead of
-  refetching per branch.
+- the day snapshot (`day_snapshot_key`) shares a single read per movie and day
+  (~19 requests): one request per movie playing that day, cached for
+  `PREMIERE_SNAPSHOT_TTL` (10 minutes). A partial snapshot raises rather than
+  committing half a day, which would trigger false "session disappeared"
+  alerts. Branch overviews read this snapshot instead of refetching per
+  branch.
 
 `get_showtimes()` without a `movie_id` returns an empty list instead of
 firing a whole-day fan-out; every bot call path supplies the movie.
@@ -710,118 +692,34 @@ new-day watch never shows the block or fetches for it. A failed read produces
 an honest "couldn't read it" line; an empty today produces "nothing today" —
 neither carries session buttons.
 
-Discovery reuses the same client, cache and breaker, and by default confirms a
-change by re-reading the provider cache
-(`DISCOVERY_CONFIRM_NETWORK=false`), so it does not create a second upstream
-request. Coming Soon is refreshed at most once per `COMING_SOON_INTERVAL`
-(default one hour), and movie details are cached for a week. When one cycle
-produces several updates for the same branch they ship as a single digest with
-at most six update cards; any remainder is summarised as "and N more updates"
-(`MAX_DIGEST_EVENTS`, chosen to stay well below the photo-caption limit). Each
-card gives the movie its own title line, then the opened day, screening day,
-showtimes and format on separate lines, with a blank line between facts and a
-wider gap between cards.
-Discovery gives each branch a fresh overview plus a rotating set of four future
-days every minute (10% jitter), so a listing appears within seconds to a minute
-rather than waiting on a five-minute cycle. VOX overrides the full-scan cadence
-with `scan_interval` (one minute). Confirmation re-reads the
-provider cache by default, so it adds neither an upstream request nor a wait;
-`DISCOVERY_CONFIRM_NETWORK=true` opts into a real second request and its
-settling delay. Movie details for a batch are fetched concurrently, one page
-per distinct film, so a digest is not held back by one detail page at a time.
-VOX adds a probe between full scans. The branch page carries the complete date
-strip, so discovery reads that one page every 20 seconds and compares its dates
-and first-day movies with the stored state. A difference escalates to the full
-scan immediately and reuses the page just downloaded; unchanged probes read no
-future day pages. Providers without a `probe_interval` keep the plain cycle.
+The watcher is the only background sender. It confirms a change with a second
+read, sends only events belonging to a watch the user created, and applies the
+per-watch cooldown and dedupe key described above. There is no subscriber list,
+digest queue, delivery mode, public channel or discovery card.
 
-`MAX_DIGEST_CHARS` stops the list even earlier when titles or time lists are
-long, so the header and footer always fit a 1024-character photo caption. Each
-showtime line also caps at six visible times, and every line names the screen
-format (`_event_formats`: the two most premium formats the day covers, with an
-ellipsis when more exist). The per-user daily cap is 300 messages, with a
-per-cinema share of 150 so one chain cannot starve the others. Before sending
-a batch, branches are interleaved by provider, starting with the cinema that has
-sent the fewest messages to that user today. A digest that covers several movies uses the bot
-logo (`assets/logo-1024.png`, the only artwork shipped in the image) as its
-photo instead of the first film's poster, so no single title appears to own the
-alert; several updates about one movie keep that movie's poster. The digest
-stores each movie's
-branch, date, every showtime seen, artwork and booking URL as JSON in
-`discovery_actions.payload`; tapping "watch a movie" therefore creates the
-watch locally instead of fetching showtimes again. A single-movie card also
-shows a short synopsis line (220 characters, cut at a word boundary), the IMAX
-verdict when it is known, and a **Watch trailer** button next to the movie and
-watch buttons. Multi-movie digests stay compact and keep those extras off.
-
-To keep one cinema from repeating itself, a movie's schedule updates at the
-same branch are announced at most once per `DISCOVERY_MOVIE_COOLDOWN` (six
-hours by default). Cinemas publish a new booking day in waves — a partial
-schedule first, the full one later — and every wave used to send another
-near-identical "new showtimes" card for the same film and cinema. The suppressed
-waves are still recorded in the branch state, so they are not announced late;
-a different film at that cinema alerts normally.
-
-Users choose how discovery cards arrive from **Settings → Advanced → Delivery**:
-`instant` (default) or `hourly`. Watch alerts are always instant; the setting
-only affects discovery. Deferred cards are stored as JSON in
-`discovery_queue` (one row per event, joined to its subscription), so a deploy
-or restart inside the window does not lose them. A worker checks the queue
-every `DELIVERY_FLUSH_SECONDS` and sends one digest per subscriber when it is
-due. The queue keeps rows for three days at most, then the maintenance pass
-removes them. The removed `daily` option falls back to `hourly` once; an
-explicit choice is never rewritten afterwards.
-
-A film's first showtime at several branches would otherwise produce one
-`NEW_MOVIE` card per branch within minutes. Instant subscribers therefore wait
-`MOVIE_OPEN_GROUP_SECONDS` (30 seconds) for that event kind only: branches that
-list the film inside the window are merged into one card that names the cinema
-and every branch ("started in 5 branches"), with the movie page and a watch
-button for the first branch. A single-branch opening still ships the normal
-card at the end of the window. Independent of the mode, one movie can generate
-at most `MOVIE_ALERT_DAILY_LIMIT` (three) discovery cards per user per day,
-counted from `alert_log`; this stops a rolling release from filling the chat.
-
-The state also records which sessions already carry a usable booking link
+The watcher records which sessions already carry a usable booking link
 (`bookable`, plus the dates whose booking state is fully known in
 `bookable_dates`). VOX lists a pre-sale session as a grey placeholder long
 before it can be booked, so the movie, date and showtime sets do not change
 when sales start; the link is the only signal. A link only counts when the
 session also reports `AVAILABLE`: VOX can attach a link to a `SOLD_OUT`
 session, which opens a full seat map and must never become a "booking just
-opened" card. Such links are kept in the refund history but are not announced;
+opened" alert. Such links are kept in the refund history but are not announced;
 when the session later turns `AVAILABLE` the event is reported as returned
-seats. Usable openings are grouped per film and day ("Booking just opened"),
-and the watcher applies the same rule to a watched session. Subscribers with
-only new-showtime alerts enabled receive it too, and it shares the opening's
-dedupe key. Dates that predate this field are baselined silently on their first
-scan, so upgrading does not send a card for every session that is already on
+seats. Dates that predate this field are baselined silently on their first
+scan, so upgrading does not send an alert for every session that is already on
 sale.
 
-That quick watch covers the whole movie on the alert's day
-(`scope="movie"`, `showtime="*"`, `hall_type="*"`, expiring at 23:59 local), not
-one screening, so a later seat return or a new hall is still covered. Before
-sending, the broadcaster skips an event for any subscriber who already has an
-active watch for the same provider, branch, movie and date whose alert mode
-would deliver it: this removes the near-duplicate message the watcher and
-discovery used to send together, while a seats-only watch still lets new-movie
-news through. A format filter is matched against **every** session in the
-event, not only the earliest one used for display, and a watch in another
-format no longer suppresses the alert. All subscriber watches are loaded in one
-bulk query per cycle.
-Every alert also carries a public link button: a single-movie alert points at
-that movie's page on the cinema site, while a digest points at the branch page
-(Premiere falls back to its now-showing listing). When an alert covers several
-screenings of the same film at one cinema, the main button opens the branch's
-own day page instead of deep-linking to one session and hiding the rest, and
-each named session also gets its own exact booking button. The exact booking
-link is kept as the only button for single-session alerts. The branch page is built
-from the alert's own provider, so a stale movie provider can never send a VOX
-card to another cinema. The same rule applies to watch alerts and discovery
-cards. Renaissance URLs are rewritten to the reader's language, and the link is
-assembled from the slug/id we already hold and is never fetched by the bot. The
-stop button switches all movie alerts off, states the scope plainly and offers
-a one-tap undo.
+Every alert carries one or more public link buttons: a single-session watch
+points at that session's booking page, while a movie/day watch points at the
+branch's own day page and adds one exact booking button per usable session. When
+an alert covers several screenings of the same film at one cinema, the main
+button opens the branch's own day page instead of deep-linking to one session
+and hiding the rest. The branch page is built from the watch's own provider, so
+a stale movie provider can never send a VOX card to another cinema. Renaissance
+URLs are rewritten to the reader's language, and the link is assembled from the
+slug/id we already hold and is never fetched by the bot. The manage button opens
+that watch's settings, where alerts can be changed or the watch removed.
 
 The cross-cinema window watch ("All cinemas") stores one `scope="movie"` row
 per branch that has the movie, all sharing a `group_id` so the watch limit
@@ -899,16 +797,15 @@ falls back to a text message.
 
 Similar cards can arrive back to back for one film (a booking opening, then a
 new day, then a seat return), and a reader must never mistake the newest one for
-a repeat. Every watch card and single-movie discovery card ends with
-**"إشعار الساعة 9:15 م"** / *"Alert sent at 9:15 PM"*, and digests carry the same
-stamp under the header. Every delivered alert is stored in `alert_log`
-(`telegram_id`, provider, movie, kind, UTC `sent_at`). When an alert about the
-same movie was sent to that user inside `ALERT_FOLLOWUP_WINDOW` (12 hours by
-default), the card opens with **"🔁 إشعار جديد عن نفس الفيلم — آخر إشعار كان
-الساعة ..."** so the new information is explicit rather than looking like the
-previous message arrived twice. Watch alerts use the same table, so a discovery
-card followed by a watch alert for that film is marked too. The log is pruned
-with the watcher's maintenance pass and deleted with the user.
+a repeat. Every watch card ends with **"إشعار الساعة 9:15 م"** / *"Alert sent at
+9:15 PM"*. Every delivered alert is stored in `alert_log` (`telegram_id`,
+provider, movie, kind, UTC `sent_at`). When an alert about the same movie was
+sent to that user inside `ALERT_FOLLOWUP_WINDOW` (12 hours by default), the card
+opens with **"🔁 إشعار جديد عن نفس الفيلم — آخر إشعار كان الساعة ..."** so the new
+information is explicit rather than looking like the previous message arrived
+twice. Watch alerts are the only writers, so a watch alert for a film that had
+an earlier alert is marked too. The log is pruned with the watcher's
+maintenance pass and deleted with the user.
 
 IMAX matching reads a local JSON snapshot and adds no VOX requests. TMDB is
 contacted only when a film has an IMAX screening and its title is not already in
@@ -928,7 +825,6 @@ from `.env`. Secrets are only read from the environment.
 | `DONATION_PHONE` | — | Shared manual donation account (never hard-coded) |
 | `DONATION_VODAFONE` | `DONATION_PHONE` | Vodafone Cash account shown to users |
 | `DONATION_INSTAPAY` | `DONATION_PHONE` | InstaPay number or address shown to users |
-| `CHANNEL_ID` | empty | Optional public channel for discovery posts |
 | `BOT_USERNAME` | empty | Bot @username for deep links; filled at startup |
 | `UI_RENDERER` | `classic` | `classic` = HTML + buttons, `auto` = rich with classic fallback, `rich` |
 | `DB_PATH` | `cinemaradar.sqlite3` | SQLite file |
@@ -975,13 +871,6 @@ from `.env`. Secrets are only read from the environment.
 | `CACHE_POSTER_TTL` | `2592000` | TMDB poster cache TTL (30 days; misses retry after 1 day) |
 | `ALL_DATES_MAX` | `30` | Technical cap on days expanded per all-days watch |
 | `ALL_DATES_REFRESH` | `120` | Seconds between branch date-list refreshes (VOX uses 20) |
-| `DISCOVERY_INTERVAL` | `60` | Per-branch discovery interval (VOX overrides with 60) |
-| `DISCOVERY_DAILY_CAP` | `300` | Max discovery messages per user/day |
-| `DISCOVERY_PROVIDER_CAP` | `150` | Max discovery messages per user per cinema/day |
-| `DISCOVERY_FLAP_WINDOW` | `1800` | Ignore items that flap within this window |
-| `DISCOVERY_MOVIE_COOLDOWN` | `10800` | Minimum gap between schedule cards for one movie at one cinema (3 h) |
-| `DISCOVERY_FUTURE_DATES` | `4` | Future day pages read per branch/pass; set `0` to disable |
-| `COMING_SOON_INTERVAL` | `1800` | How often `/movies/comingsoon` is refreshed |
 | `CACHE_COMING_SOON_TTL` | `1800` | Coming Soon listing cache TTL |
 | `CACHE_MOVIE_DETAILS_TTL` | `604800` | Duration/rating/language/synopsis/trailer cache (7 days) |
 | `PREBOOK_DATES_TTL` | `10800` | How often Renaissance pre-book dates are re-scanned (3 h) |
@@ -992,31 +881,20 @@ from `.env`. Secrets are only read from the environment.
 | `USER_RATE_LIMIT_PER_MINUTE` | `20` | Anti-spam bot actions/user/minute |
 | `TELEGRAM_RATE_PER_SECOND` | `25` | Global Telegram send rate |
 | `TELEGRAM_PER_CHAT_PER_SECOND` | `1` | Per-chat send rate |
-| `BROADCAST_LOG_DAYS` | `90` | Days of broadcast keys kept for duplicate suppression |
 | `MAINTENANCE_INTERVAL_HOURS` | `6` | Hours between database maintenance passes |
-| `DISCOVERY_ALERT_DAYS` | `30` | Days of per-user discovery counters kept |
 | `VACUUM_DAYS` | `7` | Minimum days between full `VACUUM` runs |
 | `CACHE_SWEEP_HOURS` | `168` | Hours between cache prunes; entries untouched for a week are dropped |
-| `DISCOVERY_DIGEST_HOUR` | `21` | Local hour of the daily discovery digest |
-| `MOVIE_OPEN_GROUP_SECONDS` | `30` | How long a new-movie card waits for other branches |
-| `MOVIE_ALERT_DAILY_LIMIT` | `3` | Discovery cards one movie may send a user per day |
-| `DELIVERY_FLUSH_SECONDS` | `15` | Seconds between deferred discovery queue checks |
 | `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening |
-| `HTTP_INCIDENT_GRACE` | `90` | Quiet seconds before an outage recovery notice || `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
+| `HTTP_INCIDENT_GRACE` | `90` | Quiet seconds before an outage recovery notice |
+| `CIRCUIT_PAUSE_MIN` / `MAX` | `120` / `240` | Breaker pause range |
 | `CIRCUIT_PROBE_TIMEOUT` | `20` | Seconds before a stuck half-open probe is retried |
 | `BACKOFF_GLOBAL_MAX` | `8.0` | Maximum AIMD multiplier |
 | `CACHE_*_TTL` | see `.env.example` | Static/listings/showtimes/stale TTLs |
 
-Discovery alerts are created automatically for new users and their preferences
-are stored on the same `subscriptions` row. Saving the branch preference copies
-the existing `active` value; only the dedicated toggle in Settings writes
-`active = 1`, so adjusting a filter can never quietly start sending alerts.
-Filters chosen while the feature is off are kept and take effect when the user
-turns it on. Event types are no longer a user filter: every subscription
-receives every kind, while each watch's own alert mode still controls what that
-watch sends. Hall type is not a subscription filter either: every alert reaches
-every format, and any `hall_type` left by an older version is ignored and
-cleared the next time the user saves a preference.
+Alerts are opt-in per watch: creating a watch is the only way to start
+receiving messages. There is no account-wide alert subscription, delivery
+mode, branch filter or discovery preference to configure. Each watch's own
+alert mode controls what that watch sends.
 
 ---
 
@@ -1035,8 +913,7 @@ TMDB is optional and serves two unrelated jobs behind `TMDB_READ_TOKEN`:
    It is not the source of truth: TMDB's `imax` keyword marks screenings, not
    films shot with IMAX cameras.
 2. **Official posters** - `posters.py` resolves a cached TMDB image URL for every
-   movie card and alert, including discovery alerts and public-channel posts
-   (resolved by `Broadcaster`). Cinema-scraped poster URLs are stripped at the
+   movie card and watch alert. Cinema-scraped poster URLs are stripped at the
    provider boundary, and existing watch rows containing VOX/Renaissance image
    URLs are cleared on startup. With no token, the bot sends text-only cards.
 
@@ -1122,7 +999,6 @@ Edit `.env`:
 - `ADMIN_ID` — your numeric id (from [@userinfobot](https://t.me/userinfobot))
 - `DONATION_PHONE` - shared Vodafone Cash / InstaPay account shown to users
 - `DONATION_VODAFONE` / `DONATION_INSTAPAY` - optional per-method overrides
-- `CHANNEL_ID` — optional public channel
 - `BOT_USERNAME` — optional @username for deep links (filled from `bot.me()` at startup)
 - `UI_RENDERER` — `classic` (default), `auto` or `rich`
 - `HTTP_IMPERSONATE=chrome124` — recommended for VOX
@@ -1252,9 +1128,8 @@ if you rely on alerts overnight.
   on its own schedule, so alert detection is never served from stale data.
 - SQLite runs in WAL mode with a 20 MB page cache, memory temp storage and a
   5-second busy timeout. A maintenance task runs every
-  `MAINTENANCE_INTERVAL_HOURS`: it prunes discovery alert counters older than
-  `DISCOVERY_ALERT_DAYS`, checkpoints the WAL, and vacuums at most once every
-  `VACUUM_DAYS` (the last vacuum date is stored in `bot_meta`).
+  `MAINTENANCE_INTERVAL_HOURS`: it checkpoints the WAL and vacuums at most once
+  every `VACUUM_DAYS` (the last vacuum date is stored in `bot_meta`).
 - Top-level menu callbacks are acknowledged before any rendering, so a slow
   cache build cannot leave the button spinning.
 - A dedicated cache job runs every `CACHE_SWEEP_HOURS` (weekly by default). It
@@ -1269,12 +1144,12 @@ if you rely on alerts overnight.
 - Secrets live only in `.env`; `.env` is git-ignored.
 - SQL is parameterized; callback data and user input are validated.
 - Telegram errors are handled without leaking tracebacks to users.
-- Stored data is minimal: `telegram_id`, language, watches, subscription
-  filters, supporter flag, donations (method, amount, note, proof reference),
-  and feedback text (with username only inside feedback rows).
-- `/delete_me` deletes the user row, watches, subscriptions, feedback, donations
-  and proof references from the bot's database; messages and photos already
-  delivered in Telegram remain in the chat. Only anonymous counters (no
+- Stored data is minimal: `telegram_id`, language, watches, supporter flag,
+  donations (method, amount, note, proof reference), and feedback text (with
+  username only inside feedback rows).
+- `/delete_me` deletes the user row, watches, legacy discovery rows, feedback,
+  donations and proof references from the bot's database; messages and photos
+  already delivered in Telegram remain in the chat. Only anonymous counters (no
   personal data) remain.
 - Card numbers, bank details and seat maps are never requested or stored.
   Free-text donation notes and feedback are stored as written, so a phone number
@@ -1315,6 +1190,5 @@ authentication, access booking or seat-map pages, or automate purchases.
 | Bot starts but no alerts | Check `/status`: VOX state, last success, breaker and affected watches. While an outage is open, alerts are paused on purpose |
 | Breaker stays open | VOX is blocking or down; wait for the pause and check logs |
 | `database is locked` | Only one bot process should use the same SQLite file |
-| Discovery sends nothing | First run stores a baseline by design; new items appear later |
 
 Logs are structured JSON on stdout, which works well with `journalctl`.

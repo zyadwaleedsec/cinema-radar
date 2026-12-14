@@ -1,4 +1,4 @@
-"""Typed domain models shared by providers, watcher, discovery and the bot."""
+"""Typed domain models shared by providers, watcher and the bot."""
 
 from __future__ import annotations
 
@@ -53,8 +53,8 @@ def format_key(value: object) -> str:
     """Normalise a provider hall/experience label to a canonical key.
 
     VOX writes ``Standard``, ``MAX`` and ``IMAX`` in title case, while the
-    subscription filter may have been stored in any case.  Centralising the
-    mapping keeps the filter, the buttons and the alert text in sync.
+    settings may have been stored in any case.  Centralising the mapping
+    keeps the buttons and the alert text in sync.
     """
 
     text = str(value or "").strip().upper()
@@ -213,93 +213,6 @@ class WatchEvent:
     #: The session was already bookable in an earlier poll.  A booking link
     #: that reappears is then refunded seats, not a first-time opening.
     reopened: bool = False
-
-
-@dataclass(frozen=True)
-class DiscoveryEvent:
-    kind: str  # NEW_MOVIE | NEW_DATE_OPENED | NEW_SHOWTIMES | UPCOMING_MOVIE | NEW_FORMAT_OPENED
-    branch: Branch
-    movie: Movie
-    date: str | None = None
-    showtime: Showtime | None = None
-    booking_url: str | None = None
-    event_key: str = ""
-    times: tuple[str, ...] = ()
-    released: bool = False
-    #: Every session this event is about.  ``showtime`` is the earliest one for
-    #: display; a format filter must be able to see the rest (the earliest
-    #: session is often Standard even when a MAX one exists).
-    sessions: tuple[Showtime, ...] = ()
-    #: Canonical hall types that just appeared on a day that already existed.
-    formats: tuple[str, ...] = ()
-    #: Formats that were already on that day before the new ones opened.
-    previous_formats: tuple[str, ...] = ()
-    #: Unix time the discovery scan detected this event.  Used only to log the
-    #: end-to-end alert latency; 0 means the producer did not record it.
-    detected_at: float = 0.0
-    #: The session was already bookable before this link appeared again, so the
-    #: alert is about refunded seats rather than a first-time booking opening.
-    reopened: bool = False
-
-    def to_dict(self) -> dict[str, Any]:
-        """A JSON-safe snapshot used by the deferred discovery queue."""
-
-        return {
-            "kind": self.kind,
-            "branch": asdict(self.branch),
-            "movie": asdict(self.movie),
-            "date": self.date,
-            "showtime": self.showtime.to_dict() if self.showtime is not None else None,
-            "booking_url": self.booking_url,
-            "event_key": self.event_key,
-            "times": list(self.times),
-            "released": self.released,
-            "sessions": [session.to_dict() for session in self.sessions],
-            "formats": list(self.formats),
-            "previous_formats": list(self.previous_formats),
-            "detected_at": self.detected_at,
-            "reopened": self.reopened,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> DiscoveryEvent:
-        """Rebuild a queued event; unknown future fields are ignored."""
-
-        branch_data = data.get("branch") or {}
-        movie_data = data.get("movie") or {}
-        showtime_data = data.get("showtime")
-        return cls(
-            kind=str(data.get("kind") or ""),
-            branch=Branch(
-                **{
-                    key: branch_data.get(key)
-                    for key in Branch.__dataclass_fields__
-                    if key in branch_data
-                }
-            ),
-            movie=Movie(
-                **{
-                    key: movie_data.get(key)
-                    for key in Movie.__dataclass_fields__
-                    if key in movie_data
-                }
-            ),
-            date=data.get("date"),
-            showtime=Showtime.from_dict(showtime_data) if showtime_data else None,
-            booking_url=data.get("booking_url"),
-            event_key=str(data.get("event_key") or ""),
-            times=tuple(data.get("times") or ()),
-            released=bool(data.get("released")),
-            sessions=tuple(
-                Showtime.from_dict(session) for session in data.get("sessions") or ()
-            ),
-            formats=tuple(str(item) for item in data.get("formats") or ()),
-            previous_formats=tuple(
-                str(item) for item in data.get("previous_formats") or ()
-            ),
-            detected_at=float(data.get("detected_at") or 0.0),
-            reopened=bool(data.get("reopened")),
-        )
 
 
 def showtime_map(showtimes: Iterable[Showtime]) -> dict[str, Showtime]:

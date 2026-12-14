@@ -9,6 +9,47 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.7.0] - 2026-12-15
+
+### Removed
+
+- **Movie and showtime discovery alerts are gone.** The bot no longer sends
+  unsolicited alerts about new movies, new dates, new showtimes or Coming Soon
+  titles, and no longer posts to a public channel. Every message now belongs to
+  a watch the user created. The discovery job, broadcaster queue and their
+  handler module were deleted, along with the automatic subscription created
+  during onboarding.
+- **The Advanced settings screen is gone.** «امسح بياناتي» now sits on the main
+  Settings screen next to the language button. Old `set:disc`,
+  `set:advanced`, `set:delivery`, `set:branches`, `fb:*`, `dl:*`, `ds:*`,
+  `dw:*` and `dwm:*` buttons still answer with a short "feature removed"
+  message instead of failing silently.
+- `CHANNEL_ID`, every `DISCOVERY_*` setting, `BROADCAST_LOG_DAYS`,
+  `DISCOVERY_ALERT_DAYS`, `MOVIE_ALERT_DAILY_LIMIT`, `MOVIE_OPEN_GROUP_SECONDS`
+  and `DELIVERY_FLUSH_SECONDS` were removed from configuration and
+  `.env.example`.
+- `/status` now reports the global upstream success/error state instead of
+  per-provider discovery metrics, and `/admin` no longer shows discovery
+  counters.
+
+### Changed
+
+- Onboarding no longer creates an alert subscription; consent completes setup
+  directly on the dashboard.
+- Help text, `/settings` and the README no longer mention turning on movie
+  alerts. The settings screen now contains language, data deletion and home.
+- `notifier.py` sends watch alerts only. The legacy `subscriptions`,
+  `known_state`, `broadcast_log`, `discovery_queue`, `discovery_alerts` and
+  `discovery_actions` tables remain in existing databases unused, like
+  `required_seats`; no destructive migration runs. `/delete_me` still clears
+  their user rows.
+
+### Fixed
+
+- Regression tests cover the removed modules, the simplified Settings screen,
+  the absence of discovery offers, onboarding without a subscription, and the
+  legacy-callback responder, while watch and new-day alerts remain covered.
+
 ## [5.6.1] - 2026-12-14
 
 ### Removed
@@ -1849,7 +1890,9 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.6.0...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.7.0...HEAD
+[5.7.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.6.1...v5.7.0
+[5.6.1]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.6.0...v5.6.1
 [5.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.5...v5.6.0
 [5.5.5]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.4...v5.5.5
 [5.5.4]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...v5.5.4

@@ -20,11 +20,9 @@ from aiogram.types import BotCommand, BotCommandScopeChat, ErrorEvent, MenuButto
 
 import i18n
 import strings
-from broadcaster import Broadcaster
 from cache import Cache
 from config import settings
 from db import Database
-from discovery import DiscoveryJob
 from feedback import FeedbackService
 from handlers import routers
 from http_client import HttpClient
@@ -137,26 +135,13 @@ async def run() -> None:
     provider = provider_objs[0]
     providers = ProviderRegistry(provider_objs)
     scheduler = Scheduler(settings, time.time)
-    broadcaster = Broadcaster(settings, db, sender, posters=posters, metadata=metadata)
     stats = StatsService(
         db,
         settings,
         http=http,
         cache=cache,
         scheduler=scheduler,
-        broadcaster=broadcaster,
     )
-    broadcaster.stats = stats
-    discovery = DiscoveryJob(
-        settings,
-        db,
-        cache,
-        providers,
-        broadcaster=broadcaster,
-        http=http,
-        on_admin_message=notifier.send_admin,
-    )
-    stats.discovery = discovery
     watcher = Watcher(
         settings,
         db,
@@ -189,7 +174,6 @@ async def run() -> None:
     dp["stats"] = stats
     dp["provider"] = provider
     dp["providers"] = providers
-    dp["discovery"] = discovery
     dp["imax"] = imax
     dp["http"] = http
     dp["notifier"] = notifier
@@ -262,30 +246,14 @@ async def run() -> None:
                 logger.exception("Watcher loop error")
             await asyncio.sleep(settings.watcher_tick)
 
-    async def discovery_loop() -> None:
-        while True:
-            try:
-                if settings.discovery_enabled:
-                    await discovery.run_once()
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception("Discovery loop error")
-            # Wake often enough to start branches the moment they are due; the
-            # loop itself is a cheap no-op while nothing is due.
-            await asyncio.sleep(10)
-
     async def maintenance_loop() -> None:
         # Let startup finish (cache load, first scan) before taking write and
         # checkpoint locks on the database.
         await asyncio.sleep(60)
         while True:
             try:
-                result = await db.run_maintenance(
-                    discovery_alert_days=settings.discovery_alert_days,
-                    vacuum_days=settings.vacuum_days,
-                )
-                if result["discovery_alerts_deleted"] or result["vacuumed"]:
+                result = await db.run_maintenance(vacuum_days=settings.vacuum_days)
+                if result["vacuumed"]:
                     logger.info("Database maintenance: %s", result)
             except asyncio.CancelledError:
                 raise
@@ -355,10 +323,8 @@ async def run() -> None:
             await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         except Exception:
             logger.exception("Could not register commands / menu button")
-        await broadcaster.start()
         await apply_watch_limits()
         tasks.append(asyncio.create_task(watcher_loop(), name="watcher-loop"))
-        tasks.append(asyncio.create_task(discovery_loop(), name="discovery-loop"))
         tasks.append(asyncio.create_task(stats_loop(), name="stats-loop"))
         tasks.append(asyncio.create_task(maintenance_loop(), name="maintenance-loop"))
         tasks.append(asyncio.create_task(cache_loop(), name="cache-loop"))
@@ -366,14 +332,10 @@ async def run() -> None:
         await watcher.sync_targets()
         logger.info("Cinema Radar started with %s active targets", len(scheduler))
         logger.info(
-            "Scan budget: %.1f req/s over %s connections; fast lane %ss; "
-            "discovery %ss; caps %s/user, %s/cinema",
+            "Scan budget: %.1f req/s over %s connections; fast lane %ss",
             settings.global_rate_limit,
             settings.max_connections,
             settings.poll_soon,
-            settings.discovery_interval,
-            settings.discovery_daily_cap,
-            settings.discovery_provider_cap,
         )
         await notifier.send_admin(lambda: strings.admin_started())
 
@@ -383,7 +345,6 @@ async def run() -> None:
         for task in tasks:
             with contextlib.suppress(asyncio.CancelledError):
                 await task
-        await broadcaster.stop()
         await http.close()
         await db.close()
         logger.info("Cinema Radar stopped.")

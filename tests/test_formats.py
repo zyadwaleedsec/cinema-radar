@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-from broadcaster import Broadcaster
 from keyboards import showtime_keyboard
 from models import (
     AVAILABLE,
-    CANONICAL_FORMATS,
-    Branch,
-    DiscoveryEvent,
-    Movie,
     Showtime,
     format_key,
     format_label,
 )
-from providers.base import PROVIDER_FORMATS, available_formats
 
 
 def _showtime(hall: str, time: str = "10:45") -> Showtime:
@@ -87,73 +81,3 @@ def test_selected_format_is_marked_and_can_be_cleared():
     labels = [button.text for row in keyboard.inline_keyboard for button in row]
     assert "✅ آيماكس IMAX (1)" in labels
     assert "fm:all" in _callback_data(keyboard)
-
-
-def test_subscription_hall_type_is_ignored():
-    # A value saved by an older version must not hide alerts for other halls:
-    # every format now reaches the subscriber.
-    event = DiscoveryEvent(
-        kind="NEW_SHOWTIMES",
-        branch=Branch("almaza", "Almaza"),
-        movie=Movie("HO1", "Avengers", "avengers"),
-        showtime=_showtime("Standard"),
-    )
-    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "IMAX"}
-    assert Broadcaster._filter_events(None, sub, [event]) == [event]
-
-    sub["hall_type"] = "MAX"
-    assert Broadcaster._filter_events(None, sub, [event]) == [event]
-
-
-def test_a_format_watch_does_not_hide_another_format():
-    standard = _showtime("Standard", "10:45")
-    event = DiscoveryEvent(
-        kind="NEW_SHOWTIMES",
-        branch=Branch("almaza", "Almaza"),
-        movie=Movie("HO1", "Avengers", "avengers"),
-        date="2026-12-20",
-        showtime=standard,
-        sessions=(standard,),
-    )
-    sub = {"branch_ids": "[]", "event_types": "[]", "hall_type": "*"}
-    watch = {
-        "provider": "vox",
-        "branch_id": "almaza",
-        "movie_id": "HO1",
-        "date": "2026-12-20",
-        "scope": "showtime",
-        "hall_type": "MAX",
-        "alert_mode": "all",
-    }
-
-    # The MAX watch cannot cover a Standard-only discovery event.
-    assert Broadcaster._filter_events(None, sub, [event], [watch]) == [event]
-
-
-def test_available_formats_unions_only_the_selected_cinemas():
-    renaissance = available_formats(["renaissance:citystars"], ["vox", "renaissance"])
-    assert "STANDARD" in renaissance
-    assert "DBOX" in renaissance
-    assert "IMAX" not in renaissance
-    assert "4DX" not in renaissance
-
-    vox = available_formats(["vox:almaza"], ["vox", "renaissance"])
-    assert "IMAX" in vox
-    assert "DBOX" not in vox
-
-    both = available_formats(["vox:almaza", "renaissance:citystars"], ["vox", "renaissance"])
-    assert "IMAX" in both and "DBOX" in both
-    assert both == tuple(key for key in CANONICAL_FORMATS if key in both)
-
-
-def test_available_formats_falls_back_to_every_enabled_cinema():
-    expected = set(PROVIDER_FORMATS["vox"]) | set(PROVIDER_FORMATS["renaissance"])
-    assert available_formats([], ["vox", "renaissance"]) == tuple(
-        key for key in CANONICAL_FORMATS if key in expected
-    )
-    # A branch prefix that is not enabled is ignored, keeping the result non-empty.
-    assert available_formats(["vox:almaza"], ["renaissance"]) == available_formats(
-        [], ["renaissance"]
-    )
-
-
