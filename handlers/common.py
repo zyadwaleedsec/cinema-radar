@@ -82,7 +82,14 @@ async def handle_deep_link(
         from handlers.watches import send_watch_detail_message
 
         await send_watch_detail_message(
-            message, db, settings, int(payload[1:]), telegram_id=telegram_id, metadata=metadata
+            message,
+            db,
+            settings,
+            int(payload[1:]),
+            telegram_id=telegram_id,
+            metadata=metadata,
+            provider=provider,
+            providers=providers,
         )
         return True
     if payload.startswith("b") and len(payload) > 1:

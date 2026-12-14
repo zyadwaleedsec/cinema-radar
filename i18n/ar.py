@@ -1379,35 +1379,11 @@ def watch_converted_new_day(branch: str, movie: str) -> str:
     )
 
 
-def availability_now(
-    sessions: list[tuple[str, str, str, int | None]],
-    status: str = "",
-    seats: int | None = None,
-    required_seats: int = 1,
-    scope: str = "showtime",
-    supports_seats: bool = True,
-    supports_seat_counts: bool = True,
+def _watching_promise(
+    scope: str, supports_seats: bool, supports_seat_counts: bool
 ) -> str:
-    """Current seat availability plus a promise to keep watching.
+    """The "we keep watching" line that closes every availability block."""
 
-    ``sessions`` is ``(time, hall, status, seats)`` per screening.  It is
-    appended to the "watch created" card so a new watch never feels like a
-    blind subscription: the user sees what is bookable right now and is told
-    that the watcher keeps running for new seats.
-    """
-
-    session_lines: list[str] = []
-    if sessions:
-        for time, hall, state, count in sessions[:6]:
-            session_lines.append(
-                f"🕐 {format_time(time)} · {esc(hall)} — {_session_state(state, count, required_seats)}"
-            )
-        if len(sessions) > 6:
-            session_lines.append(f"…و{_showtimes(len(sessions) - 6)} كمان")
-    elif status:
-        session_lines.append(_session_state(status, seats, required_seats))
-    else:
-        session_lines.append("مش قادرين نقرأ المتاح دلوقتي.")
     if scope == "movie_all_dates":
         promise = "هفضل مراقب كل الأيام المتاحة."
         if not supports_seats:
@@ -1432,11 +1408,132 @@ def availability_now(
             promise += "\nكراسي ترجع هتوصلك."
         else:
             promise += "\nكراسي جديدة أو حجز يفتح هتوصلك."
-    return _blocks(
-        "📊 <b>المتاح دلوقتي</b>",
-        _stack(*session_lines),
-        promise,
+    return promise
+
+
+def _availability_header(date: str = "") -> str:
+    header = "📊 <b>المتاح دلوقتي</b>"
+    return f"{header}\n📅 {relative_date(date)}" if date else header
+
+
+def _availability_session_line(
+    time: str, hall: str, state: str, count: int | None, required_seats: int
+) -> str:
+    return (
+        f"🕐 {format_time(time)} · {esc(hall)} — "
+        f"{_session_state(state, count, required_seats)}"
     )
+
+
+def availability_now(
+    sessions: list[tuple[str, str, str, int | None]],
+    status: str = "",
+    seats: int | None = None,
+    required_seats: int = 1,
+    scope: str = "showtime",
+    supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+    date: str = "",
+) -> str:
+    """Current seat availability plus a promise to keep watching.
+
+    ``sessions`` is ``(time, hall, status, seats)`` per screening.  It is
+    appended to the "watch created" card so a new watch never feels like a
+    blind subscription: the user sees what is bookable right now and is told
+    that the watcher keeps running for new seats.  ``date`` adds the day line
+    for screens that are not already tied to one visible date.
+    """
+
+    session_lines: list[str] = []
+    if sessions:
+        for time, hall, state, count in sessions[:6]:
+            session_lines.append(
+                _availability_session_line(time, hall, state, count, required_seats)
+            )
+        if len(sessions) > 6:
+            session_lines.append(f"…و{_showtimes(len(sessions) - 6)} كمان")
+    elif status:
+        session_lines.append(_session_state(status, seats, required_seats))
+    else:
+        session_lines.append("مش قادرين نقرأ المتاح دلوقتي.")
+    return _blocks(
+        _availability_header(date),
+        _stack(*session_lines),
+        _watching_promise(scope, supports_seats, supports_seat_counts),
+    )
+
+
+def availability_grouped(
+    groups: list[tuple[str, list[tuple[str, str, str, int | None]]]],
+    date: str = "",
+    required_seats: int = 1,
+    scope: str = "movie_all_dates",
+    supports_seats: bool = True,
+    supports_seat_counts: bool = True,
+) -> str:
+    """Availability for several branches on one day.
+
+    ``groups`` is ``(branch label, sessions)`` in display order.  Only six
+    branches and three sessions per branch are written to the card; every
+    bookable session still gets a button, so the missing text never hides a
+    usable link.
+    """
+
+    lines: list[str] = []
+    shown = 0
+    omitted = 0
+    for branch, sessions in groups:
+        if not sessions:
+            continue
+        if shown >= 6:
+            omitted += 1
+            continue
+        lines.append(f"🏢 <b>{esc(branch)}</b>")
+        for time, hall, state, count in sessions[:3]:
+            lines.append(
+                _availability_session_line(time, hall, state, count, required_seats)
+            )
+        if len(sessions) > 3:
+            lines.append(f"…و{_showtimes(len(sessions) - 3)} كمان")
+        shown += 1
+    if omitted:
+        lines.append(f"…و{_branches(omitted)} كمان")
+    if not lines:
+        lines.append("مفيش حفلات متاحة في اليوم ده.")
+    return _blocks(
+        _availability_header(date),
+        _stack(*lines),
+        _watching_promise(scope, supports_seats, supports_seat_counts),
+    )
+
+
+def availability_empty(date: str = "") -> str:
+    when = relative_date(date) if date else "دلوقتي"
+    return _blocks(
+        _availability_header(date),
+        f"مفيش حفلات متاحة {when}.",
+        "المراقبة شغالة عادي، وأول ما حفلة تنزل أو حجز يفتح هتسمع مني.",
+    )
+
+
+def availability_unavailable(date: str = "") -> str:
+    when = relative_date(date) if date else "دلوقتي"
+    return _blocks(
+        _availability_header(date),
+        f"مش قادرين نقرأ المتاح {when}.",
+        "المراقبة شغالة عادي، ومش هبعتلك حالة مش متأكد منها.",
+    )
+
+
+def branch_session_button_label(
+    branch: str, time: str, hall: str | None = None
+) -> str:
+    """A per-session button label that still names the branch."""
+
+    session = session_button_label(time, hall)
+    name = str(branch or "").strip()
+    label = f"{name} · {session}" if name else session
+    return label if len(label) <= 64 else label[:63] + "…"
 
 
 def all_dates_unavailable() -> str:

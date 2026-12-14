@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,6 +15,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
+import freshness
 import i18n
 import search
 import strings
@@ -53,8 +56,9 @@ from keyboards import (
     watches_keyboard,
     window_keyboard,
 )
+from links import branch_showtimes_url
 from metadata import display_language
-from models import Movie, Showtime, TargetKey, format_key
+from models import SOLD_OUT, Branch, Movie, Showtime, TargetKey, format_key
 from providers.base import provider_supports_seat_counts, provider_supports_seats
 from scheduler import Scheduler, expected_opening_for
 from timeutil import day_end_iso, expiry_iso, resolve_timezone, today_iso
@@ -1061,11 +1065,25 @@ async def confirm_window_watch(
     )
     if data.get("cairo_note"):
         text = f"{text}\n\n{data['cairo_note']}"
+    availability = _grouped_snapshot_availability(
+        data.get("window_branches", []),
+        scope="movie",
+        date=date,
+        required_seats=required_seats,
+        settings=settings,
+        window=str(window or "evening"),
+        selected_format=data.get("format"),
+    )
+    text = f"{text}\n\n{availability.text}"
     await edit(
         callback,
         text,
         watch_created_keyboard(
-            ids[0], offer_discovery=await _offer_discovery(db, user)
+            ids[0],
+            offer_discovery=await _offer_discovery(db, user),
+            sessions=list(availability.sessions),
+            link=availability.link,
+            link_label=availability.link_label,
         ),
     )
 
@@ -1154,11 +1172,24 @@ async def confirm_follow_watch(
     )
     if data.get("cairo_note"):
         text = f"{text}\n\n{data['cairo_note']}"
+    availability = _grouped_snapshot_availability(
+        data.get("window_branches", []),
+        scope="movie_all_dates",
+        date=data.get("date", ""),
+        required_seats=required_seats,
+        settings=settings,
+        selected_format=data.get("format"),
+    )
+    text = f"{text}\n\n{availability.text}"
     await edit(
         callback,
         text,
         watch_created_keyboard(
-            ids[0], offer_discovery=await _offer_discovery(db, user)
+            ids[0],
+            offer_discovery=await _offer_discovery(db, user),
+            sessions=list(availability.sessions),
+            link=availability.link,
+            link_label=availability.link_label,
         ),
     )
 
@@ -2198,12 +2229,145 @@ def _confirm_poster(data: dict[str, Any]) -> str | None:
     return (data.get("movie") or {}).get("poster_url")
 
 
-async def _availability_block(selected: Any, data: dict[str, Any], required_seats: int) -> str:
+#: Telegram accepts more, but 48 booking buttons is already a wall of links.
+#: Every named session still appears in the availability text.
+MAX_AVAILABILITY_BUTTONS = 48
+
+
+@dataclass(frozen=True)
+class CurrentAvailability:
+    """What is bookable right now, plus the matching inline buttons."""
+
+    text: str
+    sessions: tuple[tuple[str, str], ...] = ()
+    link: str | None = None
+    link_label: str | None = None
+
+
+def _session_tuples(
+    shows: list[Showtime],
+) -> list[tuple[str, str, str, int | None]]:
+    return [
+        (show.time, show.hall_type, show.status, show.seats_available)
+        for show in shows
+    ]
+
+
+def _usable_sessions(shows: list[Showtime], required_seats: int) -> list[Showtime]:
+    """Sessions that can be opened and have enough seats for this watch.
+
+    A sold-out show never gets a button, and neither does a session with a
+    real count below the number the user asked for.  An unknown count stays
+    eligible because the cinema simply does not publish one.
+    """
+
+    required = max(1, int(required_seats or 1))
+    usable: list[Showtime] = []
+    for show in shows:
+        if show.status == SOLD_OUT or not show.booking_url:
+            continue
+        if show.seats_available is not None and int(show.seats_available) < required:
+            continue
+        usable.append(show)
+    return usable
+
+
+def _movie_filter(
+    shows: list[Showtime], movie_id: object, movie_name: object
+) -> list[Showtime]:
+    movie_id = str(movie_id or "")
+    movie_name = str(movie_name or "")
+    if not movie_id and not movie_name:
+        return shows
+    return [
+        show
+        for show in shows
+        if (movie_id and str(show.movie_id) == movie_id)
+        or (movie_name and show.movie_name == movie_name)
+    ]
+
+
+def _format_filter(shows: list[Showtime], hall_type: object) -> list[Showtime]:
+    key = format_key(hall_type)
+    if key == "*":
+        return shows
+    return [show for show in shows if format_key(show.hall_type) == key]
+
+
+def _day_page(
+    provider: str, branch_id: object, branch_name: object, date: str
+) -> str | None:
+    if not date or date == "*":
+        return None
+    return branch_showtimes_url(
+        Branch(
+            id=str(branch_id or ""),
+            name=str(branch_name or branch_id or ""),
+            provider=str(provider or ""),
+        ),
+        date,
+        i18n.current_language(),
+    )
+
+
+def _stale_providers() -> set[str]:
+    return {name for name, _age in freshness.stale()}
+
+
+def _availability_payload(
+    shows: list[Showtime],
+    *,
+    scope: str,
+    required_seats: int,
+    supports_seats: bool,
+    supports_seat_counts: bool,
+    date: str = "",
+    link: str | None = None,
+    fallback_status: str = "",
+    fallback_seats: int | None = None,
+    allow_buttons: bool = True,
+    branch: str | None = None,
+) -> CurrentAvailability:
+    """Build the text and one exact button per usable session."""
+
+    text = strings.availability_now(
+        _session_tuples(shows),
+        status=fallback_status,
+        seats=fallback_seats,
+        required_seats=required_seats,
+        scope=scope,
+        supports_seats=supports_seats,
+        supports_seat_counts=supports_seat_counts,
+        date=date,
+    )
+    buttons: list[tuple[str, str]] = []
+    if allow_buttons:
+        for show in _usable_sessions(shows, required_seats):
+            label = (
+                strings.branch_session_button_label(
+                    branch or "", show.time, show.hall_type
+                )
+                if branch
+                else strings.session_button_label(show.time, show.hall_type)
+            )
+            buttons.append((label, str(show.booking_url)))
+    return CurrentAvailability(
+        text=text,
+        sessions=tuple(buttons[:MAX_AVAILABILITY_BUTTONS]),
+        link=link,
+        link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
+    )
+
+
+async def _availability_block(
+    selected: Any, data: dict[str, Any], required_seats: int
+) -> CurrentAvailability:
     """Show what is bookable right now and promise to keep watching.
 
     The flow already holds a snapshot of the day, but it can be minutes old by
     the time the user confirms.  A fresh read makes the "watch created" card
-    accurate; if the cinema cannot be reached the stored snapshot is used.
+    accurate; if the cinema cannot be reached the stored snapshot is used but
+    no booking button is offered, because its status may have changed.
     """
 
     branch = data.get("branch", {})
@@ -2213,6 +2377,7 @@ async def _availability_block(selected: Any, data: dict[str, Any], required_seat
     selected_format = data.get("format")
     stored = _visible_showtimes(data)
     fresh: list[Showtime] = []
+    probed = False
     if date and hasattr(selected, "get_showtimes"):
         try:
             fresh = list(
@@ -2223,52 +2388,354 @@ async def _availability_block(selected: Any, data: dict[str, Any], required_seat
                     force_refresh=True,
                 )
             )
+            probed = True
         except Exception:
             fresh = []
     if fresh:
         movie_id = movie.get("id")
-        if movie_id:
-            by_movie = [
-                s for s in fresh if s.movie_id == movie_id or s.movie_name == movie.get("name")
-            ]
-            if by_movie:
-                fresh = by_movie
+        movie_name = movie.get("name")
+        if movie_id or movie_name:
+            fresh = _movie_filter(fresh, movie_id, movie_name)
         if selected_format:
-            by_format = [s for s in fresh if format_key(s.hall_type) == selected_format]
-            if by_format:
-                fresh = by_format
+            fresh = [
+                s for s in fresh if format_key(s.hall_type) == selected_format
+            ]
         fresh.sort(key=lambda s: (s.time, s.hall_type))
-    if not fresh:
+    used_stored = False
+    if not fresh and not probed:
         fresh = stored
+        used_stored = True
     showtime = data.get("showtime") or {}
+    link = _day_page(
+        getattr(selected, "name", None) or "",
+        branch.get("id"),
+        branch.get("name"),
+        date,
+    )
     if scope == "showtime" and showtime:
         match = next(
             (
                 s
                 for s in fresh
-                if s.time == showtime.get("time") and s.hall_type == showtime.get("hall_type")
+                if s.time == showtime.get("time")
+                and s.hall_type == showtime.get("hall_type")
             ),
             None,
         )
         if match is not None:
             fresh = [match]
         else:
-            return strings.availability_now(
-                [],
-                status=showtime.get("status", ""),
-                seats=showtime.get("seats_available"),
-                required_seats=required_seats,
-                scope="showtime",
-                supports_seats=getattr(selected, "supports_seats", True),
-                supports_seat_counts=getattr(selected, "seat_counts", True),
+            return CurrentAvailability(
+                strings.availability_now(
+                    [],
+                    status=showtime.get("status", ""),
+                    seats=showtime.get("seats_available"),
+                    required_seats=required_seats,
+                    scope="showtime",
+                    supports_seats=getattr(selected, "supports_seats", True),
+                    supports_seat_counts=getattr(selected, "seat_counts", True),
+                ),
+                link=link,
+                link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
             )
-    sessions = [(s.time, s.hall_type, s.status, s.seats_available) for s in fresh]
-    return strings.availability_now(
-        sessions,
-        required_seats=required_seats,
+    if not fresh:
+        return CurrentAvailability(
+            strings.availability_empty(date)
+            if probed
+            else strings.availability_unavailable(date),
+            link=link,
+            link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
+        )
+    provider_name = getattr(selected, "name", None) or ""
+    return _availability_payload(
+        fresh,
         scope=scope,
+        required_seats=required_seats,
         supports_seats=getattr(selected, "supports_seats", True),
         supports_seat_counts=getattr(selected, "seat_counts", True),
+        # An all-days card has no visible day anywhere else; name the day the
+        # snapshot came from so "available right now" is not read as today.
+        date=date if scope == "movie_all_dates" else "",
+        link=link,
+        allow_buttons=probed and not used_stored and provider_name not in _stale_providers(),
+    )
+
+
+def _snapshot_shows(value: Any) -> list[Showtime]:
+    """Normalise the showtimes kept in the flow state (objects or JSON)."""
+
+    shows: list[Showtime] = []
+    for item in value or []:
+        if isinstance(item, Showtime):
+            shows.append(item)
+        else:
+            shows.append(Showtime.from_dict(item))
+    return shows
+
+
+def _grouped_snapshot_availability(
+    branches: list[dict[str, Any]],
+    *,
+    scope: str,
+    date: str,
+    required_seats: int,
+    settings: Settings,
+    window: str | None = None,
+    selected_format: str | None = None,
+) -> CurrentAvailability:
+    """Availability for the watch that just covered several branches.
+
+    The add flow already fetched the chosen day, so this reuses that snapshot
+    instead of firing one request per branch at confirmation time.
+    """
+
+    groups: list[tuple[str, list[tuple[str, str, str, int | None]]]] = []
+    buttons: list[tuple[str, str]] = []
+    supports_seats = any(
+        provider_supports_seats(branch.get("provider")) for branch in branches
+    )
+    supports_seat_counts = any(
+        provider_supports_seat_counts(branch.get("provider")) for branch in branches
+    )
+    for branch in branches:
+        shows = _movie_filter(
+            _snapshot_shows(branch.get("showtimes")),
+            branch.get("movie_id"),
+            branch.get("movie_name"),
+        )
+        if selected_format:
+            shows = [
+                show
+                for show in shows
+                if format_key(show.hall_type) == selected_format
+            ]
+        if window:
+            shows = [
+                show
+                for show in shows
+                if _window_match(show, window, settings.morning_end_hour)
+            ]
+        if not shows:
+            continue
+        shows.sort(key=lambda show: (show.time, show.hall_type))
+        label = str(branch.get("branch_name") or branch.get("branch_id") or "")
+        groups.append((label, _session_tuples(shows)))
+        buttons.extend(
+            (
+                strings.branch_session_button_label(label, show.time, show.hall_type),
+                str(show.booking_url),
+            )
+            for show in _usable_sessions(shows, required_seats)
+        )
+    if not groups:
+        return CurrentAvailability(strings.availability_empty(date))
+    return CurrentAvailability(
+        strings.availability_grouped(
+            groups,
+            date=date,
+            required_seats=required_seats,
+            scope=scope,
+            supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+        ),
+        sessions=tuple(buttons[:MAX_AVAILABILITY_BUTTONS]),
+    )
+
+
+def _watch_provider(
+    providers: Any, provider: Any, name: str
+) -> Any:
+    """Resolve the provider that owns a stored watch row."""
+
+    if providers is not None and hasattr(providers, "get"):
+        try:
+            return providers.get(name)
+        except Exception:
+            return None
+    if provider is not None and getattr(provider, "name", None) == name:
+        return provider
+    return None
+
+
+def _watch_shows(
+    watch: dict[str, Any],
+    shows: list[Showtime],
+    *,
+    morning_end_hour: int,
+) -> list[Showtime]:
+    scope = watch.get("scope") or "showtime"
+    if scope == "showtime":
+        return [
+            show
+            for show in shows
+            if show.time == watch.get("showtime")
+            and show.hall_type == watch.get("hall_type")
+        ]
+    filtered = _movie_filter(
+        shows, watch.get("movie_id"), watch.get("movie_name")
+    )
+    filtered = _format_filter(filtered, watch.get("hall_type"))
+    window = watch.get("time_window")
+    if window:
+        filtered = [
+            show
+            for show in filtered
+            if _window_match(show, str(window), morning_end_hour)
+        ]
+    filtered.sort(key=lambda show: (show.time, show.hall_type))
+    return filtered
+
+
+def _watch_day(watch: dict[str, Any], settings: Settings) -> str:
+    date = str(watch.get("date") or "")
+    if date and date != "*":
+        return date
+    # All-days and all-cinemas watches have no single day; "right now" means
+    # today, not a scan of every listed date.
+    return today_iso(settings.timezone)
+
+
+async def _watch_availability(
+    watch: dict[str, Any],
+    providers: Any,
+    settings: Settings,
+    *,
+    provider: Any = None,
+) -> CurrentAvailability | None:
+    """Live availability for one branch watch, or ``None`` when not shown."""
+
+    if (watch.get("alert_mode") or "all") == "new_date":
+        return None
+    provider_name = str(watch.get("provider") or "")
+    selected = _watch_provider(providers, provider, provider_name)
+    branch_id = str(watch.get("branch_id") or "")
+    if selected is None or not branch_id:
+        return None
+    date = _watch_day(watch, settings)
+    link = _day_page(provider_name, branch_id, watch.get("branch_name"), date)
+    try:
+        shows = list(
+            await selected.get_showtimes(
+                branch_id,
+                date,
+                movie_id=str(watch.get("movie_id") or "") or None,
+            )
+        )
+    except Exception:
+        return CurrentAvailability(
+            strings.availability_unavailable(date),
+            link=link,
+            link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
+        )
+    filtered = _watch_shows(
+        watch, shows, morning_end_hour=settings.morning_end_hour
+    )
+    if not filtered:
+        return CurrentAvailability(
+            strings.availability_empty(date),
+            link=link,
+            link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
+        )
+    return _availability_payload(
+        filtered,
+        scope=watch.get("scope") or "showtime",
+        required_seats=int(watch.get("required_seats") or 1),
+        supports_seats=provider_supports_seats(provider_name),
+        supports_seat_counts=provider_supports_seat_counts(provider_name),
+        date=date,
+        link=link,
+        allow_buttons=provider_name not in _stale_providers(),
+    )
+
+
+async def _fetch_branch_day(
+    selected: Any, row: dict[str, Any], day: str
+) -> tuple[dict[str, Any], list[Showtime] | None]:
+    try:
+        shows = list(
+            await selected.get_showtimes(
+                str(row.get("branch_id") or ""),
+                day,
+                movie_id=str(row.get("movie_id") or "") or None,
+            )
+        )
+    except Exception:
+        return row, None
+    return row, shows
+
+
+async def _follow_availability(
+    rows: list[dict[str, Any]],
+    providers: Any,
+    *,
+    day: str,
+) -> CurrentAvailability | None:
+    """Today's availability for every branch of an all-cinemas follow."""
+
+    tasks = []
+    for row in rows:
+        provider_name = str(row.get("provider") or "")
+        selected = _watch_provider(providers, None, provider_name)
+        if selected is None:
+            continue
+        tasks.append(_fetch_branch_day(selected, row, day))
+    if not tasks:
+        return None
+    results = await asyncio.gather(*tasks)
+    stale = _stale_providers()
+    required_seats = max(
+        (int(row.get("required_seats") or 1) for row in rows), default=1
+    )
+    groups: list[tuple[str, list[tuple[str, str, str, int | None]]]] = []
+    buttons: list[tuple[str, str]] = []
+    reachable = 0
+    supports_seats = False
+    supports_seat_counts = False
+    for row, shows in results:
+        provider_name = str(row.get("provider") or "")
+        supports_seats = supports_seats or provider_supports_seats(provider_name)
+        supports_seat_counts = (
+            supports_seat_counts or provider_supports_seat_counts(provider_name)
+        )
+        if shows is None:
+            continue
+        reachable += 1
+        filtered = _movie_filter(
+            shows, row.get("movie_id"), row.get("movie_name")
+        )
+        filtered.sort(key=lambda show: (show.time, show.hall_type))
+        if not filtered:
+            continue
+        label = strings.branch_short_name(
+            provider_name,
+            row.get("branch_id"),
+            str(row.get("branch_name") or row.get("branch_id") or ""),
+        )
+        groups.append((label, _session_tuples(filtered)))
+        if provider_name not in stale:
+            buttons.extend(
+                (
+                    strings.branch_session_button_label(
+                        label, show.time, show.hall_type
+                    ),
+                    str(show.booking_url),
+                )
+                for show in _usable_sessions(filtered, required_seats)
+            )
+    if reachable == 0:
+        return CurrentAvailability(strings.availability_unavailable(day))
+    if not groups:
+        return CurrentAvailability(strings.availability_empty(day))
+    return CurrentAvailability(
+        strings.availability_grouped(
+            groups,
+            date=day,
+            required_seats=required_seats,
+            scope="movie_all_dates",
+            supports_seats=supports_seats,
+            supports_seat_counts=supports_seat_counts,
+        ),
+        sessions=tuple(buttons[:MAX_AVAILABILITY_BUTTONS]),
     )
 
 
@@ -2756,15 +3223,22 @@ async def confirm_add(
             showtime.get("time", ""),
             showtime.get("hall_type", ""),
         )
+    availability = CurrentAvailability("")
     if not new_day:
         availability = await _availability_block(selected, data, required_seats)
-        text = f"{text}\n\n{availability}"
+        text = f"{text}\n\n{availability.text}"
     if details.get("poster_url"):
         text = strings.truncate(text, 1000)
     await edit(
         callback,
         text,
-        watch_created_keyboard(watch_id, offer_discovery=await _offer_discovery(db, user)),
+        watch_created_keyboard(
+            watch_id,
+            offer_discovery=await _offer_discovery(db, user),
+            sessions=list(availability.sessions),
+            link=availability.link,
+            link_label=availability.link_label,
+        ),
         photo_url=details.get("poster_url"),
     )
 
@@ -2967,6 +3441,10 @@ async def _watch_detail_payload(
     settings: Settings,
     metadata: Any = None,
     db: Database | None = None,
+    providers: Any = None,
+    provider: Any = None,
+    *,
+    with_availability: bool = False,
 ) -> tuple[str, Any]:
     title = watch["movie_name"]
     localized = await _localized_movie(metadata, title)
@@ -3001,26 +3479,44 @@ async def _watch_detail_payload(
         showtime = watch["showtime"]
         hall = watch["hall_type"]
         scope = watch.get("scope")
+    availability: CurrentAvailability | None = None
+    if with_availability:
+        if follow_rows:
+            availability = await _follow_availability(
+                follow_rows,
+                providers,
+                day=today_iso(settings.timezone),
+            )
+        else:
+            availability = await _watch_availability(
+                watch, providers, settings, provider=provider
+            )
+    text = strings.watch_detail(
+        branch,
+        date,
+        title,
+        showtime,
+        hall,
+        watch.get("alert_mode"),
+        _snooze_clock(watch.get("snoozed_until"), settings),
+        scope,
+        provider,
+        watch.get("required_seats") or 1,
+        supports_seats=supports_seats,
+        supports_seat_counts=supports_seat_counts,
+        seat_note=seat_note,
+    )
+    if availability is not None:
+        text = f"{availability.text}\n\n{text}"
     return (
-        strings.watch_detail(
-            branch,
-            date,
-            title,
-            showtime,
-            hall,
-            watch.get("alert_mode"),
-            _snooze_clock(watch.get("snoozed_until"), settings),
-            scope,
-            provider,
-            watch.get("required_seats") or 1,
-            supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
-            seat_note=seat_note,
-        ),
+        text,
         watch_detail_keyboard(
             watch,
             supports_seats=supports_seats,
             supports_seat_counts=supports_seat_counts,
+            sessions=list(availability.sessions) if availability else None,
+            link=availability.link if availability else None,
+            link_label=availability.link_label if availability else None,
         ),
     )
 
@@ -3043,6 +3539,8 @@ async def watch_settings(
     db: Database,
     settings: Settings,
     metadata: Any = None,
+    provider: Any = None,
+    providers: Any = None,
 ) -> None:
     watch_id = int_part(callback.data, 2, 3)
     if watch_id is None:
@@ -3054,8 +3552,17 @@ async def watch_settings(
         await _render_watches(callback, db, user, settings)
         await answer(callback, strings.error_generic(), alert=True)
         return
-    await _render_watch_detail(callback, watch, settings, metadata, db)
-    await answer(callback)
+    await _ack(callback)
+    text, keyboard = await _watch_detail_payload(
+        watch,
+        settings,
+        metadata,
+        db,
+        providers=providers,
+        provider=provider,
+        with_availability=True,
+    )
+    await edit(callback, text, keyboard)
 
 
 @router.callback_query(F.data.startswith("w:modes:"))
@@ -3439,6 +3946,8 @@ async def send_watch_detail_message(
     watch_id: int,
     telegram_id: int | None = None,
     metadata: Any = None,
+    provider: Any = None,
+    providers: Any = None,
 ) -> None:
     """Open one watch from ``t.me/<bot>?start=w<id>`` after checking ownership."""
 
@@ -3448,7 +3957,15 @@ async def send_watch_detail_message(
     if not watch or int(watch["user_id"]) != int(user["id"]) or not watch.get("active"):
         await send(message, strings.error_expired(), back_home_keyboard())
         return
-    text, keyboard = await _watch_detail_payload(watch, settings, metadata, db)
+    text, keyboard = await _watch_detail_payload(
+        watch,
+        settings,
+        metadata,
+        db,
+        providers=providers,
+        provider=provider,
+        with_availability=True,
+    )
     await send(message, text, keyboard)
 
 

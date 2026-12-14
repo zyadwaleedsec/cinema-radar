@@ -685,7 +685,30 @@ When a watch is created, the handler re-reads that movie's showtimes with
 the cinema is unreachable) and appends the current seat status to the
 "watch active" card. The user therefore sees what is bookable right now — per
 screening when they watched a whole day — and is told explicitly that the
-watcher keeps running for new seats and newly opened bookings.
+watcher keeps running for new seats and newly opened bookings. Window and
+follow cards reuse the day snapshot the flow already fetched, grouped by
+branch, so confirming an all-cinemas watch adds no upstream request. Every
+usable session gets its own exact booking button; a session is usable only
+when it exists in the latest read, is not `SOLD_OUT`, has a `booking_url`, and
+either has no published seat count or at least `required_seats`. A session
+with fewer seats, no link, or a sold-out status is still written to the card
+with its real state but has no button. If the snapshot had to be used after a
+failed read, buttons are suppressed entirely; the day-page fallback is only
+added when a single branch and day are known. At most
+`MAX_AVAILABILITY_BUTTONS` (48) session buttons are emitted, two per row.
+
+Opening an existing watch (`w:cfg:<id>` or `?start=w<id>`) computes the same
+block for the initial open only, after acknowledging the tap. A concrete-day
+watch uses its stored day; an all-days watch and an all-cinemas follow use
+today in the configured timezone. A follow loads every active branch row and
+fetches today per branch through the normal showtime cache, grouping the text
+and buttons by branch and omitting the day-page fallback because there is no
+single day page. Reads use the provider cache (150 s), not a forced refresh,
+so reopening a watch repeatedly adds no upstream load. Settings changes
+re-render the card from stored data without fetching availability, and a
+new-day watch never shows the block or fetches for it. A failed read produces
+an honest "couldn't read it" line; an empty today produces "nothing today" —
+neither carries session buttons.
 
 Discovery reuses the same client, cache and breaker, and by default confirms a
 change by re-reading the provider cache

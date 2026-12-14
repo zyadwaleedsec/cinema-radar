@@ -492,11 +492,16 @@ def watch_detail_keyboard(
     watch: dict[str, Any],
     supports_seats: bool = True,
     supports_seat_counts: bool = True,
+    *,
+    sessions: list[tuple[str, str]] | None = None,
+    link: str | None = None,
+    link_label: str | None = None,
 ) -> Any:
     watch_id = int(watch["id"])
     mode = watch.get("alert_mode") or "all"
     required_seats = int(watch.get("required_seats") or 1)
-    rows = [[_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")]]
+    rows = _availability_rows(sessions, link, link_label)
+    rows.append([_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")])
     if supports_seats and supports_seat_counts and mode != "new_date":
         rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
@@ -571,8 +576,43 @@ def watches_clear_confirm_keyboard() -> Any:
     )
 
 
-def watch_created_keyboard(watch_id: int, offer_discovery: bool = False) -> Any:
-    rows = []
+def _availability_rows(
+    sessions: list[tuple[str, str]] | None,
+    link: str | None,
+    link_label: str | None,
+) -> list[list[Any]]:
+    """Two exact booking buttons per row, then the day-page fallback."""
+
+    pairs = [(label[:64], url) for label, url in (sessions or []) if url]
+    rows = [
+        [
+            _btn(label, url=url, style="success")
+            for label, url in pairs[index : index + 2]
+        ]
+        for index in range(0, len(pairs), 2)
+    ]
+    if link:
+        rows.append(
+            [
+                _btn(
+                    link_label or strings.BTN_ALL_SHOWTIMES_LINK,
+                    url=link,
+                    style=None if pairs else "success",
+                )
+            ]
+        )
+    return rows
+
+
+def watch_created_keyboard(
+    watch_id: int,
+    offer_discovery: bool = False,
+    *,
+    sessions: list[tuple[str, str]] | None = None,
+    link: str | None = None,
+    link_label: str | None = None,
+) -> Any:
+    rows = _availability_rows(sessions, link, link_label)
     if offer_discovery:
         rows.append([_btn(strings.BTN_ENABLE_DISCOVERY, "ds:first", style="success")])
     rows.append([_btn(strings.BTN_WATCH_SETTINGS, f"w:cfg:{watch_id}", style="primary")])

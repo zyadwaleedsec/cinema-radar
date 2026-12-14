@@ -35,8 +35,12 @@ page.
   showtime, or seats becoming available / coming back.
 - ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds, far
   dates every 35–50 seconds. The card you get when a watch is created shows the
-  seats available right then, and confirms that monitoring keeps running for
-  new seats and bookings.
+  seats available right then — with one exact booking button per usable show —
+  and confirms that monitoring keeps running for new seats and bookings.
+- 🔎 **Reopening a watch shows today's booking links.** Every watch detail
+  screen starts with "available right now" and the same exact per-show buttons,
+  checked across every branch for an all-cinemas follow. Sold-out and linkless
+  shows never get a button, and all-days watches look at today only.
 - 🌍 **All-branch watch** — pick a movie, a day and morning/evening, and watch
   every show in that period across every VOX branch at once.
 - 🏙️ **Cairo two-branch shortcut** — see every movie playing at Almaza and
@@ -70,7 +74,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.5.5** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.6.0** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

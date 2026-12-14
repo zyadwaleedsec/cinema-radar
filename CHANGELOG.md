@@ -9,6 +9,38 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.6.0] - 2026-12-14
+
+### Added
+
+- **Every watch shows what is bookable right now.** The card you get when a
+  watch is created now carries one exact booking button per usable session,
+  not just the day page. The same block is added when an existing watch is
+  opened from My watches or a `?start=w…` deep link, so "what can I book?"
+  is answered before the settings list starts.
+- **All-days and all-cinemas watches are explicit about the day.** Opening an
+  all-days watch checks **today** only, and an all-cinemas follow checks today
+  at **every branch in the group**, grouping the sessions by branch. Creation
+  still uses the day chosen in the flow: the single-branch card re-reads it
+  fresh, while window and follow cards reuse the day snapshot the flow already
+  fetched, so confirmation adds no request.
+- Opening a watch acknowledges the tap immediately and then reads from the
+  showtime cache (150 seconds), so repeated opens do not hammer the cinema.
+  Settings changes re-render the card without another fetch.
+
+### Safety
+
+- **A button never implies a seat that is not there.** Sessions marked sold
+  out, sessions without a booking link, and sessions with fewer than the
+  watch's required seats are listed with their real status but never get a
+  booking button. If the cinema cannot be reached — or the data came from a
+  stale cache — the card shows an honest "couldn't read it" / "nothing today"
+  message with no session buttons. Booking and seat-map pages are never
+  fetched; the bot only builds links.
+- New-day watches keep their old behaviour: they are not tied to a screening,
+  so opening one shows the settings with no availability fetch and no
+  availability block.
+
 ## [5.5.5] - 2026-12-14
 
 ### Fixed
@@ -1788,7 +1820,8 @@ the project uses [Semantic Versioning](https://semver.org):
   donation approved by the admin.
 - Low-volume VOX polling, circuit breaker and stale-data protection.
 
-[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.5...HEAD
+[Unreleased]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.6.0...HEAD
+[5.6.0]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.5...v5.6.0
 [5.5.5]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.4...v5.5.5
 [5.5.4]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/zyadwaleedsec/cinema-radar/compare/v5.5.2...v5.5.3
