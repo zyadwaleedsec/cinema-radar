@@ -25,8 +25,9 @@ page.
 - 🆕 **Watch the next day open** — if the day you want is not on sale yet, pick
   the movie once and get one alert when the cinema adds that new day. Perfect
   when every listed date is already full.
-- 🪑 **Seats where VOX reports them** — live seat counts and a 1–10 threshold;
-  when a count is not available, the bot says so instead of promising one.
+- 🪑 **Seat alerts without invented numbers** — VOX publishes a sold-out /
+  available state, not a live count, so the bot alerts when a sold-out show
+  becomes bookable again and never promises "N seats or more".
 - 🎭 **Every format included** — IMAX, 4DX, VIP, MAX, DBOX, 3D and whatever the
   selected branch sells; alerts never skip a hall type.
 - 🏢 **VOX only** — one `PROVIDERS=vox` setting drives the whole bot. The other
@@ -34,9 +35,9 @@ page.
 - 🔔 **Instant alerts** for a new day opening, a booking opening, a new
   showtime, or seats becoming available / coming back.
 - ⚡ **Fast scans** — today and tomorrow are checked every 15 seconds, far
-  dates every 35–50 seconds. The card you get when a watch is created shows the
-  seats available right then — with one exact booking button per usable show —
-  and confirms that monitoring keeps running for new seats and bookings.
+  dates every 35–50 seconds. The card you get when a watch is created shows
+  what is bookable right then — with one exact booking button per usable show —
+  and confirms that monitoring keeps running for new shows and bookings.
 - 🔎 **Reopening a watch shows today's booking links.** Every watch detail
   screen starts with "available right now" and the same exact per-show buttons,
   checked across every branch for an all-cinemas follow. Sold-out and linkless
@@ -74,7 +75,7 @@ else, and Settings (`/language`) changes it later.
 > `providers/` but are not enabled in production. Add their names to
 > `PROVIDERS` to bring one back; no code change is required.
 
-  Current release: **v5.6.0** - see [`CHANGELOG.md`](CHANGELOG.md).
+  Current release: **v5.6.1** - see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

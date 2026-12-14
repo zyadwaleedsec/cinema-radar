@@ -490,20 +490,14 @@ def watches_keyboard(
 
 def watch_detail_keyboard(
     watch: dict[str, Any],
-    supports_seats: bool = True,
-    supports_seat_counts: bool = True,
     *,
     sessions: list[tuple[str, str]] | None = None,
     link: str | None = None,
     link_label: str | None = None,
 ) -> Any:
     watch_id = int(watch["id"])
-    mode = watch.get("alert_mode") or "all"
-    required_seats = int(watch.get("required_seats") or 1)
     rows = _availability_rows(sessions, link, link_label)
     rows.append([_btn(strings.BTN_ALERT_TYPE, f"w:modes:{watch_id}", style="primary")])
-    if supports_seats and supports_seat_counts and mode != "new_date":
-        rows.append([_btn(strings.seats_button(required_seats), f"w:seats:{watch_id}")])
     if watch.get("snoozed_until"):
         rows.append([_btn(strings.BTN_UNSNOOZE, f"w:snz0:{watch_id}")])
     else:
@@ -533,26 +527,6 @@ def watch_modes_keyboard(watch: dict[str, Any], supports_seats: bool = True) -> 
     rows.append([_btn(marked("all") + strings.BTN_MODE_ALL, f"w:mode:{watch_id}:all")])
     rows.append([_btn(strings.BTN_BACK, f"w:cfg:{watch_id}"), _btn(strings.BTN_HOME, "menu:home")])
     return _markup(rows)
-
-
-def seat_choice_keyboard() -> Any:
-    return _markup(
-        [
-            [_btn(str(seats), f"add:seats:{seats}") for seats in (1, 2, 3, 4)],
-            [_btn(strings.BTN_SEATS_CUSTOM, "add:seats_custom")],
-            [_btn(strings.BTN_CANCEL, "menu:home")],
-        ]
-    )
-
-
-def watch_seat_choice_keyboard(watch_id: int) -> Any:
-    return _markup(
-        [
-            [_btn(str(seats), f"ws:{watch_id}:{seats}") for seats in (1, 2, 3, 4)],
-            [_btn(strings.BTN_SEATS_CUSTOM, f"ws:{watch_id}:custom")],
-            [_btn(strings.BTN_CANCEL, f"w:cfg:{watch_id}")],
-        ]
-    )
 
 
 def watch_delete_confirm_keyboard(watch_id: int) -> Any:

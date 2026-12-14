@@ -63,8 +63,8 @@ layers unchanged, so adding a name to `PROVIDERS` is enough to re-enable one.
   coalescing), diffs against the stored state and fires events only on change:
   1. `NOT_AVAILABLE -> AVAILABLE` (booking opened; a link on a still-sold-out
      session is ignored),
-  2. `SOLD_OUT -> AVAILABLE` (cancelled seats freed up), when the free count
-     meets the watch's `required_seats` threshold,
+  2. `SOLD_OUT -> AVAILABLE` (a full show becomes bookable again; VOX
+     publishes no live seat count, so no numeric threshold is applied),
   3. new showtimes for a watched movie/day,
   4. a new bookable day for a same-branch, all-days watch.
 - `discovery.py`: the new-movie / new-booking discovery job.
@@ -192,8 +192,9 @@ Sending:
   last_alert_at, created_at)`
   - `scope`: `showtime`, `day` (whole movie/day) or `*` (all bookable days at one
     branch).
-  - `required_seats`: minimum number of free seats before a seat alert fires
-    (default `1`). Unknown seat counts still alert so nothing is missed.
+  - `required_seats`: legacy column kept for older rows (default `1`). VOX
+    publishes no live seat count, so the value is ignored and every sold-out
+    show that becomes bookable again alerts.
 - `watch_baselines(watch_id, date, status)`
 - `state_cache(target_key, payload, etag, last_modified, body_hash, fetched_at,
   ttl)`

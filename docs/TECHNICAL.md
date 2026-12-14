@@ -588,8 +588,8 @@ of "Advanced Booking" titles, whose own pages carry the full pre-sale window.
 The listing exposes no seat counts and no sold-out marker, so
 `seats_available` stays `None`, every listed session is `AVAILABLE`, and
 `supports_seats` is `False`. `provider_supports_seats()` in
-`providers/base.py` lets the watch UI hide the seat mode and the threshold
-button for Scene instead of offering an alert that can never fire.
+`providers/base.py` lets the watch UI hide the seat mode for Scene instead of
+offering an alert that can never fire.
 
 ### After midnight
 
@@ -668,8 +668,8 @@ than a new request.
 
 A **new-day watch** is an all-days watch with `alert_mode="new_date"`. It is
 created from the button at the end of the date list, which asks for the movie
-and seat count but skips showtime selection and the live availability block, so
-it never fetches a screening page. It is stored as
+but skips showtime selection and the live availability block, so it never
+fetches a screening page. It is stored as
 `scope="movie_all_dates"`, `date="*"`, `showtime="*"`, `hall_type="*"`,
 `expires_at=NULL`. `alert_allowed` lets only `NEW_DATE_OPENED` through for this
 mode, and the all-days expansion deliberately leaves the expiry untouched, so
@@ -682,19 +682,19 @@ hidden in the all-cinemas flow, which has no single branch date list to watch.
 
 When a watch is created, the handler re-reads that movie's showtimes with
 `force_refresh=True` (falling back to the snapshot collected during the flow if
-the cinema is unreachable) and appends the current seat status to the
+the cinema is unreachable) and appends the current availability to the
 "watch active" card. The user therefore sees what is bookable right now — per
 screening when they watched a whole day — and is told explicitly that the
-watcher keeps running for new seats and newly opened bookings. Window and
+watcher keeps running for new shows and newly opened bookings. Window and
 follow cards reuse the day snapshot the flow already fetched, grouped by
 branch, so confirming an all-cinemas watch adds no upstream request. Every
 usable session gets its own exact booking button; a session is usable only
-when it exists in the latest read, is not `SOLD_OUT`, has a `booking_url`, and
-either has no published seat count or at least `required_seats`. A session
-with fewer seats, no link, or a sold-out status is still written to the card
-with its real state but has no button. If the snapshot had to be used after a
-failed read, buttons are suppressed entirely; the day-page fallback is only
-added when a single branch and day are known. At most
+when it exists in the latest read, is not `SOLD_OUT`, and has a `booking_url`.
+VOX publishes no live seat count, so no numeric threshold is applied. A
+session without a link, or with a sold-out status, is still written to the
+card with its real state but has no button. If the snapshot had to be used
+after a failed read, buttons are suppressed entirely; the day-page fallback is
+only added when a single branch and day are known. At most
 `MAX_AVAILABILITY_BUTTONS` (48) session buttons are emitted, two per row.
 
 Opening an existing watch (`w:cfg:<id>` or `?start=w<id>`) computes the same
@@ -842,20 +842,17 @@ the enabled providers' branch lists, ranks the film against the first
 matcher as search, and inserts a row for every cinema that now lists it —
 reusing a closed row when the slot already exists. The group counts as one
 watch (`COUNT(DISTINCT COALESCE(group_id, 'id:' || id))`), appears once in My
-Watches, and alert mode, seat threshold, snooze and delete fan out to every
-branch row through the `*_group` database methods.
+Watches, and alert mode, snooze and delete fan out to every branch row through
+the `*_group` database methods.
 
-Seat alerts compare the freed-seat count with the watch's `required_seats`
-(1–10, default `1`). `SEATS_AVAILABLE` fires when a showtime newly reaches the
-threshold — either a `SOLD_OUT -> AVAILABLE` transition or a rise inside
-`AVAILABLE` that crosses it — and stays quiet once the count was already enough,
-until it drops below and climbs again. When the provider does not report a count
-(`None`) the alert still fires, so a missing field never hides a returned seat.
-Movie and all-dates watches apply the threshold to each showtime separately,
-never to a sum across halls. The value is set during the add flow (step 5 of 6)
-and can be changed from **Manage watch**. Duplicate suppression is per watch:
-a user who keeps overlapping watches on the same session gets one card for
-each watch, while every other watcher still gets their own copy.
+`SEATS_AVAILABLE` fires when a showtime becomes bookable again — either a
+`SOLD_OUT -> AVAILABLE` transition or a rise inside `AVAILABLE`. No numeric
+threshold is applied: VOX publishes a sold-out / available flag and no live
+seat count, so a saved `required_seats` from an older row is kept for the
+database schema but ignored. Movie and all-dates watches evaluate each
+showtime separately, never a sum across halls. Duplicate suppression is per
+watch: a user who keeps overlapping watches on the same session gets one card
+for each watch, while every other watcher still gets their own copy.
 
 The alert copy keeps the two ideas apart: `NEW_DATE_OPENED` is titled
 **"يوم جديد فتح للحجز"** and never mentions seats, while `SEATS_AVAILABLE` is
@@ -878,16 +875,18 @@ card is sent as text rather than truncated.
 
 Seat controls also match what each cinema actually publishes:
 
-| Cinema | Seat data | Seat mode | Threshold |
+| Cinema | Seat data | Seat mode | Live count |
 | --- | --- | --- | --- |
-| VOX | live seat count | yes | yes, 1–10 |
-| Renaissance | sold-out / available flag | yes, "seats came back" | no (no count) |
+| VOX | sold-out / available flag | yes, "bookable again" | no |
+| Renaissance | sold-out / available flag | yes, "seats came back" | no |
 | Premiere | none | no | no |
 | Scene | none (provider disabled) | no | no |
 
 `provider_seat_data()` in `providers/base.py` is the single source for this
-table; the add flow skips the threshold picker when the cinema has no count,
-and the watch screens show `seat_data_note(provider)` so the user knows why.
+table. VOX and Renaissance map to `SEAT_DATA_RETURNS`: the seat alert works,
+but there is no count to filter by, so the add flow and **Manage watch** offer
+no threshold picker. The watch screens show `seat_data_note(provider)` so the
+user knows what a seat alert really means.
 
 Watch alerts and reminders are photo cards: the watcher already selects
 `poster_url` with each row, and the notifier resolves artwork through

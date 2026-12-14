@@ -65,47 +65,36 @@ def test_sold_out_to_seats() -> None:
     assert events[0][1].seats_available == 4
 
 
-def test_seat_requirement_is_respected() -> None:
+def test_a_saved_seat_threshold_no_longer_filters_alerts() -> None:
+    # Existing rows may still carry required_seats above 1.  VOX publishes no
+    # live count, so the saved number must never hide a show that reopened.
     watch_with_four = {**watch(), "required_seats": 4}
-    too_few = compute_watch_events(
+    events = compute_watch_events(
         [showtime(SOLD_OUT, seats=0)],
         [showtime(AVAILABLE, seats=2)],
         [watch_with_four],
     )
-    assert too_few == []
-
-    enough = compute_watch_events(
-        [showtime(SOLD_OUT, seats=0)],
-        [showtime(AVAILABLE, seats=4)],
-        [watch_with_four],
-    )
-    assert [event[1].kind for event in enough] == [SEATS_AVAILABLE]
+    assert [event[1].kind for event in events] == [SEATS_AVAILABLE]
+    assert events[0][1].seats_available == 2
 
 
-def test_seat_requirement_alerts_when_the_count_rises() -> None:
-    required = {**watch(), "required_seats": 4}
+def test_every_seat_count_rise_alerts_without_a_threshold() -> None:
     rising = compute_watch_events(
         [showtime(AVAILABLE, seats=2)],
         [showtime(AVAILABLE, seats=4)],
-        [required],
+        [{**watch(), "required_seats": 4}],
     )
     assert [event[1].kind for event in rising] == [SEATS_AVAILABLE]
     assert rising[0][1].previous_seats == 2
     assert rising[0][1].seats_available == 4
 
-    already_enough = compute_watch_events(
+    another_rise = compute_watch_events(
         [showtime(AVAILABLE, seats=4)],
         [showtime(AVAILABLE, seats=6)],
-        [required],
-    )
-    assert already_enough == []
-
-    default_watch = compute_watch_events(
-        [showtime(AVAILABLE, seats=1)],
-        [showtime(AVAILABLE, seats=2)],
         [watch()],
     )
-    assert default_watch == []
+    assert [event[1].kind for event in another_rise] == [SEATS_AVAILABLE]
+    assert another_rise[0][1].seats_available == 6
 
 
 def test_unknown_seats_fail_open() -> None:
@@ -131,7 +120,7 @@ def test_movie_watch_alerts_when_one_hall_rises() -> None:
     assert events[0][1].seats_available == 4
 
 
-def test_movie_watch_applies_the_requirement_per_showtime() -> None:
+def test_movie_watch_alerts_for_every_showtime_that_reopens() -> None:
     previous = [
         showtime(SOLD_OUT, time="10:45", seats=0),
         showtime(SOLD_OUT, time="13:30", hall="STANDARD", seats=0),
@@ -141,11 +130,14 @@ def test_movie_watch_applies_the_requirement_per_showtime() -> None:
         showtime(AVAILABLE, time="13:30", hall="STANDARD", seats=2),
     ]
     required = {**movie_watch(), "required_seats": 4}
-    assert compute_watch_events(previous, split_two, [required]) == []
+    events = compute_watch_events(previous, split_two, [required])
+    assert [event[1].kind for event in events] == [SEATS_AVAILABLE]
+    assert events[0][1].seats_available == 4
+    assert events[0][1].times == ("10:45", "13:30")
 
     one_hall = [
         showtime(AVAILABLE, time="10:45", seats=4),
-        showtime(AVAILABLE, time="13:30", hall="STANDARD", seats=0),
+        showtime(SOLD_OUT, time="13:30", hall="STANDARD", seats=0),
     ]
     events = compute_watch_events(previous, one_hall, [required])
     assert [event[1].kind for event in events] == [SEATS_AVAILABLE]

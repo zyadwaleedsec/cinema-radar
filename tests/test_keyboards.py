@@ -9,7 +9,6 @@ from keyboards import (
     movie_keyboard,
     search_keyboard,
     search_results_keyboard,
-    seat_choice_keyboard,
     showtime_keyboard,
     watch_alert_keyboard,
     watch_created_keyboard,
@@ -48,21 +47,14 @@ def test_movie_keyboard_accepts_models():
     assert _texts(movie_keyboard(movies))[0] == "فيلم تجريبي"
 
 
-def test_seat_choice_keyboard_offers_one_to_four_and_custom():
-    keyboard = seat_choice_keyboard()
-    callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
-    assert callbacks[:4] == ["add:seats:1", "add:seats:2", "add:seats:3", "add:seats:4"]
-    assert "add:seats_custom" in callbacks
-
-
-def test_watch_detail_keyboard_shows_and_edits_the_seat_count():
+def test_watch_detail_keyboard_has_no_seat_count_button():
     keyboard = watch_detail_keyboard({"id": 7, "alert_mode": "all", "required_seats": 3})
-    button = keyboard.inline_keyboard[1][0]
-    assert button.callback_data == "w:seats:7"
-    assert "3" in button.text
+    callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
+    assert "w:seats:7" not in callbacks
+    assert "w:modes:7" in callbacks
 
 
-def test_new_day_watch_keyboard_hides_the_seat_editor():
+def test_new_day_watch_keyboard_keeps_the_mode_editor():
     keyboard = watch_detail_keyboard(
         {"id": 7, "alert_mode": "new_date", "scope": "movie_all_dates", "required_seats": 3}
     )

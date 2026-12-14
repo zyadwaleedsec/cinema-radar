@@ -360,7 +360,7 @@ def test_scene_hides_the_seat_mode():
         assert "w:mode:1:seats" not in callbacks
         detail_callbacks = [
             button.callback_data
-            for row in watch_detail_keyboard(watch, supports_seats=False).inline_keyboard
+            for row in watch_detail_keyboard(watch).inline_keyboard
             for button in row
         ]
         assert "w:seats:1" not in detail_callbacks

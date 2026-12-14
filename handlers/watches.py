@@ -43,7 +43,6 @@ from keyboards import (
     retry_keyboard,
     search_keyboard,
     search_results_keyboard,
-    seat_choice_keyboard,
     showtime_keyboard,
     suggestion_keyboard,
     support_keyboard,
@@ -51,7 +50,6 @@ from keyboards import (
     watch_delete_confirm_keyboard,
     watch_detail_keyboard,
     watch_modes_keyboard,
-    watch_seat_choice_keyboard,
     watches_clear_confirm_keyboard,
     watches_keyboard,
     window_keyboard,
@@ -59,7 +57,7 @@ from keyboards import (
 from links import branch_showtimes_url
 from metadata import display_language
 from models import SOLD_OUT, Branch, Movie, Showtime, TargetKey, format_key
-from providers.base import provider_supports_seat_counts, provider_supports_seats
+from providers.base import provider_supports_seats
 from scheduler import Scheduler, expected_opening_for
 from timeutil import day_end_iso, expiry_iso, resolve_timezone, today_iso
 from ui.theme import DIVIDER
@@ -75,18 +73,9 @@ class AddWatch(StatesGroup):
     movie = State()
     search = State()
     showtime = State()
-    seats = State()
-    seats_custom = State()
     window_movie = State()
     window = State()
 
-
-class EditSeats(StatesGroup):
-    custom = State()
-
-
-SEAT_MIN = 1
-SEAT_MAX = 10
 
 #: TMDB is only consulted when the query actually contains Arabic letters.
 _ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
@@ -556,7 +545,6 @@ async def _begin_add(
         branch_groups=_show_branch_groups(provider),
         search_first=search_first,
         supports_seats=getattr(provider, "supports_seats", True),
-        seat_counts=getattr(provider, "seat_counts", True),
     )
     return branches
 
@@ -722,7 +710,6 @@ async def cinema_chosen(
         all_cinemas=False,
         branch_scope=None,
         supports_seats=getattr(selected, "supports_seats", True),
-        seat_counts=getattr(selected, "seat_counts", True),
     )
     await state.set_state(AddWatch.branch)
     text = strings.search_choose_branch(pending_query) if search_first else strings.choose_branch()
@@ -977,9 +964,8 @@ async def window_chosen(
     if window not in {"morning", "evening"}:
         await answer(callback, strings.error_expired(), alert=True)
         return
-    data = await state.get_data()
     await state.update_data(window=window, follow_all=False)
-    await _show_seat_picker(callback, state, data, settings)
+    await _show_confirm(callback, state, settings)
     await answer(callback)
 
 
@@ -988,9 +974,8 @@ async def follow_chosen(callback: CallbackQuery, state: FSMContext, settings: Se
     """Watch every show of this movie in every cinema, on every date."""
 
     await _ack(callback)
-    data = await state.get_data()
     await state.update_data(window=None, follow_all=True)
-    await _show_seat_picker(callback, state, data, settings)
+    await _show_confirm(callback, state, settings)
     await answer(callback)
 
 
@@ -1004,7 +989,6 @@ async def confirm_window_watch(
     date = data.get("date", "")
     movie_name = data.get("movie_name", data.get("pending_query", ""))
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
-    required_seats = _required_seats(data.get("required_seats")) or 1
     group_id = secrets.token_urlsafe(16)
     entries: list[dict[str, Any]] = []
     for br in data.get("window_branches", []):
@@ -1027,7 +1011,6 @@ async def confirm_window_watch(
                 "group_id": group_id,
                 "group_scope": data.get("branch_scope") or "all",
                 "time_window": window,
-                "required_seats": required_seats,
                 "expires_at": day_end_iso(date, settings.timezone),
             }
         )
@@ -1069,7 +1052,6 @@ async def confirm_window_watch(
         data.get("window_branches", []),
         scope="movie",
         date=date,
-        required_seats=required_seats,
         settings=settings,
         window=str(window or "evening"),
         selected_format=data.get("format"),
@@ -1103,7 +1085,6 @@ async def confirm_follow_watch(
     data = await state.get_data()
     branches = data.get("window_branches", [])
     movie_name = data.get("movie_name", data.get("pending_query", ""))
-    required_seats = _required_seats(data.get("required_seats")) or 1
     if not branches:
         await edit(callback, strings.no_data(), back_home_keyboard())
         await state.clear()
@@ -1142,7 +1123,6 @@ async def confirm_follow_watch(
             "alert_mode": "all",
             "group_id": group_id,
             "group_scope": data.get("branch_scope") or "all",
-            "required_seats": required_seats,
             "follow_all": 1,
             "poster_url": details.get("poster_url"),
             "duration_minutes": details.get("duration_minutes"),
@@ -1176,7 +1156,6 @@ async def confirm_follow_watch(
         data.get("window_branches", []),
         scope="movie_all_dates",
         date=data.get("date", ""),
-        required_seats=required_seats,
         settings=settings,
         selected_format=data.get("format"),
     )
@@ -1436,7 +1415,6 @@ async def _merge_cairo_group(
                 branch_name=entry["branch_name"],
                 movie_id=entry["movie_id"],
                 movie_name=entry["movie_name"],
-                required_seats=entry.get("required_seats", 1),
                 alert_mode="new_date",
                 group_scope="cairo",
             )
@@ -1453,7 +1431,6 @@ async def _merge_cairo_group(
             group_id,
             alert_mode="new_date",
             group_scope="cairo",
-            required_seats=int(entry.get("required_seats", 1)),
             reset_baseline=not bool(existing.get("active")),
         )
         ids.append(int(existing["id"]))
@@ -1511,7 +1488,6 @@ async def confirm_cairo_new_day(
                 "alert_mode": "new_date",
                 "group_id": group_id,
                 "group_scope": "cairo",
-                "required_seats": 1,
                 "follow_all": 1,
             }
         )
@@ -1602,9 +1578,6 @@ async def _all_cinemas_date_chosen(
     supports_seats = any(
         provider_supports_seats(br["provider"]) for br in grouped
     )
-    supports_seat_counts = any(
-        provider_supports_seat_counts(br["provider"]) for br in grouped
-    )
     await state.update_data(
         date=chosen,
         movie_name=movie_name,
@@ -1612,7 +1585,6 @@ async def _all_cinemas_date_chosen(
         new_day=False,
         follow_all=False,
         supports_seats=supports_seats,
-        seat_counts=supports_seat_counts,
         cairo_note=note,
     )
     await state.set_state(AddWatch.window)
@@ -2025,7 +1997,6 @@ async def movie_chosen(
             format=None,
             scope="movie_all_dates",
             date_count=len(data.get("dates", [])),
-            required_seats=1,
         )
         await _show_confirm(callback, state, settings)
         return
@@ -2092,33 +2063,14 @@ def _visible_showtimes(data: dict[str, Any]) -> list[Showtime]:
     return [s for s in showtimes if format_key(s.hall_type) == selected]
 
 
-def _required_seats(value: Any) -> int | None:
-    """Parse a seat count from a button or typed message, enforcing 1–10."""
-
-    try:
-        number = int(str(value).strip())
-    except (TypeError, ValueError):
-        return None
-    return number if SEAT_MIN <= number <= SEAT_MAX else None
-
-
-def _seat_context(data: dict[str, Any]) -> str:
-    movie = (data.get("movie") or {}).get("name") or data.get("movie_name")
-    return str(movie or data.get("pending_query") or "")
-
-
 def _confirm_payload(
-    data: dict[str, Any], settings: Settings, required_seats: int
+    data: dict[str, Any], settings: Settings
 ) -> tuple[str, Any]:
     """Rebuild the confirmation screen from the stored flow data."""
 
     supports_seats = bool(data.get("supports_seats", True))
-    supports_seat_counts = bool(data.get("seat_counts", True))
     branch = data.get("branch", {})
     movie = data.get("movie", {})
-    seat_note = strings.seat_data_note(
-        data.get("provider_name") or branch.get("provider")
-    )
     date = data.get("date", "")
     showtime = data.get("showtime", {})
     scope = data.get("scope", "showtime")
@@ -2129,26 +2081,11 @@ def _confirm_payload(
         branches = data.get("window_branches", [])
         movie_name = data.get("movie_name", data.get("pending_query", ""))
         cinemas = len({br.get("provider") for br in branches})
-        seat_note = ""
-        # Some branches publish live counts and some publish none; the
-        # confirmation must not promise a count for every cinema.
-        if (
-            supports_seats
-            and supports_seat_counts
-            and any(
-                not provider_supports_seat_counts(br.get("provider"))
-                for br in branches
-            )
-        ):
-            seat_note = strings.seat_data_note("all")
         text = strings.confirm_follow_all(
             movie_name,
             len(branches),
             cinemas,
-            required_seats,
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
-            seat_note=seat_note,
             scope=branch_scope,
         )
         note = data.get("cairo_note") or ""
@@ -2168,7 +2105,6 @@ def _confirm_payload(
             window,
             branch_count,
             settings.morning_end_hour,
-            required_seats,
             branch_scope,
         )
         note = data.get("cairo_note") or ""
@@ -2190,10 +2126,7 @@ def _confirm_payload(
             movie.get("name", ""),
             int(data.get("date_count") or 0),
             format_label,
-            required_seats,
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
-            seat_note=seat_note,
         )
     elif scope == "movie":
         shows = _visible_showtimes(data)
@@ -2204,10 +2137,7 @@ def _confirm_payload(
             int(data.get("showtime_count") or len(shows)),
             [s.status for s in shows],
             format_label,
-            required_seats,
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
-            seat_note=seat_note,
         )
     else:
         text = strings.confirm_watch(
@@ -2217,10 +2147,7 @@ def _confirm_payload(
             showtime.get("time", ""),
             showtime.get("hall_type", ""),
             showtime.get("status", ""),
-            required_seats,
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
-            seat_note=seat_note,
         )
     return text, confirm_keyboard()
 
@@ -2253,23 +2180,17 @@ def _session_tuples(
     ]
 
 
-def _usable_sessions(shows: list[Showtime], required_seats: int) -> list[Showtime]:
-    """Sessions that can be opened and have enough seats for this watch.
+def _usable_sessions(shows: list[Showtime]) -> list[Showtime]:
+    """Sessions that can be opened right now.
 
-    A sold-out show never gets a button, and neither does a session with a
-    real count below the number the user asked for.  An unknown count stays
-    eligible because the cinema simply does not publish one.
+    A sold-out show never gets a button.  A published count is shown in the
+    card but never compared with a threshold: VOX does not publish counts, so
+    a saved number would only hide a session that is actually bookable.
     """
 
-    required = max(1, int(required_seats or 1))
-    usable: list[Showtime] = []
-    for show in shows:
-        if show.status == SOLD_OUT or not show.booking_url:
-            continue
-        if show.seats_available is not None and int(show.seats_available) < required:
-            continue
-        usable.append(show)
-    return usable
+    return [
+        show for show in shows if show.status != SOLD_OUT and show.booking_url
+    ]
 
 
 def _movie_filter(
@@ -2318,9 +2239,7 @@ def _availability_payload(
     shows: list[Showtime],
     *,
     scope: str,
-    required_seats: int,
     supports_seats: bool,
-    supports_seat_counts: bool,
     date: str = "",
     link: str | None = None,
     fallback_status: str = "",
@@ -2334,15 +2253,13 @@ def _availability_payload(
         _session_tuples(shows),
         status=fallback_status,
         seats=fallback_seats,
-        required_seats=required_seats,
         scope=scope,
         supports_seats=supports_seats,
-        supports_seat_counts=supports_seat_counts,
         date=date,
     )
     buttons: list[tuple[str, str]] = []
     if allow_buttons:
-        for show in _usable_sessions(shows, required_seats):
+        for show in _usable_sessions(shows):
             label = (
                 strings.branch_session_button_label(
                     branch or "", show.time, show.hall_type
@@ -2360,7 +2277,7 @@ def _availability_payload(
 
 
 async def _availability_block(
-    selected: Any, data: dict[str, Any], required_seats: int
+    selected: Any, data: dict[str, Any]
 ) -> CurrentAvailability:
     """Show what is bookable right now and promise to keep watching.
 
@@ -2430,10 +2347,8 @@ async def _availability_block(
                     [],
                     status=showtime.get("status", ""),
                     seats=showtime.get("seats_available"),
-                    required_seats=required_seats,
                     scope="showtime",
                     supports_seats=getattr(selected, "supports_seats", True),
-                    supports_seat_counts=getattr(selected, "seat_counts", True),
                 ),
                 link=link,
                 link_label=strings.BTN_ALL_SHOWTIMES_LINK if link else None,
@@ -2450,9 +2365,7 @@ async def _availability_block(
     return _availability_payload(
         fresh,
         scope=scope,
-        required_seats=required_seats,
         supports_seats=getattr(selected, "supports_seats", True),
-        supports_seat_counts=getattr(selected, "seat_counts", True),
         # An all-days card has no visible day anywhere else; name the day the
         # snapshot came from so "available right now" is not read as today.
         date=date if scope == "movie_all_dates" else "",
@@ -2478,7 +2391,6 @@ def _grouped_snapshot_availability(
     *,
     scope: str,
     date: str,
-    required_seats: int,
     settings: Settings,
     window: str | None = None,
     selected_format: str | None = None,
@@ -2493,9 +2405,6 @@ def _grouped_snapshot_availability(
     buttons: list[tuple[str, str]] = []
     supports_seats = any(
         provider_supports_seats(branch.get("provider")) for branch in branches
-    )
-    supports_seat_counts = any(
-        provider_supports_seat_counts(branch.get("provider")) for branch in branches
     )
     for branch in branches:
         shows = _movie_filter(
@@ -2525,7 +2434,7 @@ def _grouped_snapshot_availability(
                 strings.branch_session_button_label(label, show.time, show.hall_type),
                 str(show.booking_url),
             )
-            for show in _usable_sessions(shows, required_seats)
+            for show in _usable_sessions(shows)
         )
     if not groups:
         return CurrentAvailability(strings.availability_empty(date))
@@ -2533,10 +2442,8 @@ def _grouped_snapshot_availability(
         strings.availability_grouped(
             groups,
             date=date,
-            required_seats=required_seats,
             scope=scope,
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
         ),
         sessions=tuple(buttons[:MAX_AVAILABILITY_BUTTONS]),
     )
@@ -2639,9 +2546,7 @@ async def _watch_availability(
     return _availability_payload(
         filtered,
         scope=watch.get("scope") or "showtime",
-        required_seats=int(watch.get("required_seats") or 1),
         supports_seats=provider_supports_seats(provider_name),
-        supports_seat_counts=provider_supports_seat_counts(provider_name),
         date=date,
         link=link,
         allow_buttons=provider_name not in _stale_providers(),
@@ -2683,20 +2588,13 @@ async def _follow_availability(
         return None
     results = await asyncio.gather(*tasks)
     stale = _stale_providers()
-    required_seats = max(
-        (int(row.get("required_seats") or 1) for row in rows), default=1
-    )
     groups: list[tuple[str, list[tuple[str, str, str, int | None]]]] = []
     buttons: list[tuple[str, str]] = []
     reachable = 0
     supports_seats = False
-    supports_seat_counts = False
     for row, shows in results:
         provider_name = str(row.get("provider") or "")
         supports_seats = supports_seats or provider_supports_seats(provider_name)
-        supports_seat_counts = (
-            supports_seat_counts or provider_supports_seat_counts(provider_name)
-        )
         if shows is None:
             continue
         reachable += 1
@@ -2720,7 +2618,7 @@ async def _follow_availability(
                     ),
                     str(show.booking_url),
                 )
-                for show in _usable_sessions(filtered, required_seats)
+                for show in _usable_sessions(filtered)
             )
     if reachable == 0:
         return CurrentAvailability(strings.availability_unavailable(day))
@@ -2730,43 +2628,21 @@ async def _follow_availability(
         strings.availability_grouped(
             groups,
             date=day,
-            required_seats=required_seats,
             scope="movie_all_dates",
             supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
         ),
         sessions=tuple(buttons[:MAX_AVAILABILITY_BUTTONS]),
     )
 
 
-async def _show_seat_picker(
-    callback: CallbackQuery,
-    state: FSMContext,
-    data: dict[str, Any],
-    settings: Settings,
-) -> None:
-    if not data.get("supports_seats", True) or not data.get("seat_counts", True):
-        # This cinema has no seat data, or only a sold-out flag.  Go straight
-        # to confirmation instead of showing a threshold that cannot be used.
-        await _show_confirm(callback, state, settings)
-        return
-    await state.set_state(AddWatch.seats)
-    await edit(
-        callback,
-        strings.choose_seats(_seat_context(data)),
-        seat_choice_keyboard(),
-    )
-
-
 async def _show_confirm(callback: CallbackQuery, state: FSMContext, settings: Settings) -> None:
     data = await state.get_data()
-    seats = _required_seats(data.get("required_seats")) or 1
     await state.set_state(
         AddWatch.window
         if data.get("window") or data.get("follow_all")
         else AddWatch.showtime
     )
-    text, keyboard = _confirm_payload(data, settings, seats)
+    text, keyboard = _confirm_payload(data, settings)
     poster = _confirm_poster(data)
     await edit(
         callback,
@@ -2920,8 +2796,7 @@ async def showtime_chosen(
         )
     else:
         await state.update_data(showtime=showtime, scope="showtime")
-    data = await state.get_data()
-    await _show_seat_picker(callback, state, data, settings)
+    await _show_confirm(callback, state, settings)
     await answer(callback)
 
 
@@ -2936,8 +2811,7 @@ async def showtime_all_chosen(
         return
     first = sorted(showtimes, key=lambda s: (s.time, s.hall_type))[0]
     await state.update_data(scope="movie", showtime=first.to_dict(), showtime_count=len(showtimes))
-    data = await state.get_data()
-    await _show_seat_picker(callback, state, data, settings)
+    await _show_confirm(callback, state, settings)
     await answer(callback)
 
 
@@ -2953,55 +2827,19 @@ async def showtime_all_dates(
         await answer(callback, strings.all_dates_unavailable(), alert=True)
         return
     await state.update_data(scope="movie_all_dates", date_count=len(dates))
-    data = await state.get_data()
-    await _show_seat_picker(callback, state, data, settings)
-    await answer(callback)
-
-
-@router.callback_query(AddWatch.seats, F.data.startswith("add:seats:"))
-async def seats_chosen(callback: CallbackQuery, state: FSMContext, settings: Settings) -> None:
-    seats = _required_seats(int_part(callback.data, 2, 3))
-    if seats is None:
-        await answer(callback, strings.seats_custom_invalid(), alert=True)
-        return
-    await state.update_data(required_seats=seats)
     await _show_confirm(callback, state, settings)
     await answer(callback)
 
 
-@router.callback_query(AddWatch.seats, F.data == "add:seats_custom")
-async def seats_custom_start(callback: CallbackQuery, state: FSMContext) -> None:
-    await state.set_state(AddWatch.seats_custom)
-    await edit(callback, strings.seats_custom_prompt(), back_home_keyboard())
-    await answer(callback)
+@router.callback_query(
+    F.data.startswith("add:seats")
+    | F.data.startswith("w:seats:")
+    | F.data.startswith("ws:")
+)
+async def seat_option_removed(callback: CallbackQuery) -> None:
+    """Explain old seat-threshold buttons still present in chat history."""
 
-
-@router.message(AddWatch.seats_custom)
-async def seats_custom_value(message: Message, state: FSMContext, settings: Settings) -> None:
-    seats = _required_seats(message.text)
-    if seats is None:
-        await send(message, strings.seats_custom_invalid())
-        return
-    await state.update_data(required_seats=seats)
-    data = await state.get_data()
-    await state.set_state(
-        AddWatch.window
-        if data.get("window") or data.get("follow_all")
-        else AddWatch.showtime
-    )
-    text, keyboard = _confirm_payload(data, settings, seats)
-    poster = _confirm_poster(data)
-    await send(
-        message,
-        strings.truncate(text, 1000) if poster else text,
-        keyboard,
-        photo_url=poster,
-    )
-
-
-@router.callback_query(F.data.startswith("add:seats"))
-async def seats_expired(callback: CallbackQuery) -> None:
-    await answer(callback, strings.error_expired(), alert=True)
+    await answer(callback, strings.seat_option_removed())
 
 
 async def _convert_existing_to_new_day(
@@ -3010,7 +2848,6 @@ async def _convert_existing_to_new_day(
     provider_name: str,
     branch: dict[str, Any],
     movie: dict[str, Any],
-    required_seats: int,
     watch_limit: int | None = None,
 ) -> dict[str, Any] | None:
     """Turn the matching every-date watch into a new-day watch, if it exists.
@@ -3040,7 +2877,7 @@ async def _convert_existing_to_new_day(
     converted = await db.convert_to_new_day(
         int(existing["id"]),
         user_id,
-        required_seats,
+        1,
         reset_baseline=not bool(existing.get("active")),
     )
     return existing if converted else None
@@ -3091,7 +2928,6 @@ async def confirm_add(
     movie_scope = scope in {"movie", "movie_all_dates"}
     all_dates = scope == "movie_all_dates"
     new_day = bool(data.get("new_day"))
-    required_seats = _required_seats(data.get("required_seats")) or 1
     selected_format = data.get("format")
     user = await db.get_or_create_user(callback.from_user.id, watch_limit=settings.free_watch_limit)
     if new_day:
@@ -3104,7 +2940,6 @@ async def confirm_add(
                 provider_name,
                 branch,
                 movie,
-                required_seats,
                 watch_limit=int(user["watch_limit"]),
             )
         except WatchLimitReached:
@@ -3150,7 +2985,6 @@ async def confirm_add(
             trailer_url=details.get("trailer_url"),
             imax_status=imax_status or details.get("imax_status"),
             expires_at=expires_at,
-            required_seats=required_seats,
         )
     except WatchLimitReached:
         await _show_watch_limit(callback, state, user, settings)
@@ -3164,7 +2998,6 @@ async def confirm_add(
                     provider_name,
                     branch,
                     movie,
-                    required_seats,
                     watch_limit=int(user["watch_limit"]),
                 )
             except WatchLimitReached:
@@ -3225,7 +3058,7 @@ async def confirm_add(
         )
     availability = CurrentAvailability("")
     if not new_day:
-        availability = await _availability_block(selected, data, required_seats)
+        availability = await _availability_block(selected, data)
         text = f"{text}\n\n{availability.text}"
     if details.get("poster_url"):
         text = strings.truncate(text, 1000)
@@ -3316,7 +3149,6 @@ def _watches_view(
                 watch.get("snoozed_until"),
                 watch.get("scope"),
                 watch.get("provider"),
-                watch.get("required_seats") or 1,
             )
         )
     lines += ["", strings.watches_retention_note(settings.watch_retention_days)]
@@ -3458,13 +3290,6 @@ async def _watch_detail_payload(
     if follow_rows:
         branch = strings.follow_branch_label(len(follow_rows))
         provider = "all"
-        supports_seats = any(
-            provider_supports_seats(row.get("provider")) for row in follow_rows
-        )
-        supports_seat_counts = any(
-            provider_supports_seat_counts(row.get("provider")) for row in follow_rows
-        )
-        seat_note = strings.seat_data_note("all")
         date = "*"
         showtime = "*"
         hall = "*"
@@ -3472,9 +3297,6 @@ async def _watch_detail_payload(
     else:
         branch = watch["branch_name"]
         provider = watch.get("provider")
-        supports_seats = provider_supports_seats(provider)
-        supports_seat_counts = provider_supports_seat_counts(provider)
-        seat_note = strings.seat_data_note(provider)
         date = watch["date"]
         showtime = watch["showtime"]
         hall = watch["hall_type"]
@@ -3501,10 +3323,6 @@ async def _watch_detail_payload(
         _snooze_clock(watch.get("snoozed_until"), settings),
         scope,
         provider,
-        watch.get("required_seats") or 1,
-        supports_seats=supports_seats,
-        supports_seat_counts=supports_seat_counts,
-        seat_note=seat_note,
     )
     if availability is not None:
         text = f"{availability.text}\n\n{text}"
@@ -3512,8 +3330,6 @@ async def _watch_detail_payload(
         text,
         watch_detail_keyboard(
             watch,
-            supports_seats=supports_seats,
-            supports_seat_counts=supports_seat_counts,
             sessions=list(availability.sessions) if availability else None,
             link=availability.link if availability else None,
             link_label=availability.link_label if availability else None,
@@ -3649,131 +3465,6 @@ async def watch_alert_mode(
     if watch is not None:
         await _render_watch_detail(callback, watch, settings, metadata, db)
     await answer(callback, strings.watch_mode_set(mode))
-
-
-@router.callback_query(F.data.startswith("w:seats:"))
-async def watch_seats(
-    callback: CallbackQuery, state: FSMContext, db: Database, settings: Settings
-) -> None:
-    watch_id = int_part(callback.data, 2, 3)
-    if watch_id is None:
-        await answer(callback, strings.error_generic(), alert=True)
-        return
-    await state.clear()
-    watch, _ = await _owned_watch(callback, db, settings, watch_id)
-    if watch is None:
-        await answer(callback, strings.error_generic(), alert=True)
-        return
-    rows = await _follow_rows(db, watch)
-    if not any(provider_supports_seats(row.get("provider")) for row in rows):
-        await answer(callback, strings.error_expired(), alert=True)
-        return
-    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
-        await answer(
-            callback, strings.seat_data_note(watch.get("provider")), alert=True
-        )
-        return
-    await edit(
-        callback,
-        strings.choose_seats(watch["movie_name"]),
-        watch_seat_choice_keyboard(watch_id),
-    )
-    await answer(callback)
-
-
-@router.callback_query(F.data.startswith("ws:"))
-async def watch_seats_chosen(
-    callback: CallbackQuery,
-    state: FSMContext,
-    db: Database,
-    settings: Settings,
-    metadata: Any = None,
-) -> None:
-    watch_id = int_part(callback.data, 1, 3)
-    value = split_cb(callback.data, 3)[2]
-    await state.clear()
-    watch, user = (
-        await _owned_watch(callback, db, settings, watch_id) if watch_id is not None else (None, {})
-    )
-    if watch is None:
-        await answer(callback, strings.error_generic(), alert=True)
-        return
-    rows = await _follow_rows(db, watch)
-    if not any(provider_supports_seats(row.get("provider")) for row in rows):
-        await answer(callback, strings.error_expired(), alert=True)
-        return
-    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
-        await answer(
-            callback, strings.seat_data_note(watch.get("provider")), alert=True
-        )
-        return
-    if value == "custom":
-        await state.set_state(EditSeats.custom)
-        await state.update_data(edit_seats_watch_id=watch_id)
-        await edit(callback, strings.seats_custom_prompt(), watch_seat_choice_keyboard(watch_id))
-        await answer(callback)
-        return
-    seats = _required_seats(value)
-    if seats is None:
-        await answer(callback, strings.seats_custom_invalid(), alert=True)
-        return
-    if watch.get("follow_all") and watch.get("group_id"):
-        await db.set_group_required_seats(
-            str(watch["group_id"]), int(user["id"]), seats
-        )
-    else:
-        await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
-    watch = await db.get_watch(watch_id)
-    if watch is not None:
-        await _render_watch_detail(callback, watch, settings, metadata, db)
-    await answer(callback, strings.seats_updated(seats))
-
-
-@router.message(EditSeats.custom)
-async def watch_seats_custom_value(
-    message: Message, state: FSMContext, db: Database, settings: Settings, metadata: Any = None
-) -> None:
-    seats = _required_seats(message.text)
-    if seats is None:
-        await send(message, strings.seats_custom_invalid())
-        return
-    data = await state.get_data()
-    try:
-        watch_id = int(data.get("edit_seats_watch_id"))
-    except (TypeError, ValueError):
-        await state.clear()
-        await send(message, strings.error_expired(), back_home_keyboard())
-        return
-    user = await db.get_or_create_user(message.from_user.id, watch_limit=settings.free_watch_limit)
-    watch = await db.get_watch(watch_id)
-    if not watch or int(watch["user_id"]) != int(user["id"]) or not watch.get("active"):
-        await state.clear()
-        await send(message, strings.error_generic(), back_home_keyboard())
-        return
-    rows = await _follow_rows(db, watch)
-    if not any(provider_supports_seats(row.get("provider")) for row in rows):
-        await state.clear()
-        await send(message, strings.error_expired(), back_home_keyboard())
-        return
-    if not any(provider_supports_seat_counts(row.get("provider")) for row in rows):
-        await state.clear()
-        await send(
-            message,
-            strings.seat_data_note(watch.get("provider")),
-            back_home_keyboard(),
-        )
-        return
-    if watch.get("follow_all") and watch.get("group_id"):
-        await db.set_group_required_seats(
-            str(watch["group_id"]), int(user["id"]), seats
-        )
-    else:
-        await db.set_watch_required_seats(watch_id, int(user["id"]), seats)
-    await state.clear()
-    watch = await db.get_watch(watch_id)
-    if watch is not None:
-        text, keyboard = await _watch_detail_payload(watch, settings, metadata, db)
-        await send(message, text, keyboard)
 
 
 @router.callback_query(F.data.startswith("w:snz:"))
@@ -4004,7 +3695,6 @@ async def start_branch_deeplink(
         dates=dates,
         provider_name=provider_name,
         supports_seats=provider_supports_seats(provider_name),
-        seat_counts=provider_supports_seat_counts(provider_name),
     )
     await state.set_state(AddWatch.date)
     await send(

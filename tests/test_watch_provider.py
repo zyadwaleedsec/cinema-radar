@@ -210,7 +210,6 @@ def _state_data(provider_name: str, branch_id: str, branch_name: str) -> dict:
             "status": "open",
         },
         "scope": "showtime",
-        "required_seats": 1,
         "showtimes": [],
         "date_count": 1,
         "showtime_count": 1,
@@ -351,7 +350,6 @@ def _new_day_state() -> dict:
         "showtime": {},
         "scope": "movie_all_dates",
         "new_day": True,
-        "required_seats": 2,
         "showtimes": [],
         "date_count": 2,
     }
@@ -492,10 +490,10 @@ async def test_new_day_movie_choice_skips_showtimes(monkeypatch, test_settings):
     assert state.state is AddWatch.showtime
     assert state.data["scope"] == "movie_all_dates"
     assert state.data["showtime"] == {}
-    assert state.data["required_seats"] == 1
+    assert "required_seats" not in state.data
     assert provider.showtime_calls == 0
     assert "Review your new-day watch" in captured["text"]
-    assert "🪑 Needs" not in captured["text"]
+    assert "🪑" not in captured["text"]
 
 
 @pytest.mark.asyncio
@@ -536,7 +534,9 @@ async def test_new_day_watch_is_open_ended_and_skips_availability(monkeypatch, t
     assert db.saved["hall_type"] == "*"
     assert db.saved["alert_mode"] == "new_date"
     assert db.saved["expires_at"] is None
-    assert db.saved["required_seats"] == 2
+    # The flow no longer sends a seat threshold; the database default keeps
+    # older rows readable without asking anyone for a number again.
+    assert "required_seats" not in db.saved
     assert scheduler.added == []
     assert state.cleared is True
     assert "New-day watch active" in captured["text"]
@@ -576,7 +576,7 @@ async def test_new_day_duplicate_converts_the_existing_watch(
     finally:
         i18n.set_language("ar")
 
-    assert db.converted == (55, 1, 2, reset)
+    assert db.converted == (55, 1, 1, reset)
     assert state.cleared is True
     assert "Switched to a new-day watch" in captured["text"]
 
@@ -611,7 +611,7 @@ async def test_new_day_conversion_runs_before_the_watch_limit(monkeypatch, test_
     finally:
         i18n.set_language("ar")
 
-    assert db.converted == (55, 1, 2, False)
+    assert db.converted == (55, 1, 1, False)
     assert state.cleared is True
     assert "Switched to a new-day watch" in captured["text"]
 
@@ -682,7 +682,7 @@ async def test_new_day_conversion_ignores_the_stored_format(monkeypatch, test_se
         i18n.set_language("ar")
 
     assert db.found_fields is not None and db.found_fields["hall_type"] is None
-    assert db.converted == (55, 1, 2, False)
+    assert db.converted == (55, 1, 1, False)
     assert "Switched to a new-day watch" in captured["text"]
 
 

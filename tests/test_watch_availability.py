@@ -167,7 +167,7 @@ def _show(
     )
 
 
-def _movie_state(shows: list[Showtime], required: int = 2) -> dict:
+def _movie_state(shows: list[Showtime]) -> dict:
     return {
         "provider_name": "vox",
         "branch": {"id": "1", "name": "Almaza"},
@@ -182,7 +182,6 @@ def _movie_state(shows: list[Showtime], required: int = 2) -> dict:
         "scope": "movie",
         "showtime_count": len(shows),
         "showtimes": [show.__dict__ for show in shows],
-        "required_seats": required,
         "date_count": 1,
     }
 
@@ -264,6 +263,7 @@ async def test_confirm_add_offers_exact_buttons_only_for_usable_sessions(
     urls = _urls(captured["keyboard"])
     assert urls == [
         "https://book/ok-max",
+        "https://book/low",
         "https://book/ok-imax",
         _day_page(),
     ]
@@ -301,6 +301,7 @@ async def test_detail_open_shows_today_with_exact_buttons_and_day_page(test_sett
     assert provider.calls[0]["branch_id"] == "1"
     assert _urls(keyboard) == [
         "https://book/usable",
+        "https://book/low",
         f"https://egy.voxcinemas.com/showtimes?c=1&d={today.replace('-', '')}",
     ]
     # The watch settings themselves are still below the availability block.
@@ -668,9 +669,7 @@ def test_availability_payload_caps_the_buttons():
     availability = watch_flow._availability_payload(
         shows,
         scope="movie",
-        required_seats=1,
         supports_seats=True,
-        supports_seat_counts=True,
     )
 
     assert len(availability.sessions) == watch_flow.MAX_AVAILABILITY_BUTTONS

@@ -139,32 +139,6 @@ def _in_window(showtime: Showtime, window: str | None, morning_end_hour: int) ->
     return hour < morning_end_hour if window == "morning" else hour >= morning_end_hour
 
 
-def _required_seats(watch: dict[str, Any]) -> int:
-    """Seats the user asked for; older rows and ``None`` mean one seat."""
-
-    try:
-        value = int(watch.get("required_seats") or 1)
-    except (TypeError, ValueError):
-        return 1
-    return max(1, value)
-
-
-def _seat_alertable(prev: Showtime | None, curr: Showtime, watch: dict[str, Any]) -> bool:
-    """True when this poll just crossed the watch's seat requirement.
-
-    ``prev`` and ``curr`` are the same showtime on consecutive polls.  An
-    unknown current count fails open, and a count that was already enough does
-    not alert again until it drops below the requirement.
-    """
-
-    required = _required_seats(watch)
-    if curr.seats_available is None:
-        return True
-    if curr.seats_available < required:
-        return False
-    return prev is None or prev.seats_available is None or prev.seats_available < required
-
-
 def compute_watch_events(
     previous: Iterable[Showtime],
     current: Iterable[Showtime],
@@ -291,29 +265,24 @@ def compute_watch_events(
                     )
                 )
             if movie_id in seats_by_movie:
-                eligible = [
-                    show
-                    for show in seats_by_movie[movie_id]
-                    if _seat_alertable(prev_map.get(f"{show.time}|{show.hall_type}"), show, watch)
-                ]
-                if eligible:
-                    statuses = {
-                        previous.status
-                        for show in eligible
-                        if (
-                            previous := prev_map.get(f"{show.time}|{show.hall_type}")
-                        )
-                        is not None
-                    }
-                    previous_status = SOLD_OUT if statuses == {SOLD_OUT} else None
-                    events.append(
-                        aggregated(
-                            watch,
-                            eligible,
-                            SEATS_AVAILABLE,
-                            previous_status=previous_status,
-                        )
+                eligible = seats_by_movie[movie_id]
+                statuses = {
+                    previous.status
+                    for show in eligible
+                    if (
+                        previous := prev_map.get(f"{show.time}|{show.hall_type}")
                     )
+                    is not None
+                }
+                previous_status = SOLD_OUT if statuses == {SOLD_OUT} else None
+                events.append(
+                    aggregated(
+                        watch,
+                        eligible,
+                        SEATS_AVAILABLE,
+                        previous_status=previous_status,
+                    )
+                )
             if movie_id in new_by_movie:
                 events.append(aggregated(watch, new_by_movie[movie_id], NEW_SHOWTIMES))
             continue
@@ -367,7 +336,7 @@ def compute_watch_events(
                 and curr.seats_available is not None
                 and curr.seats_available > prev.seats_available
             )
-            if seat_event and _seat_alertable(prev, curr, watch):
+            if seat_event:
                 events.append(
                     (
                         watch,
@@ -704,7 +673,6 @@ class Watcher:
                         branch_name=branch.name,
                         movie_id=movie.id or movie.slug,
                         movie_name=movie.name or movie_name,
-                        required_seats=int(rows[0].get("required_seats") or 1),
                         poster_url=movie.poster_url or rows[0].get("poster_url"),
                         duration_minutes=movie.duration_minutes,
                         rating=movie.rating,

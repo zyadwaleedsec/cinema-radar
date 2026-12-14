@@ -310,7 +310,6 @@ class SceneProvider(CinemaProvider):
     name = "scene"
     showtimes_per_movie = False
     supports_seats = False
-    seat_counts = False
 
     def __init__(
         self,

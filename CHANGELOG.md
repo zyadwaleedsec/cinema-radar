@@ -9,6 +9,35 @@ the project uses [Semantic Versioning](https://semver.org):
 - **MINOR** — a new capability that stays backward compatible.
 - **PATCH** — a fix or copy change with no behaviour change.
 
+## [5.6.1] - 2026-12-14
+
+### Removed
+
+- **The seat-count option is gone.** VOX publishes a sold-out / available
+  state, not a live seat count, so the "how many seats?" step could never
+  filter anything: `seats_available` is always `null`. The add flow no longer
+  asks for a number, **Manage watch** no longer shows a seat button, and watch
+  cards no longer print a "N seats or more" line. Sold-out and linkless
+  sessions still get no booking button.
+- Old `w:seats:`, `ws:` and `add:seats` buttons that may still be open in a
+  chat now answer with a short explanation instead of failing silently.
+
+### Changed
+
+- **Seat alerts are described honestly.** The supported alert is the one that
+  really fires: a sold-out show becoming bookable again. Copy, help text and
+  the availability promise no longer claim live seat counts or "N seats or
+  more". VOX now declares `SEAT_DATA_RETURNS` like the other count-less
+  providers, and `SEAT_DATA_COUNTS` remains available for a future cinema
+  that actually publishes counts.
+- Availability filtering now depends only on the show not being `SOLD_OUT`
+  and having a `booking_url`; a legacy `required_seats` value is ignored.
+
+### Fixed
+
+- Regression tests cover the removed picker and button, the ignored threshold,
+  the sold-out → bookable watcher alert, and the corrected bilingual copy.
+
 ## [5.6.0] - 2026-12-14
 
 ### Added

@@ -238,17 +238,19 @@ def test_new_day_mode_button_is_only_for_every_date_watches():
     assert "w:mode:5:showtimes" in _callbacks(showtime)
 
 
-def test_new_day_watch_hides_the_seat_threshold():
+def test_watch_cards_never_show_a_seat_threshold():
     ar = strings.catalog("ar")
     en = strings.catalog("en")
     ar_detail = ar.watch_detail(
-        "فرع", "*", "فيلم", "", "*", "new_date", scope="movie_all_dates", required_seats=3
+        "فرع", "*", "فيلم", "", "*", "all", scope="movie_all_dates"
     )
     en_detail = en.watch_detail(
-        "Branch", "*", "Film", "", "*", "new_date", scope="movie_all_dates", required_seats=3
+        "Branch", "*", "Film", "", "*", "all", scope="movie_all_dates"
     )
     assert "بننبّهك" not in ar_detail
     assert "Alert me at" not in en_detail
+    assert "🪑" not in ar_detail
+    assert "🪑" not in en_detail
 
     ar_row = ar.watch_row(
         "فرع",
@@ -258,9 +260,8 @@ def test_new_day_watch_hides_the_seat_threshold():
         "*",
         "AVAILABLE",
         None,
-        mode="new_date",
+        mode="all",
         scope="movie_all_dates",
-        required_seats=3,
     )
     en_row = en.watch_row(
         "Branch",
@@ -270,9 +271,8 @@ def test_new_day_watch_hides_the_seat_threshold():
         "*",
         "AVAILABLE",
         None,
-        mode="new_date",
+        mode="all",
         scope="movie_all_dates",
-        required_seats=3,
     )
     assert "🪑" not in ar_row
     assert "🪑" not in en_row

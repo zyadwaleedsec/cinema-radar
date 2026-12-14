@@ -41,7 +41,7 @@ def test_confirmation_explains_sold_out_watch():
         SOLD_OUT,
     )
     assert "مكتملة دلوقتي" in text
-    assert "ترجع كراسي" in text
+    assert "قابلة للحجز تاني" in text
 
 
 def test_feedback_admin_prefers_the_sender_name():
@@ -68,7 +68,7 @@ def test_admin_usage_escapes_placeholder_tags():
         assert "<status>" not in imax
 
 
-def test_seat_requirement_appears_on_the_confirmation():
+def test_confirmation_promises_availability_not_a_seat_count():
     text = strings.confirm_watch(
         "City Centre Almaza",
         "2026-12-16",
@@ -76,10 +76,16 @@ def test_seat_requirement_appears_on_the_confirmation():
         "10:45",
         "MAX",
         SOLD_OUT,
-        required_seats=3,
     )
-    assert "3 كراسي" in text
-    assert "محتاج" in text
+    assert "🪑" not in text
+    assert "محتاج" not in text
+    assert "قابلة للحجز تاني" in text
+
+
+def test_help_summary_is_honest_about_seat_counts():
+    summary = strings.seat_data_summary()
+    assert "عدد كراسي مباشر" in summary
+    assert "أو أكتر" not in summary
 
 
 def test_movie_facts_show_duration_rating_and_language():
