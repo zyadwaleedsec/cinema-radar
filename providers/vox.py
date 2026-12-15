@@ -420,7 +420,17 @@ class VoxProvider(CinemaProvider):
         dates = parse_dates(soup)
         movies = _without_scraped_posters(parse_movies(soup))
         primary = dates[0] if dates else date_cls.today().isoformat()
-        showtimes = parse_showtimes(soup, branch_id, primary)
+        try:
+            showtimes = parse_showtimes(soup, branch_id, primary)
+        except UpstreamFormatError as exc:
+            logger.warning("Unrecognised VOX overview layout for %s: %s", branch_id, exc)
+            if strict:
+                await self.http.report_failure("parse", f"{self.name}:{branch_id}", url=url)
+                raise UpstreamError(f"Parse error: {exc}", reason="parse", url=url) from exc
+            cached = await self.cache.get_stale_json(key, self.name)
+            if cached:
+                return self._overview_from_dict(cached)
+            showtimes = []
         overview = BranchOverview(
             branch=branch,
             dates=tuple(dates),
@@ -949,12 +959,21 @@ def parse_showtimes(html: str | BeautifulSoup, branch_id: str, default_date: str
             )
             sessions.setdefault(showtime.key + "|" + context.movie_id, showtime)
 
-    if not sessions and not _looks_like_no_showtimes(soup):
-        text = soup.get_text(" ", strip=True)
-        if len(text) > 200 and ("showtimes" in text.lower() or "movies" in text.lower()):
-            # A real page with no sessions is fine; a page that looks nothing
-            # like VOX is not.  Callers fall back to cache on the exception.
-            logger.debug("No sessions parsed for %s %s", branch_id, default_date)
+    if not sessions:
+        if _looks_like_no_showtimes(soup):
+            return []
+        # A real VOX page with no sessions scheduled that day still carries the
+        # usual containers.  A redesigned, blocked or error page carries none
+        # of them (or has booking links the parser could not read), so failing
+        # loudly beats reporting "no showtimes" forever and quietly silencing
+        # every watch on the branch.
+        if soup.find("a", href=_BOOKING_HREF) is not None or not _has_vox_showtimes_markup(
+            soup
+        ):
+            raise UpstreamFormatError(
+                f"VOX showtimes page does not match the known layout ({branch_id} {default_date})"
+            )
+        logger.debug("No sessions parsed for %s %s", branch_id, default_date)
     return sorted(
         _prefer_standard_hall(sessions.values()),
         key=lambda s: (s.movie_name, s.time, s.hall_type),
@@ -1437,6 +1456,19 @@ def _seat_count(element: Any, container: Any) -> int | None:
 def _session_date(href: str, default: str) -> str:
     match = _DATE_PARAM.search(href)
     return from_vox_date(match.group(1)) if match else default
+
+
+def _has_vox_showtimes_markup(soup: BeautifulSoup) -> bool:
+    """True when the page still carries a known VOX showtimes container."""
+
+    selectors = (
+        "nav.date-filter",
+        "ol.showtimes",
+        "article.movie-compare",
+        "article[data-slug]",
+        ".movie-hero",
+    )
+    return any(soup.select_one(selector) is not None for selector in selectors)
 
 
 def _looks_like_no_showtimes(soup: BeautifulSoup) -> bool:

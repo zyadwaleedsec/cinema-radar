@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
 from bs4 import BeautifulSoup
 
 import strings
 from models import AVAILABLE, SOLD_OUT, Movie
+from providers.base import UpstreamFormatError
 from providers.vox import (
     parse_branch_movies,
     parse_coming_soon,
@@ -328,3 +330,39 @@ def test_movie_details_keep_fallback_synopsis_and_trailer():
     details = parse_movie_details("<html><body><h1>Film</h1></body></html>", fallback)
     assert details.synopsis == "Old synopsis"
     assert details.trailer_url == "https://www.youtube.com/watch?v=keepme123"
+
+
+def test_unrecognised_showtimes_page_raises_a_format_error():
+    # A blocked, error or redesigned page must fail loudly so the watcher keeps
+    # the last snapshot and the admin is alerted, instead of reporting "no
+    # showtimes" and silently silencing every watch on the branch.
+    with pytest.raises(UpstreamFormatError):
+        parse_showtimes(
+            "<html><body><h1>Access denied</h1><p>Please enable JavaScript.</p></body></html>",
+            "almaza",
+            "2026-12-18",
+        )
+
+
+def test_booking_links_without_parseable_sessions_raise_a_format_error():
+    html = """
+    <html><body>
+      <a href="https://egy.voxcinemas.com/booking/0047-1">book now</a>
+    </body></html>
+    """
+    with pytest.raises(UpstreamFormatError):
+        parse_showtimes(html, "almaza", "2026-12-18")
+
+
+def test_explicit_no_showtimes_page_returns_an_empty_list():
+    html = "<html><body><p>No showtimes available for this date.</p></body></html>"
+    assert parse_showtimes(html, "almaza", "2026-12-18") == []
+
+
+def test_known_vox_page_container_without_sessions_returns_an_empty_list():
+    html = """
+    <html><body>
+      <nav class="date-filter"><ol><li><span>Thu 17 Dec</span></li></ol></nav>
+    </body></html>
+    """
+    assert parse_showtimes(html, "almaza", "2026-12-17") == []

@@ -252,11 +252,11 @@ stores no card or bank data.
 
 All user-facing text is simple Egyptian-dialect Arabic by default, with a full
 American English catalog for users who choose it. Every string lives in
-`i18n/ar.py` and `i18n/en.py`; the two files expose the same names and
-signatures, and `strings.py` resolves the active one. Messages are short and end
-with an obvious next action. Support copy is warm, short and non-pushy. The
-language picker itself is bilingual so a new user can recognize their language
-immediately.
+the feature-split packages `i18n/ar/` and `i18n/en/`; both expose the same
+public names and signatures, and `strings.py` resolves the active one.
+Messages are short and end with an obvious next action. Support copy is warm,
+short and non-pushy. The language picker itself is bilingual so a new user can
+recognize their language immediately.
 
 ## Versioning
 

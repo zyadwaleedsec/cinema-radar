@@ -15,8 +15,28 @@ import i18n
 import strings
 from db import DuplicateWatch
 from handlers import watches as watch_flow
-from handlers.watches import AddWatch, confirm_add, movie_chosen, new_day_start
+from handlers.watches import (
+    AddWatch,
+    add,
+    base,
+    browse,
+    confirm_add,
+    manage,
+    movie_chosen,
+    new_day_start,
+    payloads,
+    search,
+    showtimes,
+)
 from models import AVAILABLE, Showtime
+
+
+def _patch_watch(monkeypatch, name: str, replacement) -> None:
+    """Patch a UI helper in every watch submodule that imported it."""
+
+    for module in (add, base, browse, manage, payloads, search, showtimes):
+        if hasattr(module, name):
+            monkeypatch.setattr(module, name, replacement)
 
 
 class FakeProvider:
@@ -218,8 +238,8 @@ async def test_manual_watch_keeps_the_selected_cinema(monkeypatch, test_settings
     async def noop(*args, **kwargs) -> None:
         return None
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", noop)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", noop)
 
     db = FakeDB()
     scheduler = FakeScheduler()
@@ -301,8 +321,8 @@ async def test_watch_created_shows_current_availability(
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     showtime = Showtime(
         provider="premiere",
@@ -362,8 +382,8 @@ async def test_new_day_button_starts_movie_picker(monkeypatch, test_settings):
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     provider = FakeMovieProvider("vox", [SimpleNamespace(id="m1", name="Dune")])
     state = FakeState(
@@ -405,8 +425,8 @@ async def test_new_day_picker_lists_pre_sale_movies(monkeypatch, test_settings):
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     provider = FakeBranchMovieProvider(
         "vox",
@@ -453,8 +473,8 @@ async def test_new_day_movie_choice_skips_showtimes(monkeypatch, test_settings):
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     provider = FakeMovieProvider("vox", [])
     state = FakeState(
@@ -503,8 +523,8 @@ async def test_new_day_watch_is_open_ended_and_skips_availability(monkeypatch, t
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     db = FakeDB()
     scheduler = FakeScheduler()
@@ -553,8 +573,8 @@ async def test_new_day_duplicate_converts_the_existing_watch(
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     db = DuplicateFakeDB(active=active)
     state = FakeState(_new_day_state())
@@ -588,8 +608,8 @@ async def test_new_day_conversion_runs_before_the_watch_limit(monkeypatch, test_
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     db = LimitFakeDB()
     state = FakeState(_new_day_state())
@@ -623,8 +643,8 @@ async def test_new_day_reactivation_respects_the_watch_limit(monkeypatch, test_s
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     db = InactiveAtLimitFakeDB()
     state = FakeState(_new_day_state())
@@ -658,8 +678,8 @@ async def test_new_day_conversion_ignores_the_stored_format(monkeypatch, test_se
     async def capture(callback, text, keyboard=None, photo_url=None) -> None:
         captured["text"] = text
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     db = FormattedFakeDB()
     state = FakeState(_new_day_state())
@@ -693,8 +713,8 @@ async def test_new_day_mode_is_rejected_on_a_showtime_watch(monkeypatch, test_se
     async def fail_edit(*args, **kwargs) -> None:
         raise AssertionError("the screen must not change")
 
-    monkeypatch.setattr(watch_flow, "answer", capture_answer)
-    monkeypatch.setattr(watch_flow, "edit", fail_edit)
+    _patch_watch(monkeypatch, "answer", capture_answer)
+    _patch_watch(monkeypatch, "edit", fail_edit)
 
     db = ModeFakeDB({"id": 5, "user_id": 1, "active": 1, "scope": "showtime", "alert_mode": "all"})
     i18n.set_language("en")

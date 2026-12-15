@@ -35,8 +35,9 @@ cinema-radar/
 ├── config.py               # every tunable interval/limit; secrets come from .env
 ├── strings.py              # facade that resolves copy from the active catalog
 ├── i18n/
-│   ├── ar.py               # Egyptian Arabic catalog (default)
-│   ├── en.py               # American English catalog
+│   ├── ar/                 # Egyptian Arabic catalog (default), split by feature
+│   ├── en/                 # American English catalog, split by feature
+│   ├── base.py             # language-neutral HTML helpers (esc, truncate)
 │   └── __init__.py         # language registry, per-update context, admin language
 ├── search.py               # Arabic/English fuzzy movie search (typo-tolerant)
 ├── models.py               # dataclasses: Branch, Movie, Showtime, events...
@@ -60,6 +61,16 @@ cinema-radar/
 ├── timeutil.py             # timezone helpers
 ├── utils.py                # small dependency-free shared helpers
 ├── handlers/               # /start, language, watches, settings, support, admin
+│   └── watches/            # add-watch wizard, watch list/detail and management
+│       ├── base.py         # shared router, states and small helpers
+│       ├── catalog.py      # Cairo / window catalog lookups
+│       ├── lookup.py       # movie search and localization helpers
+│       ├── payloads.py     # pure payload builders and availability blocks
+│       ├── add.py          # cinema, window, Cairo and follow picks
+│       ├── browse.py       # branch, date, movie and navigation steps
+│       ├── search.py       # movie search handlers and movie selection
+│       ├── showtimes.py    # showtime picker, info and watch confirmation
+│       └── manage.py       # watch list/detail, alert modes and deep links
 ├── ui/                     # screen model, classic + rich renderers, fallback
 │   └── theme.py            # dividers, progress bars and shared visual tokens
 ├── providers/
@@ -75,7 +86,7 @@ cinema-radar/
 │   └── SPEC.md             # product specification
 ├── scripts/cli_test.py     # live VOX smoke test
 ├── scripts/update_imax_list.py  # regenerates the IMAX snapshot
-├── tests/                  # pytest suite (275 tests)
+├── tests/                  # pytest suite (428 tests)
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── ruff.toml               # ruff lint/format configuration
@@ -148,7 +159,9 @@ limitation; the screens themselves always follow the stored choice.
 
 ### Adding or changing copy
 
-1. Add the name to `i18n/ar.py` **and** `i18n/en.py` with the same signature.
+1. Add the name to the matching feature module under `i18n/ar/` **and**
+   `i18n/en/` with the same signature, and re-export it from both package
+   `__init__.py` files.
 2. Keep dynamic values escaped with `esc(...)`; messages use `parse_mode=HTML`.
 3. Run `python -m pytest tests/test_i18n.py`. It checks catalog parity,
    signatures, and that English output contains no Arabic (except the bilingual
@@ -1161,19 +1174,33 @@ if you rely on alerts overnight.
 
 ## Terms of use of the source sites
 
-This project is an **unofficial** monitoring tool. Before scaling it, the
-developer/operator **must review the terms of service of the cinema they
-monitor** (VOX Cinemas or Renaissance Cinemas) and any applicable Egyptian law.
-The design intentionally keeps request volume very low (one global request per
-second, max two connections, jittered per-target intervals, conditional
-requests, caching, circuit breaker). Do not raise these limits to scrape
-aggressively. If a cinema asks you to stop, or changes its terms,
-**disable or remove the provider** (`PROVIDERS` / `providers/vox.py` or
-`providers/renaissance.py`) and keep the rest of the bot running with another
-provider.
+This project is an **unofficial** monitoring tool. Before running or scaling
+it, the developer/operator **must review the terms of service of the cinema
+they monitor** (VOX Cinemas, Renaissance, Premiere, Scene) and any applicable
+Egyptian law. Use of this software is at the operator's own risk.
 
-The bot only sends links to the cinema's own site. It does not bypass
-authentication, access booking or seat-map pages, or automate purchases.
+The design keeps request volume modest by default: 4 requests/second over at
+most 6 connections (`GLOBAL_RATE_LIMIT` / `MAX_CONNECTIONS`), jittered
+per-target intervals, shared branch/day page fetches, conditional requests,
+caching and a circuit breaker. `fly.toml` tunes a few polling intervals for
+production, so check the effective settings before scaling. Do not raise these
+limits to scrape aggressively. If a cinema asks you to stop, blocks the bot, or
+changes its terms, **disable the provider** by removing it from `PROVIDERS` and
+redeploying; the rest of the bot keeps running with any remaining provider.
+
+Some cinema sites (VOX in particular) reset plain TLS clients, so the HTTP
+client can present a browser-like TLS fingerprint via `curl_cffi` and use a
+browser-shaped User-Agent while sending the operator's contact in `From` /
+`X-Bot-Contact` headers. That is used only to read public showtime pages: the
+bot never logs in, accesses booking or seat-map pages, or automates purchases,
+and every alert links to the cinema's own site. If this is not acceptable for
+a cinema, turn that provider off.
+
+Parser health: a VOX page that no longer matches the known layout (for
+example after a redesign or a WAF challenge page) raises a parse error instead
+of returning an empty session list. That opens the upstream incident, alerts
+the admin, backs off the target and keeps serving the last good cached
+snapshot, so a broken layout cannot silently disable watches.
 
 ---
 

@@ -16,13 +16,28 @@ import i18n
 import strings
 from handlers import watches as watch_flow
 from handlers.watches import (
+    add,
+    base,
+    browse,
     confirm_add,
     confirm_follow_watch,
     confirm_window_watch,
+    manage,
+    payloads,
+    search,
+    showtimes,
     watch_settings,
 )
 from models import AVAILABLE, SOLD_OUT, Showtime
 from timeutil import today_iso
+
+
+def _patch_watch(monkeypatch, name: str, replacement) -> None:
+    """Patch a UI helper in every watch submodule that imported it."""
+
+    for module in (add, base, browse, manage, payloads, search, showtimes):
+        if hasattr(module, name):
+            monkeypatch.setattr(module, name, replacement)
 
 
 class FakeProvider:
@@ -233,8 +248,8 @@ async def test_confirm_add_offers_exact_buttons_only_for_usable_sessions(
     async def noop(*args, **kwargs) -> None:
         return None
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     snapshot = [_show(url="https://book/stale")]
     fresh = [
@@ -359,8 +374,8 @@ async def test_all_days_creation_names_the_chosen_day(monkeypatch, test_settings
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     show = _show(url="https://book/all-days")
     state = FakeState(_movie_state([show]))
@@ -391,7 +406,7 @@ async def test_deep_link_watch_open_shows_availability(monkeypatch, test_setting
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "send", capture)
+    _patch_watch(monkeypatch, "send", capture)
 
     await watch_flow.send_watch_detail_message(
         SimpleNamespace(from_user=FakeUser()),
@@ -423,8 +438,8 @@ async def test_opening_a_watch_triggers_the_availability_block(
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     await watch_settings(
         callback=FakeCallback("w:cfg:7"),
@@ -446,8 +461,8 @@ async def test_settings_rerender_does_not_fetch_availability(
     async def unexpected(*args, **kwargs):
         raise AssertionError("settings re-render must not fetch availability")
 
-    monkeypatch.setattr(watch_flow, "_watch_availability", unexpected)
-    monkeypatch.setattr(watch_flow, "_follow_availability", unexpected)
+    _patch_watch(monkeypatch, "_watch_availability", unexpected)
+    _patch_watch(monkeypatch, "_follow_availability", unexpected)
     watch = _watch_row()
     db = FakeDB(watch=watch)
     captured: dict = {}
@@ -456,7 +471,7 @@ async def test_settings_rerender_does_not_fetch_availability(
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "edit", capture)
 
     await watch_flow._render_watch_detail(
         FakeCallback(), watch, test_settings, None, db
@@ -555,8 +570,8 @@ async def test_follow_creation_groups_the_snapshot_by_branch(
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     branches = [
         {
@@ -611,8 +626,8 @@ async def test_window_creation_offers_only_the_chosen_window(monkeypatch, test_s
         captured["text"] = text
         captured["keyboard"] = keyboard
 
-    monkeypatch.setattr(watch_flow, "_ack", noop)
-    monkeypatch.setattr(watch_flow, "edit", capture)
+    _patch_watch(monkeypatch, "_ack", noop)
+    _patch_watch(monkeypatch, "edit", capture)
 
     branches = [
         {

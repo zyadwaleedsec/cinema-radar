@@ -120,11 +120,19 @@ class RequestCoalescer:
             return await asyncio.shield(existing)
         future: asyncio.Future[Any] = asyncio.ensure_future(factory())
         self._futures[key] = future
-        try:
-            return await asyncio.shield(future)
-        finally:
-            if self._futures.get(key) is future:
+
+        def _cleanup(done: asyncio.Future[Any]) -> None:
+            # Keep the entry until the fetch itself finishes: a cancelled
+            # waiter must not orphan a still-running request and let the next
+            # caller start a duplicate one.
+            if self._futures.get(key) is done:
                 self._futures.pop(key, None)
+            if not done.cancelled():
+                # Mark any failure retrieved even when every waiter gave up.
+                done.exception()
+
+        future.add_done_callback(_cleanup)
+        return await asyncio.shield(future)
 
 
 def _in_window(showtime: Showtime, window: str | None, morning_end_hour: int) -> bool:

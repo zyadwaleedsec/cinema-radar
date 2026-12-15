@@ -1,7 +1,7 @@
 """Language-neutral text helpers shared by every catalog.
 
-Only formatting utilities live here.  Anything a user reads belongs in
-``i18n/ar.py`` or ``i18n/en.py`` so translators can find it.
+Only formatting utilities live here.  Anything a user reads belongs in the
+feature modules under ``i18n/ar/`` or ``i18n/en/`` so translators can find it.
 """
 
 from __future__ import annotations

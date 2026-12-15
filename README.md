@@ -217,3 +217,20 @@ not endorsed or certified by TMDB. Cinema-scraped poster URLs are not stored or
 sent by the bot.
 
 Contact: **zyad.waleed.sec@gmail.com** · Bot: **[@RadarElCinemaBot](https://t.me/RadarElCinemaBot)**.
+
+---
+
+## Terms of use of the source site
+
+This project is an unofficial monitoring tool. You are responsible for checking
+that automated access is acceptable under the cinema's terms of service before
+running it, and for keeping the built-in rate limits in place rather than
+raising them to scrape aggressively. If VOX asks you to stop, blocks the bot or
+changes its terms, disable the provider by removing `vox` from `PROVIDERS` and
+redeploying.
+
+The bot reads public showtime pages only; it never logs in, books, or accesses
+booking or seat-map pages, and it sends descriptive contact headers with each
+request. Some sites reset plain TLS clients, so the HTTP client can present a
+browser-like TLS fingerprint via `curl_cffi` for those public pages. If that is
+not acceptable for a cinema, turn that provider off.
